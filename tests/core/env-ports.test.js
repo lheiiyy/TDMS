@@ -40,7 +40,7 @@ test('env props: the stand-in has no setProperty and the port still works, so th
 // ---- Epoch store ----
 register('env epochs', require('../platform/contracts/epochstore.contract'), () => {
   const p = props({ ENV: 'dev', DB_ID: 'x' });
-  return { store: Env.epochStore(p), touched: p.touched };
+  return { store: Env.epochStore(p), touched: p.touched, exactNames: true };
 });
 
 test('env epochs: reads and writes use the key EPOCH_<name>, and the written value is text of a whole number', () => {
