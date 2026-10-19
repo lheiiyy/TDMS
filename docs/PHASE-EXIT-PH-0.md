@@ -1,6 +1,6 @@
 # PH-0 phase exit review (ROADMAP R-11)
 
-Written in slice 0-010 (2026-10-19). It lists what passed and what did not, without rounding up. Status: **for Leo's review.** PH-0 is not closed until Leo accepts this review.
+Written in slice 0-010 (2026-10-19). It lists what passed and what did not, without rounding up. Status: **accepted by Leo on 2026-10-19**, with the gaps below (the dev push is still to be confirmed by Leo).
 
 ## Acceptance criteria (ROADMAP PH-0)
 
