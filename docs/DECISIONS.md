@@ -79,6 +79,7 @@ Not approved items (draft proposals, open questions) are **not** here: see [ISSU
 | D073 | Builder merges on Leo's word: the builder may merge a PR only when Leo says so in the session, naming the PR | Decider: Leo, 2026-10-17. Working rule: [CLAUDE.md](../CLAUDE.md) (Working with Leo, Batch approval per slice). Context, decision and consequences below. Narrows the "never merge" line of D071; nothing else in D071 changes |
 | D074 | Spikes S-02, S-03, S-04 and S-07 run just in time, not before the PH-0 close | Decider: Leo, 2026-10-19. Context, decision and consequences below. Changes the PH-0 acceptance line "all nine spikes have a written result"; no earlier decision is reopened |
 | D075 | Core may call rules, one way: `core/` may call `rules/`; `rules/` never references `core/` | Decider: Leo, 2026-10-19 (slice 1-002, Q1). Context, decision and consequences below. Adds a row for `core/` to the layer table; no earlier decision is reopened |
+| D076 | `core/env` is the Props adapter and the only `PropertiesService` user; there is no `platform/props.js` | Decider: Leo, 2026-10-19 (slice 1-003, Q1). Context, decision and consequences below. Settles a conflict between ARC-04 and the platform adapter lists; ARC-04 is unchanged |
 
 ## D071 · Batch approval per slice (2026-10-16, Leo)
 
@@ -133,11 +134,19 @@ Not approved items (draft proposals, open questions) are **not** here: see [ISSU
 
 **Consequences.** The layer table in CLAUDE.md and ARCHITECTURE §0.2 has a `core/` row. Check ARC-14 fails the build if a file under `rules/` names a `core/` global or path. `core/` still calls no service, repository, UI or platform adapter, except `core/env` with `PropertiesService` (ARC-04).
 
+## D076 · `core/env` is the Props adapter (2026-10-19, Leo)
+
+**Context.** ARC-04 and the layer table allow `PropertiesService` only in `core/env`, but the platform adapter lists (ARCHITECTURE §0.2 and §0.3, ROADMAP 1-004) named a Props adapter under `platform/`. A `platform/props.js` would have broken ARC-04.
+
+**Decision.** `core/env` is the Props adapter and stays the only user of `PropertiesService`. There is no `platform/props.js`. The Props port (`get`, `keys`, read only) is defined in `src/platform/ports.js` with an in-memory fake; slice 1-004 makes `core/env` implement it. ARC-04 is unchanged.
+
+**Consequences.** ARCHITECTURE (adapter list, repository row, folder layout), CLAUDE.md and ROADMAP 1-004 say "props via `core/env`". The Repository reads Script Properties only through `core/env`.
+
 ## Not in force (not approved; kept out of the record)
 D019 visit "Next action" (on hold) · D051 training memo (proposed) · Audit W14 Admin loses approval rights · "Other activity" log · single employee profile hub.
 
 ## Rules for this file
-New decisions continue from D076. Record the date, the decider and the superseded ID. A decision is reopened only by explicit request, a documented contradiction, a technical blocker, or a later decision; the reason is recorded first.
+New decisions continue from D077. Record the date, the decider and the superseded ID. A decision is reopened only by explicit request, a documented contradiction, a technical blocker, or a later decision; the reason is recorded first.
 
 ## Older sources superseded by approved decisions (traceability)
 Several purposes per visit → D017 · Plan §6 risk formula → D029 · 5 roles → Handover §3 (7 roles) · Employee ID `EMP-000000` → D024, D049 · Roles-spec "certify = approve" → D067 · Roles-spec promotion Manager/Senior → D031 · Trainee page 14-day/4 equal parts/pass 85 → D043, D052, D054, D055 · repo `TddProjectai/TDMS_Project` and SVMI schema base → D041 · calendar-only planning (D018) → D061.

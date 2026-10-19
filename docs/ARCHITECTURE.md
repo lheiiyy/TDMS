@@ -37,7 +37,7 @@ UI (HtmlService shell + module views)
         → Business rules (pure functions; no I/O; settings passed in)
         → Repository (the only code that touches SpreadsheetApp)
            → Google Sheets
-        → Platform adapters (Clock, Lock, Cache, Mail, FileStore, Pdf, Http, Props)
+        → Platform adapters (Clock, Ids, Lock, Cache, Mail, FileStore, Pdf, Http); Props is the `core/env` reader (D076)
            → CacheService / LockService / MailApp / DriveApp / UrlFetchApp / PropertiesService
 ```
 
@@ -49,12 +49,12 @@ Dependency directions (a layer may call only the layer(s) to its right in the li
 | `api.js` | `google.script.run` → `tdmsApi` only | Business logic |
 | Pipeline (`api/`) | Session, Permission, Settings, Services, Audit | Repository directly |
 | Services | Rules, Repository, other Services' **public API**, Platform adapters | Another service's repository; `SpreadsheetApp`; `DriveApp` |
-| Core (`core/`) | Rules (one way), other core files | Services, Repository, UI, platform adapters (only `core/env` may use `PropertiesService`) |
+| Core (`core/`) | Rules (one way), other core files | Services, Repository, UI, platform adapters (a core helper takes the port as an argument, ARC-15); only `core/env` may use `PropertiesService` |
 | Rules | Other rules, plain data | I/O of any kind, `Date.now`, global state, anything in `core/` (ARC-14) |
-| Repository | Platform adapters (Lock, Cache, Props), `SpreadsheetApp` | Services, rules (it knows tables, not business) |
+| Repository | Platform adapters (Lock, Cache), Props via `core/env`, `SpreadsheetApp` | Services, rules (it knows tables, not business) |
 | Platform adapters | The Google service they wrap | Everything else |
 
-**Enforced, not hoped for (Proposed, tests ARC-01..ARC-14 in §0.6).** `SpreadsheetApp` appears only under `repository/`; `DriveApp` only in the FileStore adapter and the backup adapter; `MailApp`/`GmailApp` only in the Mail adapter; `UrlFetchApp` only in the Http adapter; `PropertiesService` only in `core/env`; `Date`/`Utilities.getUuid` only in Clock/Ids. A static test fails the build otherwise.
+**Enforced, not hoped for (Proposed, tests ARC-01..ARC-15 in §0.6).** `SpreadsheetApp` appears only under `repository/`; `DriveApp` only in the FileStore adapter and the backup adapter; `MailApp`/`GmailApp` only in the Mail adapter; `UrlFetchApp` only in the Http adapter; `PropertiesService` only in `core/env`; `Date`/`Utilities.getUuid` only in Clock/Ids. A static test fails the build otherwise.
 
 ### 0.3 Repository layout (Proposed; confirms HANDOFF-MODEL §7 for gate G-04)
 
@@ -67,7 +67,7 @@ src/
   services/                  one namespace per module (AuthService, VisitService, …)
   rules/                     pure business rules (grading, store health, SLA dates, timeline)
   repository/                table registry, readers/writers, unit of work, counters, history writers
-  platform/                  adapters (clock, lock, cache, mail, filestore, pdf, http, props)
+  platform/                  ports.js and adapters (clock, ids, lock, cache, mail, filestore, pdf, http); props is core/env (D076)
   core/                      ids, errors, validation, env guard, schema check, job runner
   ui/
     shell/                   index shell, router, api.js, session, offline-drafts, components
@@ -142,6 +142,7 @@ Status **APPROVED-SRC** = follows an approved source. **PROPOSED** = this docume
 | ARC-12 | Every repository read of a scoped entity requires a scope argument (explicit `SCOPE_ALL` allowed only for system callers) |
 | ARC-13 | No email address literal in `src/`, `tests/`, `tools/` or `config/`. Addresses come from Script Properties (owner account) or the `settings` table (CFG-007, 061, 107). Docs may name the interim account. Active immediately |
 | ARC-14 | Core may call rules, never the reverse: no file under `rules/` references a `core/` global or path (D075) |
+| ARC-15 | `core/` never names a `platform/` adapter global or path: a core helper receives the port it needs as an argument (slice 1-003) |
 
 ---
 

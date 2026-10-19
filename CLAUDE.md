@@ -44,9 +44,9 @@ UI -> `api.js` -> `tdmsApi` pipeline -> services -> rules (pure) / repository / 
 | `api.js` | `google.script.run` -> `tdmsApi` only | business logic |
 | Pipeline (`api/`) | session, permission, settings, services, audit | repository directly |
 | Services | rules, repository, other services' public API, platform adapters | another service's repository; `SpreadsheetApp`; `DriveApp` |
-| Core (`core/`) | rules (one way), other core files | services, repository, UI, platform adapters (only `core/env` may use `PropertiesService`) |
+| Core (`core/`) | rules (one way), other core files | services, repository, UI, platform adapters (a core helper takes the port as an argument, ARC-15); only `core/env` may use `PropertiesService` |
 | Rules | other rules, plain data | any I/O, `Date.now`, global state, anything in `core/` (ARC-14) |
-| Repository | platform adapters (lock, cache, props), `SpreadsheetApp` | services, rules |
+| Repository | platform adapters (lock, cache), props via `core/env`, `SpreadsheetApp` | services, rules |
 | Platform adapters | the Google service they wrap | everything else |
 
 `SpreadsheetApp` only in `repository/`; `DriveApp` only in FileStore/Backup adapters; `MailApp`/`GmailApp` only in Mail; `UrlFetchApp` only in Http; `PropertiesService` only in `core/env`; `Date`/`Utilities.getUuid` only in Clock/Ids. No I/O at file load.
