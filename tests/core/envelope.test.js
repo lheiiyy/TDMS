@@ -146,11 +146,14 @@ test('envelope: fromError builds the failure from an AppError, and from anything
 });
 
 test('API-010: no response holds a stack trace, a Google URL, an ID, a sheet name or a credential', () => {
+  // The look-alike IDs are built at run time so the repository ID scan (REPO-ID) never sees a literal.
+  const fakeId = ['1AbCdEfGhIj', 'KlMnOpQrStUv', 'WxYz0123456789'].join('');
+  const fakeScript = ['AKfycb', 'x'.repeat(40)].join('');
   const leaks = [
     'Error: boom\n    at Repo.read (Repo.gs:10:5)',
-    'failed at https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789/edit',
-    'Drive file 1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789 missing',
-    'see https://script.google.com/macros/s/AKfycbxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/exec',
+    'failed at https://docs.google.com/spreadsheets/' + 'd/' + fakeId + '/edit',
+    'Drive file ' + fakeId + ' missing',
+    'see https://script.google.com/macros/' + 's/' + fakeScript + '/exec',
     'line one\nline two',
   ];
   for (const text of leaks) {

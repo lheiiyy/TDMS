@@ -52,6 +52,29 @@ const arc07 = (root) => {
   return v;
 };
 
+// ARC-14 (D075): core/ may call rules/ (one way); rules/ never references a core/ global or path.
+// The core globals are the names declared at the top level of src/core/*.js.
+const arc14 = (root) => {
+  const files = S.load(root, { keepStrings: true });
+  const names = new Set();
+  for (const f of files) {
+    if (!/^src\/core\//.test(f.rel)) continue;
+    for (const m of f.text.matchAll(/^(?:const|let|var|function|class)\s+([A-Za-z_$][\w$]*)/gm)) names.add(m[1]);
+  }
+  const v = [];
+  for (const f of S.load(root)) {
+    if (!/^src\/rules\//.test(f.rel)) continue;
+    for (const n of names) {
+      for (const h of S.findAll(f.text, new RegExp(`\\b${n.replace(/\$/g, '\\$')}\\b`))) v.push({ file: f.rel, line: S.lineOf(f.text, h.index), token: h.match + ' (core global)', rule: 'ARC-14' });
+    }
+  }
+  for (const f of S.load(root, { keepStrings: true })) {
+    if (!/^src\/rules\//.test(f.rel)) continue;
+    for (const h of S.findAll(f.text, /\bcore\//)) v.push({ file: f.rel, line: S.lineOf(f.text, h.index), token: 'core/ path', rule: 'ARC-14' });
+  }
+  return v;
+};
+
 // ARC-08: a service may use only its own repository. Convention (until PH-2 fixes the ownership map):
 // src/services/<Name>Service.js (or src/services/<name>/...) owns repository modules/namespaces starting with <Name>.
 const ownPrefix = (rel) => {
@@ -133,4 +156,4 @@ const uiServerCalls = (root) => {
   return v;
 };
 
-module.exports = { uiServerCalls, arc01, arc02, arc03, arc04, arc07, arc08, arc10, arc13, scanRepoForIds };
+module.exports = { uiServerCalls, arc01, arc02, arc03, arc04, arc07, arc08, arc10, arc13, arc14, scanRepoForIds };
