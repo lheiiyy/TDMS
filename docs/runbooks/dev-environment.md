@@ -166,7 +166,7 @@ Both are in the account's own Drive and not shared. Claude gave you the IDs in c
 
 ### Before any real data
 
-- **Live keeps `oauthScopes: []` until slice 0-010.** The current `src/appsscript.json` carries two spike-only scopes (slice 0-005). Do not paste it into the live project; keep the live manifest as created in step 3 above, with no OAuth scopes, and never push live.
+- **The final PH-0 manifest (slice 0-010) declares one scope, `spreadsheets`**, for dev, test and live (the environment guard reads the `_meta` tab with `openById`, finding F1). The live project is still as created in step 3 above, with no OAuth scopes, and has never been pushed. The live push is Leo's, only when he says, after a dated live backup: `node tools/deploy.js live --live --backup-date yyyy-mm-dd`. On its first run, authorize the `spreadsheets` scope as the owner and check that the guard passes (`ENV` equals the `_meta` marker `live`).
 
 - Turn on 2-step verification on the account.
 - Backup editor (gate G-08): named on 2026-10-08, recorded in DECISION-GATE G-08 (address confirmed by Leo, 2026-10-09), **not shared yet**. Leo shares by hand, only the `TDMS-live` folder and the "TDMS live" Apps Script project (never the mother folder, D070), and turns on 2-step verification on both accounts. G-08 stays open until that is done, and must be closed **before the first real data import**.
