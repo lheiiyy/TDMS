@@ -32,7 +32,7 @@ TDMS users and audit columns use employee IDs (D024), not Google accounts, so hi
 
 1. The backup editor is `Hrad.tnd@gmail.com` (G-08, answered 2026-10-08, spelling confirmed by Leo 2026-10-09), recorded in setting CFG-107. CFG-107 is a record and an input to this runbook; it grants no access. Leo shares by hand, in Drive and in Apps Script, and only the `TDMS-live` folder and the "TDMS live" project. The mother folder `TDMS` is never shared for this purpose (D070); it is shared only temporarily, and only with the new owner, during a move (section 3, step 4). Only Leo holds the password of this mailbox (Leo's statement). Turn on 2-step verification on both accounts, the owner account and the backup editor. It is the safest second hand-holder, and the natural first recipient.
 2. Have the new account ready: 2-step verification on, recovery email and phone set.
-3. S-09 was run on 2026-10-19 (T1 to T11 recorded in [spikes/S-09](../spikes/S-09.md); T12 to T14, the round trip and the cleanup, are pending). The rehearsal used Leo's main Gmail as the second account; for any rerun use a new Gmail made only for the test. Rehearse on **test** first, never on live.
+3. S-09 was run on 2026-10-19 (T1 to T14 recorded in [spikes/S-09](../spikes/S-09.md), including the round trip and the cleanup). The rehearsal used Leo's main Gmail as the second account; for any rerun use a new Gmail made only for the test. Rehearse on **test** first, never on live.
 
 ## 3. Steps
 
@@ -61,7 +61,7 @@ TDMS users and audit columns use employee IDs (D024), not Google accounts, so hi
 
 Run on the **test** environment, moving it to a second Gmail. The click-by-click steps and the per-check report lines are in [spikes/S-09](../spikes/S-09.md) (per-environment path plus a dummy folder; the whole mother-folder transfer stays [VERIFY] until a real move). Leo must provide the second Gmail, and the "TDMS test" Apps Script project must already exist. For every [VERIFY] row, record: what worked, what did not, the exact steps used, and any change of ID or URL. Then replace "[VERIFY]" in this file with the result and the date.
 
-**Results (2026-10-19).** T1 to T11 are recorded in [spikes/S-09](../spikes/S-09.md); the [VERIFY] marks above are replaced only where those results answer them. T12 to T14 (old owner access, round trip, cleanup) are pending: Leo returns the three test items to the owner and runs the cleanup before the next deploy to test.
+**Results (2026-10-19).** T1 to T14 are recorded in [spikes/S-09](../spikes/S-09.md); the [VERIFY] marks above are replaced only where those results answer them. **Round trip verified (2026-10-19, test items):** the spreadsheet, the project and the `TDMS-test` folder were transferred to the second account and back, all three accepted, IDs unchanged, Script Properties present, the environment guard passed, and the old owner kept access. Afterwards the folders were put back in place by hand and the transfer shortcuts removed, which confirms the step "put the real files back and check `DRIVE_ROOT_ID`". The mother-folder transfer, triggers, "Review permissions", the mail sender and the Workspace limits stay [VERIFY].
 
 ## 6. Not covered
 
