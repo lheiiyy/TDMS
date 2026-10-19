@@ -121,3 +121,23 @@ test('cachedRead: two different keys under one epoch name do not mix', () => {
   assert.deepEqual(H.cachedRead(port, 'ref', 'b', 60, () => 'B'), 'B');
   assert.deepEqual(H.cachedRead(port, 'ref', 'a', 60, () => 'X'), 'A');
 });
+
+test('mapPlatformError: an Apps Script quota message becomes QUOTA, an AppError is kept, anything else is SERVER', () => {
+  // The quota wording is from Google's documentation and is still [VERIFY] in the dev project.
+  for (const text of [
+    'Service invoked too many times for one day: properties.',
+    'Exception: Service invoked too many times in a short time: cache. Try Utilities.sleep(1000) between calls.',
+    'Service using too much computer time for one day',
+    'Limit Exceeded: Email Total Recipients.',
+  ]) {
+    const e = H.mapPlatformError(new Error(text));
+    assert.equal(e instanceof Errors.AppError, true);
+    assert.equal(e.code, 'QUOTA', text);
+    assert.doesNotMatch(e.message, /properties|cache|Email|Utilities/);
+  }
+  const kept = Errors.forbidden();
+  assert.equal(H.mapPlatformError(kept), kept);
+  for (const other of [new Error('Cannot read properties of undefined'), new Error('Exceeded maximum execution time'), 'service invoked too many times', null, undefined, { message: 'Service invoked too many times' }]) {
+    assert.equal(H.mapPlatformError(other).code, 'SERVER');
+  }
+});

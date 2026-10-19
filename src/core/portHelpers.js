@@ -58,7 +58,17 @@ const PortHelpers = (function () {
     }
   }
 
-  return Object.freeze({ withLock: withLock, cachedRead: cachedRead });
+  // Apps Script quota wording (from Google's documentation; still [VERIFY] in the dev project). A message is never passed on.
+  const QUOTA_TEXT = /^(Exception: )?(Service invoked too many times|Service using too much computer time|Limit Exceeded)/i;
+
+  // For a catch block around a platform call: a quota error becomes QUOTA, an AppError is kept, anything else becomes SERVER.
+  function mapPlatformError(thrown) {
+    if (thrown instanceof Errors.AppError) return thrown;
+    if (thrown instanceof Error && typeof thrown.message === 'string' && QUOTA_TEXT.test(thrown.message)) return Errors.quota();
+    return Errors.fromThrown(thrown);
+  }
+
+  return Object.freeze({ withLock: withLock, cachedRead: cachedRead, mapPlatformError: mapPlatformError });
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = PortHelpers;
