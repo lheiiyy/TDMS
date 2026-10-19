@@ -28,6 +28,10 @@ Pushes `src/` with `clasp push --project .clasp.<env>.json`. No dependencies; ne
 
 `--dry-run` prints the command and pushes nothing. Setup steps: [docs/runbooks/dev-environment.md](../docs/runbooks/dev-environment.md).
 
+## build-contract-runner (slice 1-004)
+
+`node tools/build-contract-runner.js` writes `dist/ContractRun.gs` (git-ignored): one temporary Apps Script file that runs the portable port contracts against the real Lock, Cache, Clock, Ids and epoch store. Paste it into the DEV or TEST project as a new file, run `runPortContracts`, copy the log, and delete the file. It is never pushed (it is outside `src/`), refuses to run unless the ENV property is dev or test, and logs counts and case titles only. Steps: [dev-environment runbook](../docs/runbooks/dev-environment.md).
+
 ## Future deploy flow (ARCHITECTURE §16.4, approved layout)
 
 - `main` is the release branch. Work happens on short-lived feature branches, one commit per slice milestone citing the task ID and RULE/PERM ids.
