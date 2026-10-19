@@ -17,13 +17,10 @@ test('manifest: web app runs as the owner with anonymous access (AD-01; S-06 may
   assert.equal(manifest.webapp.access, 'ANYONE_ANONYMOUS');
 });
 
-// SPIKE ONLY (slice 0-005, approved by Leo for the spike): read the _meta tab, and read the remaining mail quota.
-// To be reviewed at 0-010 before any live push. Each later slice adds only the scope its adapter needs.
-test('manifest: only the two spike-only OAuth scopes are declared (review at 0-010)', () => {
-  assert.deepEqual(manifest.oauthScopes, [
-    'https://www.googleapis.com/auth/spreadsheets',
-    'https://www.googleapis.com/auth/script.send_mail',
-  ]);
+// Final PH-0 manifest (slice 0-010, approved by Leo): the one scope the code needs. openById on the _meta tab requires `spreadsheets`
+// (spike finding F1; the readonly scope is not enough). Each later slice adds only the scope its adapter needs (the mail slice adds script.send_mail).
+test('manifest: only the spreadsheets OAuth scope is declared', () => {
+  assert.deepEqual(manifest.oauthScopes, ['https://www.googleapis.com/auth/spreadsheets']);
 });
 
 test('manifest: apart from the scopes it is unchanged since 0-002', () => {

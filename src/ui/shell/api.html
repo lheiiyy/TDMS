@@ -1,7 +1,7 @@
 <script>
   // api.js: the only code in the browser that talks to the server (CLAUDE.md layers). It calls tdmsApi and nothing else.
   var api = (function () {
-    var BUILD = 'spike-0-005';
+    var BUILD = 'phase-0';
     function uuid() {
       var b = crypto.getRandomValues(new Uint8Array(16));
       b[6] = (b[6] & 15) | 64;
