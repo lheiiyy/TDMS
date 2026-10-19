@@ -454,7 +454,7 @@ Each phase has: objective, prerequisites, modules, database work, backend work, 
 | 9-008 | S | Implement Daily Activities and the Store Visit Report (template Option B unless decided otherwise; PDF through the Pdf port; `visits.attachReport`) + tests | 9-004, 6-005 | ISS-P1-18, S-03 | REPORT, VISIT | L |
 | 9-009 | J | Implement the SVMI visit history import (pipe-separated visitors to rows, year from source tab, `legacy_ref`, backup before commit) + dry-run tests | 9-004, 7-005 | SVMI export file (ISS-P2-06) | VISIT | L |
 | 9-010 | U | Build the shared Plan visit form and Calendar (tap, drag, Move to date, day/agenda view on phones) | 9-003, 9-007 | — | CAL, UI smoke | L |
-| 9-011 | U | Build Log visit with offline drafts (author-only, dedupe, removed after sync) and the visit report attach/generate UI | 9-004, 9-008 | S-05 | VISIT, UI smoke | L |
+| 9-011 | U | First measure device storage on iOS Safari with a new small probe (spike S-05 iOS; Android Chrome is already measured), then build Log visit with offline drafts (author-only, dedupe, removed after sync) and the visit report attach/generate UI | 9-004, 9-008 | S-05 iOS, measured in 9-011 | VISIT, UI smoke | L |
 | 9-012 | U | Build the Store Health list and detail screens and Daily Activities screen, showing "updated at" | 9-006, 9-008 | — | RISK, UI smoke | M |
 | 9-013 | T | **REL-1 readiness:** scoped security review (auth, authz, files, XSS), restore drill on test, live provisioning check (ownership, 2-step verification, quotas, triggers installed), UAT script from Handover §12 for PH-0–9 | 9-010 to 9-012, 6-008 | — | PLAT, TEST-PERM | M |
 | 9-014 | T | Release REL-1 to live, set SVMI read-only, record in PROJECT-STATE, phase exit review | 9-013 | — | — | S |
