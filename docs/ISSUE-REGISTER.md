@@ -23,7 +23,7 @@ Status: all **OPEN** unless stated. "Needs" = who/what resolves it. Class tags a
 | ISS-P0-14 | ID counter table: concurrency, width, year rollover and overflow | Duplicate IDs | DATA-MODEL §2 | Counter sheet under script lock | Data layer |
 | ISS-P0-15 | Text-column guard (IDs and batch codes stored as text) and the 50,000-character cell limit for snapshots | Silent data corruption | Handover §8 | Snapshots as rows, not blobs | Data layer, Month end |
 | ISS-P0-16 | Month reopen: §5.6/RULE-146 already names Manager or Admin with a written reason. Open only: Senior reopen and who may close (AMB-10 in PERMISSIONS) | Historical integrity | RULE-144, 146, WF-006 | Close S M Sr; reopen M A; Sr per Leo | Month end |
-| ISS-P0-17 | Time zone for "today", working days and month close is not stated anywhere | Wrong dates around midnight | CFG-104 | Leo names the zone | Core utilities |
+| ISS-P0-17 | Time zone for "today", working days and month close is not stated anywhere | Wrong dates around midnight | CFG-104 | **Answered (G-03): Asia/Manila** (SY-011, CD-23) | Core utilities |
 
 ## P1 — decide before the owning module slice
 

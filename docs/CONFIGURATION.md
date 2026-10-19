@@ -4,7 +4,7 @@ Status: FINAL BLUEPRINT for review. Supersedes Configuration Inventory v0.1. Log
 Authority: Handover (D001–D068, §3–§7, §5.8, §5.9) > Plan Audit §E > other approved docs > prototype `RULES` / `cfg.lists` (evidence only, tagged **P**).
 Companion docs: DATA-MODEL (ENT-001, 003, 004, 015–019, 026, 100, 101), PERMISSIONS §8 ("configure" column, AMB-01, AMB-07), WORKFLOWS, ISSUE-REGISTER, DECISIONS.
 
-Setting IDs `CFG-nnn` are stable and keep their v0.1 numbers (other documents cite them). New IDs added by this audit: CFG-010.1–.5 (split of CFG-010), CFG-038, CFG-105, CFG-106, CFG-107.
+Setting IDs `CFG-nnn` are stable and keep their v0.1 numbers (other documents cite them). New IDs added by this audit: CFG-010.1–.5 (split of CFG-010), CFG-038, CFG-105, CFG-106, CFG-107. Added on 2026-10-19 (slice 1-001, Leo): CFG-108.
 
 ---
 
@@ -104,10 +104,10 @@ A due date or expiry date is stored when it is created. Changing a setting or ad
 
 | Class | Count | Notes |
 | --- | --- | --- |
-| CONFIGURABLE | 53 settings (CFG-010 counted as five; CFG-011 moved here on 2026-10-17) | 12 have a value still pending (CFG-007, 008 (who), 013, 018, 019, 050, 051, 052, 060 (three targets), 061, 062, 107); CFG-063 is conditional on IT approval |
+| CONFIGURABLE | 54 settings (CFG-010 counted as five; CFG-011 moved here on 2026-10-17; CFG-108 added on 2026-10-19) | 12 have a value still pending (CFG-007, 008 (who), 013, 018, 019, 050, 051, 052, 060 (three targets), 061, 062, 107); CFG-063 is conditional on IT approval |
 | FIXED | 31 rules (FX-001–031), covering CFG-005, 006, 031, 076, 085, 103 | Section 2.1 |
 | SYSTEM | 11 items (SY-001–011) | Section 2.2 |
-| DECISION | 14 settings (CFG-032, 036, 038, 047, 054, 083, 084, 090, 091, 093, 094, 104, 105, 106); 38 open decisions (CD-01–39; CD-03 answered 2026-10-17) | Section 3 |
+| DECISION | 13 settings (CFG-032, 036, 038, 047, 054, 083, 084, 090, 091, 093, 094, 105, 106); 37 open decisions (CD-01–39; CD-03 answered 2026-10-17, CD-23 answered by G-03) | Section 3 |
 
 Counts verified against the tables by search.
 
@@ -149,6 +149,7 @@ Columns: ID · Setting (name — description) · Type · Validation / allowed va
 | CFG-018 | **TL quit reasons** (D068) | list | unique | **REQUIRES DECISION** (CD-06) | L | A | A1 | N0 | H2 |
 | CFG-019 | **CAPAR QA status values** | list | unique | **REQUIRES DECISION** (CD-07); not built until decided | L | A | A1 | N0 | H2 |
 | CFG-020 | **Holiday list** — date, name, scope; used for working-day counts (D036) | list | valid date; unique per date and scope | none; entered by Admin | L | A | A1 | N0 for stored dates (R-stored); N3 for derived working-day counts in open months; closed months frozen | H2 |
+| CFG-108 | **Working weekdays** — the ISO weekdays (Monday 1 to Sunday 7) that count as working days in every working-day count (stage targets, attendance); holidays in CFG-020 are excluded on top. The date kernel (`DateRules`) never reads this setting: a service reads the version in force and passes the list in | list of weekdays | S; 1 to 7 entries, each 1 to 7, no repeats | **1, 2, 3, 4, 5** (Monday to Friday) | E | A | A1 | N3 for derived working-day counts in open months; closed months frozen; stored dates unchanged | H1 |
 
 ## 1.3 Trainees
 
@@ -274,7 +275,7 @@ These are not business settings. They change only by a release, with a decision 
 | SY-008 | ID counter table under script lock | Concurrency | ISS-P0-14 |
 | SY-009 | Audit-log archive yearly past about 50,000 rows | Sheets scale | §8 |
 | SY-010 | 6-minute script limit; month-close snapshot job may need staging (PROP-003) | Platform | §8 |
-| SY-011 | Time zone (CFG-104) | SYSTEM once CD-23 decides it | ISS-P0-17 |
+| SY-011 | Time zone (CFG-104) | **Asia/Manila** (G-03, answered by Leo). Set as `timeZone` in the manifest and read through the Clock adapter; not a setting | ISS-P0-17, G-03 |
 
 ---
 
@@ -308,7 +309,7 @@ Everything here is open, except the row marked ANSWERED. "Recommended" is a sugg
 | CD-20 | CFG-090 | Month-close deadline day: fixed at the 5th or configurable? | D036, Audit §E, ISS-P1-13 | Month end | Treat as fixed until decided |
 | CD-21 | CFG-091 | Daily digest time, opt-out | Audit §E, ISS-P1-13 | Notifications | — |
 | CD-22 | CFG-093 | Backup retention count | §11, ISS-P1-14 | Hardening | **Count = 14 (Leo, 2026-10-08)**; file-backup scope still open (AO-05) |
-| CD-23 | CFG-104 | Time zone for "today", working days, month close | ISS-P0-17 | Core utilities | Leo names the zone |
+| CD-23 | CFG-104 | **ANSWERED (G-03):** the organisational time zone is Asia/Manila, for "today", working days and month close. It is a SYSTEM item (SY-011), set in the manifest | ISS-P0-17 | — | — |
 | CD-24 | CFG-105 (new) | Maximum length of a delegation. WF-007 requires an end date but states no limit | WF-007, D015 | Delegation | Leo confirms whether a limit exists |
 | CD-25 | CFG-106 (new) | Recycle-bin purge policy (who, when, retention). DATA-MODEL says "Admin, audited" | D021, ENT-116 | Admin | — |
 | CD-26 | CFG-044 | Confirm TL certification formula 30/40/30 | D053, ISS-P1-03 | TL | — |
@@ -356,6 +357,7 @@ Everything here is open, except the row marked ANSWERED. "Recommended" is a sugg
 | CFG-070–075 Store Health | first day of a month (proposed, CD-32) | Store Health snapshot | frozen |
 | CFG-080, 081 KRA weights, bands | first day of a month | KPI scorecard snapshot | frozen |
 | CFG-082 Monthly targets | the month itself | scorecard snapshot | frozen once closed |
+| CFG-108 Working weekdays | date | none stored; working-day counts are derived (N3) | frozen for closed months |
 
 ## 4.2 Versioned but immediate (I): version row created at save time, never backdated
 
