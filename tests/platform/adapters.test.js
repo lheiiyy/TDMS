@@ -3,17 +3,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-test('mail: reads the remaining daily quota and sends nothing', () => {
-  global.MailApp = { getRemainingDailyQuota: () => 42 };
-  try {
-    const Mail = require('../../src/platform/mail');
-    assert.equal(Mail.remainingDailyQuota(), 42);
-    assert.deepEqual(Object.keys(Mail), ['remainingDailyQuota']);
-  } finally {
-    delete global.MailApp;
-  }
-});
-
 test('clock: now is ISO-8601 UTC and today is yyyy-mm-dd from the script time zone', () => {
   const asked = [];
   global.Session = { getScriptTimeZone: () => 'Asia/Manila' };

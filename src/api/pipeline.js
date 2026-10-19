@@ -1,7 +1,7 @@
 'use strict';
 // Request pipeline behind tdmsApi (ARCHITECTURE §0.2): validate the envelope, find the method, call the service, wrap the result.
 // Pure apart from the injected `deps`: { clock: {now, today}, ids: {uuid}, services, build, minBuild }.
-// The registry holds exactly the methods the spike needs. Anything else is NOT_FOUND.
+// Phase 0: the registry holds only system.ping. Anything else is NOT_FOUND.
 const Pipeline = (function () {
   // method -> { service, fn, params (allowed input fields) }
   const REGISTRY = Object.freeze({

@@ -119,9 +119,9 @@ const arc13 = (root) => {
   return v;
 };
 
-// UI-API: only api.js (src/ui/shell/api.html) and the throwaway spike page folder (src/ui/spike/, removed at 0-010) may call google.script.run.
+// UI-API: only api.js (src/ui/shell/api.html) may call google.script.run.
 // Every other UI file must go through api.js. The scan reads the raw text, so a stray quote in an HTML file cannot hide a call.
-const UI_SERVER_CALL_ALLOWED = [/^src\/ui\/shell\/api\.html$/, /^src\/ui\/spike\//];
+const UI_SERVER_CALL_ALLOWED = [/^src\/ui\/shell\/api\.html$/];
 const uiServerCalls = (root) => {
   const v = [];
   for (const p of S.listFiles(path.join(root, 'src', 'ui'))) {
