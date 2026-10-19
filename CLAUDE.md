@@ -44,7 +44,8 @@ UI -> `api.js` -> `tdmsApi` pipeline -> services -> rules (pure) / repository / 
 | `api.js` | `google.script.run` -> `tdmsApi` only | business logic |
 | Pipeline (`api/`) | session, permission, settings, services, audit | repository directly |
 | Services | rules, repository, other services' public API, platform adapters | another service's repository; `SpreadsheetApp`; `DriveApp` |
-| Rules | other rules, plain data | any I/O, `Date.now`, global state |
+| Core (`core/`) | rules (one way), other core files | services, repository, UI, platform adapters (only `core/env` may use `PropertiesService`) |
+| Rules | other rules, plain data | any I/O, `Date.now`, global state, anything in `core/` (ARC-14) |
 | Repository | platform adapters (lock, cache, props), `SpreadsheetApp` | services, rules |
 | Platform adapters | the Google service they wrap | everything else |
 

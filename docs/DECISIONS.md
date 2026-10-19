@@ -78,6 +78,7 @@ Not approved items (draft proposals, open questions) are **not** here: see [ISSU
 | D072 | Gate G-05: DATA-MODEL and the history design (PROP-004) approved, with seven decisions | Decider: Leo, 2026-10-17. Context, decision and consequences below. Resolves ISS-P0-02, DATA-MODEL M1 and M4, CD-03 (ISS-P2-01); replaces the INFERRED line in ENT-114. No earlier D-decision is reopened (D031 and D067 are kept) |
 | D073 | Builder merges on Leo's word: the builder may merge a PR only when Leo says so in the session, naming the PR | Decider: Leo, 2026-10-17. Working rule: [CLAUDE.md](../CLAUDE.md) (Working with Leo, Batch approval per slice). Context, decision and consequences below. Narrows the "never merge" line of D071; nothing else in D071 changes |
 | D074 | Spikes S-02, S-03, S-04 and S-07 run just in time, not before the PH-0 close | Decider: Leo, 2026-10-19. Context, decision and consequences below. Changes the PH-0 acceptance line "all nine spikes have a written result"; no earlier decision is reopened |
+| D075 | Core may call rules, one way: `core/` may call `rules/`; `rules/` never references `core/` | Decider: Leo, 2026-10-19 (slice 1-002, Q1). Context, decision and consequences below. Adds a row for `core/` to the layer table; no earlier decision is reopened |
 
 ## D071 · Batch approval per slice (2026-10-16, Leo)
 
@@ -124,11 +125,19 @@ Not approved items (draft proposals, open questions) are **not** here: see [ISSU
 
 **Consequences.** ROADMAP: 0-010 no longer depends on 0-007 to 0-009; 2-003 depends on 0-008; 6-005 depends on 0-009 (4-001 already depends on 0-007). The PH-0 exit review lists these as gaps, not as passed. A consumer slice whose spike has not run is not issued. ARCHITECTURE Appendix A marks each spike as run, partial or moved.
 
+## D075 · Core may call rules, one way (2026-10-19, Leo)
+
+**Context.** The validation kernel in `core/` needs the date and timestamp checks that live in `rules/dates.js`. The layer table did not list `core/`.
+
+**Decision.** `core/` may call `rules/` and other `core/` files. `rules/` must never reference a `core/` global or path. The alternatives (put the validation kernel in `rules/`, or copy the date check into `core/`) were not chosen: the first mixes transport concerns into rules and the second keeps two versions of one rule.
+
+**Consequences.** The layer table in CLAUDE.md and ARCHITECTURE §0.2 has a `core/` row. Check ARC-14 fails the build if a file under `rules/` names a `core/` global or path. `core/` still calls no service, repository, UI or platform adapter, except `core/env` with `PropertiesService` (ARC-04).
+
 ## Not in force (not approved; kept out of the record)
 D019 visit "Next action" (on hold) · D051 training memo (proposed) · Audit W14 Admin loses approval rights · "Other activity" log · single employee profile hub.
 
 ## Rules for this file
-New decisions continue from D075. Record the date, the decider and the superseded ID. A decision is reopened only by explicit request, a documented contradiction, a technical blocker, or a later decision; the reason is recorded first.
+New decisions continue from D076. Record the date, the decider and the superseded ID. A decision is reopened only by explicit request, a documented contradiction, a technical blocker, or a later decision; the reason is recorded first.
 
 ## Older sources superseded by approved decisions (traceability)
 Several purposes per visit → D017 · Plan §6 risk formula → D029 · 5 roles → Handover §3 (7 roles) · Employee ID `EMP-000000` → D024, D049 · Roles-spec "certify = approve" → D067 · Roles-spec promotion Manager/Senior → D031 · Trainee page 14-day/4 equal parts/pass 85 → D043, D052, D054, D055 · repo `TddProjectai/TDMS_Project` and SVMI schema base → D041 · calendar-only planning (D018) → D061.
