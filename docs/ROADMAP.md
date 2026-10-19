@@ -204,13 +204,13 @@ Each phase has: objective, prerequisites, modules, database work, backend work, 
 | **Frontend work** | `api.js` transport (envelope, error mapping, `TRANSPORT` handling, batch of reads) and an empty shell page; no module screens |
 | **Tests** | Pure Node tests with fixed vectors; adapter integration tests on the dev environment; API-001, 006, 010, 016, 020; ARC-05, 06, 07, 10 activated |
 | **Documentation** | ARCHITECTURE appendix "kernel contract"; API-CONTRACT unchanged unless a spike forces it; PROJECT-STATE |
-| **Acceptance criteria** | Handover date vectors pass (Juan Luna: Training Start Mon 05 Oct 2026 → tech val 19 Nov, exam 20 Nov, end 10 Dec; batch 1A-26 vectors); an unknown method returns `NOT_FOUND`; an old client build returns `CLIENT_OUTDATED`; no response carries a stack trace; no rule file touches an adapter |
+| **Acceptance criteria** | Handover date vectors pass (Juan Luna: Training Start Mon 05 Oct 2026 → tech val 19 Nov, exam 20 Nov, end 10 Dec; the batch 1A-26 vectors are checked in 11-002); an unknown method returns `NOT_FOUND`; an old client build returns `CLIENT_OUTDATED`; no response carries a stack trace; no rule file touches an adapter |
 | **Risks** | Clock and time-zone mistakes leak into every module (G-03); adapters hide platform quirks that only show under load (S-04/S-07); over-building the kernel |
 | **Definition of done** | Slice DoD; the kernel is covered by vectors; ARC-05/06/07/10 are active |
 
 | ID | Type | Task | Depends | Blocked by | Tests | Size |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1-001 | R | Implement the date kernel (business date from the Clock port, add working days with a holiday provider interface, first Thursday on/after, month start/end, ISO date/timestamp helpers) + vectors + tests | 0-010 | G-03 | PLAT | M |
+| 1-001 | R | Implement the date kernel (business date from the Clock port, add working days with a holiday provider interface, first Thursday on/after, month start/end, ISO date/timestamp helpers; the working weekdays (CFG-108, default Monday to Friday) and the holiday check (CFG-020) are inputs, the kernel never reads settings) + Juan Luna vectors + tests | 0-010 | — | PLAT | M |
 | 1-002 | R | Implement the error model, envelope builder (success/failure, codes of API-CONTRACT §4) and validation kernel (type, required, enum, length, `fields` list) + tests | 0-010 | — | API, PLAT | M |
 | 1-003 | T | Define the platform ports (Lock, Cache with epoch protocol, Props, Mail, Http, FileStore, Pdf, Clock) with in-memory fakes + port contract tests | 1-002 | — | PLAT | M |
 | 1-004 | T | Implement the Apps Script adapters for Lock, Cache, Props and Clock and run the port contract tests against the dev environment (cache eviction fallback included) | 1-003 | — | PLAT | M |
@@ -516,7 +516,7 @@ Each phase has: objective, prerequisites, modules, database work, backend work, 
 | ID | Type | Task | Depends | Blocked by | Tests | Size |
 | --- | --- | --- | --- | --- | --- | --- |
 | 11-001 | D | Define and provision the trainee-side configuration tables (durations, station plans/blocks, components, station components — VER) with services, validation (weights total 100, positions and stations exist) and stamps + tests | 8-007, 3-006 | ISS-P1-20, CD-27 | TRAIN, TEST-CFG | L |
-| 11-002 | R | Implement the trainee timeline rule (both tracks, brand override, Thursday/Friday anchors, holidays) + Handover vectors (Juan Luna, batch 1A-26) + tests | 11-001, 1-001 | ISS-P1-17 | TRAIN | M |
+| 11-002 | R | Implement the trainee timeline rule (both tracks, brand override, Thursday/Friday anchors, holidays) + Handover vectors (Juan Luna is already covered by 1-001; batch 1A-26 vectors are supplied by Leo for this slice) + tests | 11-001, 1-001 | ISS-P1-17 | TRAIN | M |
 | 11-003 | R | Implement the grading rule (per station, 10/20/70, SOD, weight redistribution, pass mark per station, retake grade rows) + vectors (88.9 fails; franchise 91 passes) + tests | 11-001 | — | TRAIN | M |
 | 11-004 | D | Define and provision batches, trainee enrollments, station results and assessments (batch code as text) + registry and contract tests; freeze **SG-6a** | 11-001 | ISS-P1-02 (M3) | DATA, TRAIN | M |
 | 11-005 | S | Implement batches (`batches.*`, DTS valid, code as text) + permissions PERM-042 (deny until AMB-06) + validation + API + tests | 11-004 | AMB-06 | TRAIN, TEST-PERM | M |
