@@ -58,7 +58,7 @@ Failure:
 | `ok` | `false` |
 | `error.code` | One of §4 |
 | `error.message` | Developer-oriented text (the UI builds user text from the code) |
-| `error.fields` | `VALIDATION`: list of `{path, code, message}`. `path` is the field path (`name`, `rows[1].qty`, `$` for the whole input); `code` is one of `REQUIRED`, `TYPE`, `UNKNOWN_FIELD`, `FORMAT`, `LENGTH`, `RANGE`, `ENUM`; `message` is fixed developer text and never carries the submitted value |
+| `error.fields` | `VALIDATION`: list of `{path, code, message}`. `path` is the field path (`name`, `rows[1].qty`, `$` for the whole input); `code` is one of `REQUIRED`, `TYPE`, `UNKNOWN_FIELD`, `FORMAT`, `VALUE` (a value the server does not support, such as the API version), `LENGTH`, `RANGE`, `ENUM`; `message` is fixed developer text and never carries the submitted value |
 | `error.rule_id` | `BLOCKED_BY_RULE` / `LOCKED`: the RULE-nnn that stopped it |
 | `error.retry_after` | `AUTH_LOCKED`, `BUSY`: seconds |
 | `error.current` | `CONFLICT`: `{row_version, updated_by_name, updated_at}` so the UI can say "changed by X, reload" |

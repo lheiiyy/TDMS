@@ -7,6 +7,8 @@ const Envelope = (function () {
     'AUTH_FAILED', 'AUTH_LOCKED', 'AUTH_REQUIRED', 'SESSION_EXPIRED', 'FORBIDDEN', 'NOT_IN_SCOPE', 'NOT_FOUND', 'VALIDATION',
     'CONFLICT', 'LOCKED', 'BLOCKED_BY_RULE', 'CONFIG_MISSING', 'BUSY', 'QUOTA', 'EXTERNAL', 'CLIENT_OUTDATED', 'SERVER',
   ]);
+  // The one list of `fields[].code` values (API-CONTRACT §2.2). validateRequest and Validate.run may emit only these.
+  const FIELD_CODES = Object.freeze(['REQUIRED', 'TYPE', 'UNKNOWN_FIELD', 'FORMAT', 'VALUE', 'LENGTH', 'RANGE', 'ENUM']);
   // Fixed developer text per code. Used when a message looks unsafe (stack, URL, ID, several lines) and by the Errors factories.
   const DEFAULT_MESSAGES = Object.freeze({
     AUTH_FAILED: 'Sign-in failed.', AUTH_LOCKED: 'Sign-in is paused.', AUTH_REQUIRED: 'Sign-in is required.', SESSION_EXPIRED: 'The session has expired.',
@@ -105,7 +107,7 @@ const Envelope = (function () {
     return failure(e.code, e.message, ctx, e.details);
   }
 
-  return Object.freeze({ API_VERSION: API_VERSION, ERROR_CODES: ERROR_CODES, DEFAULT_MESSAGES: DEFAULT_MESSAGES, validateRequest: validateRequest, success: success, failure: failure, fromError: fromError });
+  return Object.freeze({ API_VERSION: API_VERSION, ERROR_CODES: ERROR_CODES, FIELD_CODES: FIELD_CODES, DEFAULT_MESSAGES: DEFAULT_MESSAGES, validateRequest: validateRequest, success: success, failure: failure, fromError: fromError });
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = Envelope;

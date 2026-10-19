@@ -1,7 +1,7 @@
 'use strict';
 // Validation kernel (ARCHITECTURE pipeline step 7, API-CONTRACT §2.2 and §3). A schema describes the allowed input; run() returns
 // { ok: true, value } with a new object holding only the declared fields, or { ok: false, fields: [{ path, code, message }] }.
-// A message is fixed text per code and never carries the submitted value. Field codes: REQUIRED, TYPE, UNKNOWN_FIELD, FORMAT, LENGTH, RANGE, ENUM.
+// A message is fixed text per code and never carries the submitted value. Field codes: a subset of Envelope.FIELD_CODES (REQUIRED, TYPE, UNKNOWN_FIELD, FORMAT, LENGTH, RANGE, ENUM; VALUE comes only from the envelope check).
 // core/ may call rules/ one way (the date and timestamp types use DateRules, read at call time); rules/ never call core/ (ARC-14).
 //
 // Schema: { type: 'object', fields: { name: spec } } where spec is

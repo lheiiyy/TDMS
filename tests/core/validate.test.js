@@ -204,3 +204,32 @@ test('validate: toError turns a failed result into a VALIDATION AppError carryin
   assert.deepEqual(e.details.fields, r.fields);
   assert.equal(V.toError({ ok: true, value: {} }), null);
 });
+
+test('field codes: every code from Envelope.validateRequest and Validate.run is in the one shared list (Envelope.FIELD_CODES)', () => {
+  const Envelope = require('../../src/core/envelope');
+  const allowed = new Set(Envelope.FIELD_CODES);
+  assert.deepEqual([...Envelope.FIELD_CODES].sort(), ['ENUM', 'FORMAT', 'LENGTH', 'RANGE', 'REQUIRED', 'TYPE', 'UNKNOWN_FIELD', 'VALUE']);
+  const seen = new Set();
+  const take = (fields) => fields.forEach((f) => { seen.add(f.code); assert.ok(allowed.has(f.code), 'not in the shared list: ' + f.code); });
+
+  // Envelope.validateRequest: bad shape, missing fields, wrong version, bad formats, unknown fields.
+  const RID = '123e4567-e89b-42d3-a456-426614174000';
+  const requests = [
+    null, [], {}, { v: 2, build: 'b', rid: RID, method: 'a.b', params: {} }, { v: 1, build: '', rid: 'x', method: 'nope', params: [], token: 5, reason: 5, client_ref: 'x', extra: 1 },
+  ];
+  for (const r of requests) {
+    const res = Envelope.validateRequest(r);
+    assert.equal(res.ok, false);
+    take(res.fields);
+  }
+
+  // Validate.run: one input that produces each of its codes.
+  const schema = obj({
+    req: { type: 'text', required: true }, t: { type: 'int' }, f: { type: 'date' }, len: { type: 'text', max: 1 }, rng: { type: 'int', max: 1 },
+    en: { type: 'enum', values: ['A'] }, items: { type: 'list', max: 1, items: { type: 'int' } },
+  });
+  const res = V.run({ t: 'x', f: '2026-02-30', len: 'ab', rng: 5, en: 'Z', items: [1, 2], extra: 1 }, schema);
+  take(res.fields);
+
+  for (const code of ['REQUIRED', 'TYPE', 'UNKNOWN_FIELD', 'FORMAT', 'VALUE', 'LENGTH', 'RANGE', 'ENUM']) assert.ok(seen.has(code), 'the test never produced ' + code);
+});
