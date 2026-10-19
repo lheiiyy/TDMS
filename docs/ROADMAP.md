@@ -292,7 +292,7 @@ Each phase has: objective, prerequisites, modules, database work, backend work, 
 | **Frontend work** | Shell, sign-in screen, forced-change screen, reset pages, idle timer, expiry handling, `CLIENT_OUTDATED` prompt |
 | **Tests** | AUTH, API-002, 003, 005, 018; acceptance §12 checks for sign-in |
 | **Documentation** | API-CONTRACT §5 confirmed; ARCHITECTURE §7 updated with the chosen iteration count; PROJECT-STATE |
-| **Acceptance criteria** | A new user must change the temporary password before any other screen opens; five wrong passwords pause that ID for 15 minutes and the response never says whether the ID exists; a session idle for 30 minutes is refused; a deactivated user's token is refused at once; a reset link works once and expires after 30 minutes; no password or token appears in any log |
+| **Acceptance criteria** | A new user must change the temporary password before any other screen opens; five wrong passwords pause that ID for 15 minutes and the response never says whether the ID exists; a session idle for 30 minutes is refused; a deactivated user's token is refused at once; a reset link works once and expires after 30 minutes; no password or token appears in any log; lazy load is verified on iOS Safari (4-006), or the AD-03 fallback is used |
 | **Risks** | Hashing too slow or too weak (S-02); sessions lost to cache eviction (sheet is the truth); the owner account mail quota (personal Gmail, to verify in S-06) |
 | **Definition of done** | Slice DoD; the first-Admin bootstrap is documented and the tool refuses to run on a populated live database |
 
@@ -303,7 +303,7 @@ Each phase has: objective, prerequisites, modules, database work, backend work, 
 | 4-003 | S | Implement `auth.signIn`, `auth.signOut`, `auth.me`, the throttle under lock, generic failure, `AUTH_LOCKED`, pipeline steps 4–5 (authenticate, context) and the `must_change_password` gate + audit events + tests | 4-002, 2-005 | — | AUTH, API | L |
 | 4-004 | S | Implement `auth.changePassword` (rule, end other sessions, audit) + tests | 4-003 | — | AUTH | S |
 | 4-005 | S | Implement the reset flow (`requestReset`, `completeReset`, hashed single-use 30-minute token, mail through the job queue with `email_log`) + tests | 4-003, 2-008 | CD-01 | AUTH | M |
-| 4-006 | U | Build the shell, sign-in, forced password change and reset screens with idle timer and expiry handling; phone/tablet/desktop; acceptance §12 sign-in checks. Lazy-load rules from spike S-01 (finding F2): one shared pending fetch per module, and the first fetch took 2.0 to 3.5 s on a phone | 4-003 to 4-005 | S-01 | AUTH, UI smoke | L |
+| 4-006 | U | Build the shell, sign-in, forced password change and reset screens with idle timer and expiry handling; phone/tablet/desktop; acceptance §12 sign-in checks. Lazy-load rules from spike S-01 (finding F2): one shared pending fetch per module, and the first fetch took 2.0 to 3.5 s on a phone. Acceptance: lazy load verified on iOS Safari; if it fails, use the AD-03 fallback (ship all modules in the first load) | 4-003 to 4-005, 0-006 (S-01 result recorded: Android Chrome and desktop Chrome passed) | — | AUTH, UI smoke | L |
 
 ---
 

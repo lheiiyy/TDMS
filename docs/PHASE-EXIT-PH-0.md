@@ -29,10 +29,10 @@ Written in slice 0-010 (2026-10-19). It lists what passed and what did not, with
 2. **S-05 on iOS Safari not measured** (and S-01 on iOS). Open; measured in slice 9-011 with a new small probe. The in-memory fallback of ARCHITECTURE §1.5 is neither triggered nor excluded.
 3. **S-06 limits not measured:** trigger count and runtime, concurrent executions, run time, the Workspace figure. Open for Leo: whether 100 mails a day is enough.
 4. **S-09:** run on the test items with Leo's main Gmail as the second account (rerun rule: a new Gmail). Still [VERIFY]: which account owns a moved trigger, whether "Review permissions" is asked, the mother-folder transfer, the mail sender. Findings F-S09-1 to F-S09-5 are findings only; D070 is unchanged (the projects sit in My Drive root, not `_apps-script`).
-5. **Dev and test Apps Script projects still hold the old spike code and scopes** until Leo pushes the new commit with `tools/deploy.js`. The live project has never been pushed; the live push is Leo's, after a dated backup (runbook, "Before any real data").
+5. **Closed for test (2026-10-19):** Leo pushed the clean main to dev and test with `tools/deploy.js`, and the spike files are gone from the TDMS test project (Leo checked the editor). **Dev: pushed, not yet confirmed by Leo** (the manifest scope on both projects is also still to be confirmed). The live project has never been pushed; the live push is Leo's, after a dated backup (runbook, "Before any real data").
 6. **G-08 is open** (sharing and 2-step verification on both accounts) and must close before the first real data import. **G-09 is open** (disable the Claude Drive and Sheets connectors for the live account before real employee data; the Drive connector is bound to the owner account, F-S09-5).
 7. **No recorded decision** for using `clasp` (Apps Script API) to push to dev and test; Leo pushes by hand after each merge.
-8. **4-006 is still "Blocked by S-01"** in the ROADMAP although S-01 passed on Android; Leo decides whether the iOS gap keeps it blocked.
+8. **S-01 on iOS Safari is not measured.** 4-006 is unblocked (Leo, 2026-10-19): it depends on the recorded S-01 result, and its acceptance is lazy load verified on iOS Safari, with the AD-03 fallback if it fails.
 9. Model items still open elsewhere (not PH-0): M2, M3, M5, M6, M7, M8, `ai_call_log`, the coaching survey source, the "Closing" state, ISS-P2-09 (a `withdrawn` status for approval requests).
 
 ## Verdict
