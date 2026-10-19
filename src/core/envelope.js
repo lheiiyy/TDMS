@@ -7,6 +7,19 @@ const Envelope = (function () {
     'AUTH_FAILED', 'AUTH_LOCKED', 'AUTH_REQUIRED', 'SESSION_EXPIRED', 'FORBIDDEN', 'NOT_IN_SCOPE', 'NOT_FOUND', 'VALIDATION',
     'CONFLICT', 'LOCKED', 'BLOCKED_BY_RULE', 'CONFIG_MISSING', 'BUSY', 'QUOTA', 'EXTERNAL', 'CLIENT_OUTDATED', 'SERVER',
   ]);
+  // Fixed developer text per code. Used when a message looks unsafe (stack, URL, ID, several lines) and by the Errors factories.
+  const DEFAULT_MESSAGES = Object.freeze({
+    AUTH_FAILED: 'Sign-in failed.', AUTH_LOCKED: 'Sign-in is paused.', AUTH_REQUIRED: 'Sign-in is required.', SESSION_EXPIRED: 'The session has expired.',
+    FORBIDDEN: 'Not permitted.', NOT_IN_SCOPE: 'Not available.', NOT_FOUND: 'Not found.', VALIDATION: 'Invalid request.', CONFLICT: 'The record was changed.',
+    LOCKED: 'The record is locked.', BLOCKED_BY_RULE: 'A rule refuses this action.', CONFIG_MISSING: 'A required setting is not set.', BUSY: 'The system is busy.',
+    QUOTA: 'A service limit was reached.', EXTERNAL: 'An external service failed.', CLIENT_OUTDATED: 'The client is out of date.', SERVER: 'Unexpected error.',
+  });
+  // Which extra detail belongs to which code (API-CONTRACT §2.2).
+  const EXTRA_FOR = Object.freeze({ fields: ['VALIDATION'], rule_id: ['BLOCKED_BY_RULE', 'LOCKED'], retry_after: ['AUTH_LOCKED', 'BUSY'], current: ['CONFLICT'] });
+  const RULE_ID_RE = /^RULE-\d{3,4}$/;
+  const PAGE_KEYS = ['mode', 'page', 'page_size', 'total', 'has_more', 'next_cursor'];
+  const CURRENT_KEYS = ['row_version', 'updated_by_name', 'updated_at'];
+  const UNSAFE_MESSAGE = /\n|\r|\bat\s+[\w$.<>]+\s*\(|https?:\/\/|[a-z0-9-]+\.google(?:usercontent)?\.com|[A-Za-z0-9_-]{25,}/i;
   const KNOWN = ['v', 'build', 'rid', 'method', 'params', 'token', 'client_ref', 'reason'];
   const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const METHOD_RE = /^[a-z][a-zA-Z]*\.[a-z][a-zA-Z0-9]*$/;
@@ -52,18 +65,47 @@ const Envelope = (function () {
     };
   }
 
-  function success(data, ctx) {
-    return { ok: true, data: data, meta: meta(ctx) };
+  // extra: optional { page, as_of } for lists and summary-backed data. Only those keys reach the response.
+  function success(data, ctx, extra) {
+    const m = meta(ctx);
+    if (extra && isPlainObject(extra.page)) {
+      const page = {};
+      PAGE_KEYS.forEach(function (k) {
+        if (Object.prototype.hasOwnProperty.call(extra.page, k)) page[k] = extra.page[k];
+      });
+      m.page = page;
+    }
+    if (extra && typeof extra.as_of === 'string') m.as_of = extra.as_of;
+    return { ok: true, data: data, meta: m };
   }
 
-  // extra: optional { fields } for VALIDATION. No stack trace, ID or internal path may be passed in `message`.
+  // extra: optional { fields, rule_id, retry_after, current }; each is kept only for the code that owns it and only if well formed.
+  // A message that looks like a stack trace, a Google URL or ID, or has several lines is replaced by the fixed text for the code (API-010).
   function failure(code, message, ctx, extra) {
-    const error = { code: ERROR_CODES.indexOf(code) === -1 ? 'SERVER' : code, message: message };
-    if (extra && extra.fields) error.fields = extra.fields;
+    const c = ERROR_CODES.indexOf(code) === -1 ? 'SERVER' : code;
+    const safe = typeof message === 'string' && message !== '' && !UNSAFE_MESSAGE.test(message);
+    const error = { code: c, message: safe ? message : DEFAULT_MESSAGES[c] };
+    const x = extra || {};
+    if (EXTRA_FOR.fields.indexOf(c) !== -1 && Array.isArray(x.fields)) error.fields = x.fields;
+    if (EXTRA_FOR.rule_id.indexOf(c) !== -1 && typeof x.rule_id === 'string' && RULE_ID_RE.test(x.rule_id)) error.rule_id = x.rule_id;
+    if (EXTRA_FOR.retry_after.indexOf(c) !== -1 && typeof x.retry_after === 'number' && Number.isInteger(x.retry_after) && x.retry_after >= 0) error.retry_after = x.retry_after;
+    if (EXTRA_FOR.current.indexOf(c) !== -1 && isPlainObject(x.current)) {
+      const cur = {};
+      CURRENT_KEYS.forEach(function (k) {
+        if (Object.prototype.hasOwnProperty.call(x.current, k)) cur[k] = x.current[k];
+      });
+      error.current = cur;
+    }
     return { ok: false, error: error, meta: meta(ctx) };
   }
 
-  return Object.freeze({ API_VERSION: API_VERSION, ERROR_CODES: ERROR_CODES, validateRequest: validateRequest, success: success, failure: failure });
+  // Builds the failure for anything a service threw. Only a real AppError keeps its code (Errors.fromThrown); everything else is SERVER.
+  function fromError(thrown, ctx) {
+    const e = Errors.fromThrown(thrown);
+    return failure(e.code, e.message, ctx, e.details);
+  }
+
+  return Object.freeze({ API_VERSION: API_VERSION, ERROR_CODES: ERROR_CODES, DEFAULT_MESSAGES: DEFAULT_MESSAGES, validateRequest: validateRequest, success: success, failure: failure, fromError: fromError });
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = Envelope;

@@ -93,3 +93,72 @@ test('envelope: responses hold no stack trace or Google URL', () => {
   const text = JSON.stringify([Envelope.success({}, ctx), Envelope.failure('SERVER', 'Unexpected error.', ctx)]);
   assert.doesNotMatch(text, /stack|\bat \w+.*\(|google\.com/i);
 });
+
+// ---- Slice 1-002: failure details per code, list meta, fromError, last-line message guard (API-010) ----
+const Errors = require('../../src/core/errors');
+global.Envelope = Envelope;
+global.Errors = Errors;
+
+test('envelope: failure carries rule_id, retry_after and current only for the codes that own them', () => {
+  const cur = { row_version: 4, updated_by_name: 'Maria', updated_at: '2026-10-10T01:02:03.000Z', secret: 'x' };
+  const c = Envelope.failure('CONFLICT', 'Changed.', ctx, { current: cur, rule_id: 'RULE-001', retry_after: 3 });
+  assert.deepEqual(c.error.current, { row_version: 4, updated_by_name: 'Maria', updated_at: '2026-10-10T01:02:03.000Z' });
+  assert.equal('rule_id' in c.error, false);
+  assert.equal('retry_after' in c.error, false);
+  assert.equal(Envelope.failure('BLOCKED_BY_RULE', 'Rule.', ctx, { rule_id: 'RULE-065' }).error.rule_id, 'RULE-065');
+  assert.equal(Envelope.failure('LOCKED', 'Locked.', ctx, { rule_id: 'RULE-010' }).error.rule_id, 'RULE-010');
+  assert.equal(Envelope.failure('BUSY', 'Busy.', ctx, { retry_after: 2 }).error.retry_after, 2);
+  assert.equal(Envelope.failure('AUTH_LOCKED', 'Paused.', ctx, { retry_after: 900 }).error.retry_after, 900);
+  assert.equal('fields' in Envelope.failure('NOT_FOUND', 'x', ctx, { fields: [{ path: 'a', code: 'X', message: 'm' }] }).error, false, 'fields belong to VALIDATION');
+});
+
+test('envelope: a malformed rule_id, retry_after or current is dropped, never echoed', () => {
+  assert.equal('rule_id' in Envelope.failure('LOCKED', 'x', ctx, { rule_id: 'sheet Employees' }).error, false);
+  assert.equal('rule_id' in Envelope.failure('LOCKED', 'x', ctx, { rule_id: 5 }).error, false);
+  assert.equal('retry_after' in Envelope.failure('BUSY', 'x', ctx, { retry_after: -1 }).error, false);
+  assert.equal('retry_after' in Envelope.failure('BUSY', 'x', ctx, { retry_after: 1.5 }).error, false);
+  assert.equal('retry_after' in Envelope.failure('BUSY', 'x', ctx, { retry_after: '2' }).error, false);
+  assert.equal('current' in Envelope.failure('CONFLICT', 'x', ctx, { current: 'row 5' }).error, false);
+});
+
+test('envelope: success can carry meta.page and meta.as_of for lists and summary data, and nothing else', () => {
+  const page = { mode: 'page', page: 1, page_size: 50, total: 120, has_more: true, next_cursor: null, extra: 'drop' };
+  const s = Envelope.success([], ctx, { page: page, as_of: '2026-10-10T00:00:00.000Z', other: 1 });
+  assert.deepEqual(s.meta.page, { mode: 'page', page: 1, page_size: 50, total: 120, has_more: true, next_cursor: null });
+  assert.equal(s.meta.as_of, '2026-10-10T00:00:00.000Z');
+  assert.equal('other' in s.meta, false);
+  const plain = Envelope.success([], ctx);
+  assert.equal('page' in plain.meta, false);
+  assert.equal('as_of' in plain.meta, false);
+});
+
+test('envelope: fromError builds the failure from an AppError, and from anything else a generic SERVER', () => {
+  const f = Envelope.fromError(Errors.blockedByRule('RULE-065'), ctx);
+  assert.equal(f.ok, false);
+  assert.equal(f.error.code, 'BLOCKED_BY_RULE');
+  assert.equal(f.error.rule_id, 'RULE-065');
+  const v = Envelope.fromError(Errors.validation([{ path: 'a', code: 'REQUIRED', message: 'Required.' }]), ctx);
+  assert.deepEqual(v.error.fields, [{ path: 'a', code: 'REQUIRED', message: 'Required.' }]);
+  const boom = Object.assign(new Error('Sheet "Employees" failed\n    at Repo.read (Repo.gs:10:5)'), { code: 'FORBIDDEN' });
+  const s = Envelope.fromError(boom, ctx);
+  assert.equal(s.error.code, 'SERVER');
+  assert.equal(s.error.message, 'Unexpected error.');
+});
+
+test('API-010: no response holds a stack trace, a Google URL, an ID, a sheet name or a credential', () => {
+  const leaks = [
+    'Error: boom\n    at Repo.read (Repo.gs:10:5)',
+    'failed at https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789/edit',
+    'Drive file 1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789 missing',
+    'see https://script.google.com/macros/s/AKfycbxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/exec',
+    'line one\nline two',
+  ];
+  for (const text of leaks) {
+    const f = Envelope.failure('SERVER', text, ctx);
+    assert.equal(f.error.message, 'Unexpected error.', text);
+    const g = Envelope.failure('NOT_FOUND', text, ctx);
+    assert.equal(g.error.message, 'Not found.', text);
+    assert.doesNotMatch(JSON.stringify([f, g]), /docs\.google|script\.google|1AbCdEf|\n|\bat \w+\.\w+ \(/i);
+  }
+  assert.equal(Envelope.failure('NOT_FOUND', 'Unknown method.', ctx).error.message, 'Unknown method.', 'a clean developer message is kept');
+});
