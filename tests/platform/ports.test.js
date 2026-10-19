@@ -15,17 +15,21 @@ const F = {
   http: require('../fakes/http'),
   fileStore: require('../fakes/filestore'),
   pdf: require('../fakes/pdf'),
+  epochStore: require('../fakes/epochstore'),
 };
 
-require('./contracts/clock.contract')('fake', () => F.clock.create());
-require('./contracts/ids.contract')('fake', () => F.ids.create());
-require('./contracts/lock.contract')('fake', () => F.lock.create());
-require('./contracts/cache.contract')('fake', () => F.cache.create());
-require('./contracts/props.contract')('fake', (values) => F.props.create(values));
-require('./contracts/mail.contract')('fake', (opts) => F.mail.create(opts));
-require('./contracts/http.contract')('fake', (opts) => F.http.create(opts));
-require('./contracts/filestore.contract')('fake', () => F.fileStore.create());
-require('./contracts/pdf.contract')('fake', () => F.pdf.create());
+const { register } = require('./contract-runner');
+
+register('fake', require('./contracts/clock.contract'), () => F.clock.create());
+register('fake', require('./contracts/ids.contract'), () => F.ids.create());
+register('fake', require('./contracts/lock.contract'), () => F.lock.create());
+register('fake', require('./contracts/cache.contract'), () => F.cache.create());
+register('fake', require('./contracts/props.contract'), (values) => F.props.create(values));
+register('fake', require('./contracts/mail.contract'), (opts) => F.mail.create(opts));
+register('fake', require('./contracts/http.contract'), (opts) => F.http.create(opts));
+register('fake', require('./contracts/filestore.contract'), () => F.fileStore.create());
+register('fake', require('./contracts/pdf.contract'), () => F.pdf.create());
+register('fake', require('./contracts/epochstore.contract'), () => F.epochStore.create());
 
 test('ports: the list is the nine ports of ROADMAP 1-003 plus Ids, each a frozen list of method names', () => {
   assert.deepEqual(Object.keys(Ports.METHODS).sort(), ['cache', 'clock', 'fileStore', 'http', 'ids', 'lock', 'mail', 'pdf', 'props']);

@@ -12,6 +12,7 @@ Map: STATUS = `docs/PROJECT-STATE.md` · PLAN = `docs/ROADMAP.md` · adr = `docs
 - Never write to a live legacy sheet (SVMI, TL Monitoring, CAPAR, PMS). Import from copies.
 - Never commit credentials, tokens, `.clasp.json`, or spreadsheet/Drive/script IDs.
 - Deploy to live only when Leo says so, after a dated live backup (`node tools/deploy.js live --live --backup-date yyyy-mm-dd`; the date is a reminder, not proof of a backup).
+- clasp (Apps Script API) is allowed on DEV and TEST only (D078), never on LIVE. Conditions: a clean working tree; Leo approves each push; a new version before a deployment is updated; report only whether a script ID is present, the version and the commit hash. Never: access LIVE; put a LIVE script ID in the repository; create new deployments; put credentials in chat, a commit or a log; push to `main` or merge by clasp.
 - No real employee data in `live` before slice 2-006 and gate G-09 (DECISION-GATE).
 
 ## Batch approval per slice

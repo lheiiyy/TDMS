@@ -80,6 +80,8 @@ Not approved items (draft proposals, open questions) are **not** here: see [ISSU
 | D074 | Spikes S-02, S-03, S-04 and S-07 run just in time, not before the PH-0 close | Decider: Leo, 2026-10-19. Context, decision and consequences below. Changes the PH-0 acceptance line "all nine spikes have a written result"; no earlier decision is reopened |
 | D075 | Core may call rules, one way: `core/` may call `rules/`; `rules/` never references `core/` | Decider: Leo, 2026-10-19 (slice 1-002, Q1). Context, decision and consequences below. Adds a row for `core/` to the layer table; no earlier decision is reopened |
 | D076 | `core/env` is the Props adapter and the only `PropertiesService` user; there is no `platform/props.js` | Decider: Leo, 2026-10-19 (slice 1-003, Q1). Context, decision and consequences below. Settles a conflict between ARC-04 and the platform adapter lists; ARC-04 is unchanged |
+| D077 | Durable cache epochs live in Script Properties, written through `core/env` only (`Env.epochStore()`) | Decider: Leo, 2026-10-19 (slice 1-004, option A). Context, decision and consequences below. Keeps ARC-04 unchanged and the Props port read only |
+| D078 | Apps Script API / clasp may be used on DEV and TEST only, under conditions; never LIVE | Decider: Leo, 2026-10-19. Context, decision and consequences below. Records the exception to CLAUDE.md that Leo approved; D071 is not involved |
 
 ## D071 · Batch approval per slice (2026-10-16, Leo)
 
@@ -142,11 +144,27 @@ Not approved items (draft proposals, open questions) are **not** here: see [ISSU
 
 **Consequences.** ARCHITECTURE (adapter list, repository row, folder layout), CLAUDE.md and ROADMAP 1-004 say "props via `core/env`". The Repository reads Script Properties only through `core/env`.
 
+## D077 · Durable cache epochs live in Script Properties (2026-10-19, Leo)
+
+**Context.** The cache epoch protocol (ARCHITECTURE §12) needs counters that survive cache eviction. The Props port is read only, and `PropertiesService` is allowed only in `core/env` (ARC-04, D076). Options: Script Properties through `core/env` (A), the `_meta` tab through the repository (B), or time-based epochs with no store (C).
+
+**Decision.** Option A. `Env.epochStore()` in `core/env` reads and writes only keys that start with `EPOCH_`; any other key is refused. A value is a whole number from 0 and never goes down: a bump reads, adds 1, reads again and goes above any value another execution wrote meanwhile; a stored value that is not a whole number is refused. The Cache adapter receives the store as an argument, so `platform/` never calls `core/`. The Props port stays read only. `bump` must be called while holding the script lock (`withLock`).
+
+**Consequences.** ARCHITECTURE §12 is reworded. Option B stays open for PH-2: the store interface (`read`, `bump`) is the seam, so the counters can move to `_meta` without changing the Cache port. Script Properties writes are rare (only when a cached table changes), so their daily quota is not a concern; this is checked in the dev run.
+
+## D078 · Apps Script API and clasp for DEV and TEST only (2026-10-19, Leo)
+
+**Context.** Pushing code to the Apps Script projects needs the Apps Script API (clasp). CLAUDE.md required a separate OK for every push to an Apps Script project, and no exception for clasp had been recorded.
+
+**Decision.** Leo approved the use of the Apps Script API and clasp for **DEV and TEST only**. **Not allowed:** any access to LIVE; a LIVE script ID in the repository; creating new deployments; credentials in chat, in a commit or in a log; pushing to `main` or merging by clasp. **Conditions:** the target is DEV or TEST only; the working tree is clean; Leo approves each push; a new version is created before a deployment is updated; the report states only whether a script ID is present, the version and the commit hash (no IDs in chat).
+
+**Consequences.** CLAUDE.md carries the rule (Working with Leo). The separate OK for each push stays. `tools/deploy.js` still refuses LIVE without `--live` and a dated backup, and LIVE stays Leo's by hand (D069, CLAUDE.md).
+
 ## Not in force (not approved; kept out of the record)
 D019 visit "Next action" (on hold) · D051 training memo (proposed) · Audit W14 Admin loses approval rights · "Other activity" log · single employee profile hub.
 
 ## Rules for this file
-New decisions continue from D077. Record the date, the decider and the superseded ID. A decision is reopened only by explicit request, a documented contradiction, a technical blocker, or a later decision; the reason is recorded first.
+New decisions continue from D079. Record the date, the decider and the superseded ID. A decision is reopened only by explicit request, a documented contradiction, a technical blocker, or a later decision; the reason is recorded first.
 
 ## Older sources superseded by approved decisions (traceability)
 Several purposes per visit → D017 · Plan §6 risk formula → D029 · 5 roles → Handover §3 (7 roles) · Employee ID `EMP-000000` → D024, D049 · Roles-spec "certify = approve" → D067 · Roles-spec promotion Manager/Senior → D031 · Trainee page 14-day/4 equal parts/pass 85 → D043, D052, D054, D055 · repo `TddProjectai/TDMS_Project` and SVMI schema base → D041 · calendar-only planning (D018) → D061.

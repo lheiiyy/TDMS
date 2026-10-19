@@ -54,7 +54,7 @@ Dependency directions (a layer may call only the layer(s) to its right in the li
 | Repository | Platform adapters (Lock, Cache), Props via `core/env`, `SpreadsheetApp` | Services, rules (it knows tables, not business) |
 | Platform adapters | The Google service they wrap | Everything else |
 
-**Enforced, not hoped for (Proposed, tests ARC-01..ARC-15 in §0.6).** `SpreadsheetApp` appears only under `repository/`; `DriveApp` only in the FileStore adapter and the backup adapter; `MailApp`/`GmailApp` only in the Mail adapter; `UrlFetchApp` only in the Http adapter; `PropertiesService` only in `core/env`; `Date`/`Utilities.getUuid` only in Clock/Ids. A static test fails the build otherwise.
+**Enforced, not hoped for (Proposed, tests ARC-01..ARC-16 in §0.6).** `SpreadsheetApp` appears only under `repository/`; `DriveApp` only in the FileStore adapter and the backup adapter; `MailApp`/`GmailApp` only in the Mail adapter; `UrlFetchApp` only in the Http adapter; `PropertiesService` only in `core/env`; `Date`/`Utilities.getUuid` only in Clock/Ids. A static test fails the build otherwise.
 
 ### 0.3 Repository layout (Proposed; confirms HANDOFF-MODEL §7 for gate G-04)
 
@@ -143,6 +143,7 @@ Status **APPROVED-SRC** = follows an approved source. **PROPOSED** = this docume
 | ARC-13 | No email address literal in `src/`, `tests/`, `tools/` or `config/`. Addresses come from Script Properties (owner account) or the `settings` table (CFG-007, 061, 107). Docs may name the interim account. Active immediately |
 | ARC-14 | Core may call rules, never the reverse: no file under `rules/` references a `core/` global or path (D075) |
 | ARC-15 | `core/` never names a `platform/` adapter global or path: a core helper receives the port it needs as an argument (slice 1-003) |
+| ARC-16 | `LockService` only in the Lock adapter; `CacheService` only in the Cache adapter (slice 1-004) |
 
 ---
 
@@ -496,7 +497,7 @@ Rules:
 
 - `CacheService` (script cache) is shared across users: **nothing user-private is cached without the user in the key**, and no DTO is cached.
 - Values over about 100 KB (**verify**) are chunked or not cached; a table that does not fit is read directly.
-- **Epoch protocol:** every write to a cached table bumps its epoch (in cache and in `_meta` for durability). A reader whose cached entry carries an older epoch rebuilds. If the bump fails the entry lives at most until its TTL, which is why authorization caches have short TTLs.
+- **Epoch protocol:** every write to a cached table bumps its epoch. Epochs are **durable counters in Script Properties** (keys `EPOCH_<name>`, whole numbers from 0 that never go down), written through `core/env` only and bumped while holding the script lock (D077); the cache itself never holds an epoch, so eviction cannot reset one. A later phase may move the counters to `_meta` behind the same epoch-store interface. A reader whose cached entry carries an older epoch rebuilds. If the bump fails the entry lives at most until its TTL, which is why authorization caches have short TTLs.
 - **Eviction is normal.** Every cache read has a fall-back to the sheet; nothing depends on cache survival (sessions included — the sheet is the truth, ISS-P0-03).
 - **Delegation and permission changes are never served stale beyond the epoch bump** ("access removed at once", WF-007).
 - Dashboards use summary tables, not the cache, so "updated at" is truthful.

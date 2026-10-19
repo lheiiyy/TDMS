@@ -97,6 +97,12 @@ const arc15 = (root) => {
   return v;
 };
 
+// ARC-16: LockService only in the Lock adapter; CacheService only in the Cache adapter.
+const arc16 = (root) => [
+  ...S.forbidOutside(root, /\bLockService\b/, adapter('lock'), 'ARC-16'),
+  ...S.forbidOutside(root, /\bCacheService\b/, adapter('cache'), 'ARC-16'),
+];
+
 // ARC-08: a service may use only its own repository. Convention (until PH-2 fixes the ownership map):
 // src/services/<Name>Service.js (or src/services/<name>/...) owns repository modules/namespaces starting with <Name>.
 const ownPrefix = (rel) => {
@@ -178,4 +184,4 @@ const uiServerCalls = (root) => {
   return v;
 };
 
-module.exports = { uiServerCalls, arc01, arc02, arc03, arc04, arc07, arc08, arc10, arc13, arc14, arc15, scanRepoForIds };
+module.exports = { uiServerCalls, arc01, arc02, arc03, arc04, arc07, arc08, arc10, arc13, arc14, arc15, arc16, scanRepoForIds };

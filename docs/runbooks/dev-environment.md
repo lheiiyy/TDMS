@@ -92,9 +92,21 @@ To check by hand for now: `ENV` in Script Properties must equal the `environment
 ## Notes
 
 - **Web app access.** The manifest uses `executeAs: USER_DEPLOYING` and `access: ANYONE_ANONYMOUS` (ARCHITECTURE AD-01), because users sign in with Employee ID and not a Google identity. The fallback `DOMAIN` exists only on a Google Workspace account; a personal Gmail account cannot use it. Spike S-06 (slice 0-005) decides.
-- **OAuth scopes.** `oauthScopes` is empty on purpose: 0-002 uses no Google service. Each later slice adds only the scope its adapter needs.
+- **OAuth scopes.** `oauthScopes` holds one scope, `spreadsheets` (slice 0-010, needed to read the `_meta` tab). Each later slice adds only the scope its adapter needs. Lock, Cache and Script Properties need no scope.
 - **Test and live.** `test` is described below (slice 0-003). `live` is described in the last section (slice 0-004).
 - **Reset.** To start over, delete the Apps Script project, remove `.clasp.dev.json`, and repeat step 2. The Drive folder and sheet can stay.
+
+## Port contracts in the dev project (slice 1-004)
+
+Leo runs this once after the 1-004 code is pushed to dev (and again for test if wanted). It proves that the real Lock, Cache, Clock and Ids adapters and the epoch store keep the same contract as the fakes. Nothing is written to your spreadsheet. The run uses its own cache keys and its own `EPOCH_CT…` properties and removes them at the end.
+
+1. In the repository, on the merged `main`: `node tools/build-contract-runner.js`. It writes `dist/ContractRun.gs`.
+2. Push the code to dev as usual: `node tools/deploy.js dev` (Leo's push; the dry run first).
+3. Open the **TDMS dev** project at script.google.com. Add a new script file named `ContractRun` and paste the whole content of `dist/ContractRun.gs`. Save.
+4. In the function list choose `runPortContracts` and press **Run**. If Google asks to authorize, this must NOT ask for a new permission (the manifest has only the spreadsheets scope). If it asks for any new permission, stop and report that.
+5. Open **Execution log**. Expected last line: `PORT CONTRACTS: PASS 23/23 (skipped 3)` (the counts may differ by one or two), above one line per port such as `cache: 9 passed, 0 failed, 0 skipped`, and a `props:` line that lists key names only. There is no value, ID or URL in the log.
+6. Copy the log text into the chat. If a case fails, the log shows `FAILED:` and the case title; copy that too.
+7. **Delete** the `ContractRun` file from the project (three dots next to the file, Delete). Do not leave it in the project, and never paste it into LIVE (it refuses to run when ENV is not dev or test).
 
 ## Test environment (TDMS-0-003)
 
