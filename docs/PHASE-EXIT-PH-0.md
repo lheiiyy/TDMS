@@ -32,7 +32,7 @@ Written in slice 0-010 (2026-10-19). It lists what passed and what did not, with
 5. **Dev and test Apps Script projects still hold the old spike code and scopes** until Leo pushes the new commit with `tools/deploy.js`. The live project has never been pushed; the live push is Leo's, after a dated backup (runbook, "Before any real data").
 6. **G-08 is open** (sharing and 2-step verification on both accounts) and must close before the first real data import. **G-09 is open** (disable the Claude Drive and Sheets connectors for the live account before real employee data; the Drive connector is bound to the owner account, F-S09-5).
 7. **No recorded decision** for using `clasp` (Apps Script API) to push to dev and test; Leo pushes by hand after each merge.
-8. **4-006 is still "Blocked by S-01"** in the ROADMAP although S-01 passed on Android; Leo decides whether the iOS gap keeps it blocked.
+8. **S-01 on iOS Safari is not measured.** 4-006 is unblocked (Leo, 2026-10-19): it depends on the recorded S-01 result, and its acceptance is lazy load verified on iOS Safari, with the AD-03 fallback if it fails.
 9. Model items still open elsewhere (not PH-0): M2, M3, M5, M6, M7, M8, `ai_call_log`, the coaching survey source, the "Closing" state, ISS-P2-09 (a `withdrawn` status for approval requests).
 
 ## Verdict
