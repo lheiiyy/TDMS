@@ -75,6 +75,28 @@ const arc14 = (root) => {
   return v;
 };
 
+// ARC-15: core/ never names a platform/ adapter global or path. A core helper receives the port it needs as an argument.
+// The platform globals are the names declared at the top level of src/platform/*.js.
+const arc15 = (root) => {
+  const names = new Set();
+  for (const f of S.load(root, { keepStrings: true })) {
+    if (!/^src\/platform\//.test(f.rel)) continue;
+    for (const m of f.text.matchAll(/^(?:const|let|var|function|class)\s+([A-Za-z_$][\w$]*)/gm)) names.add(m[1]);
+  }
+  const v = [];
+  for (const f of S.load(root)) {
+    if (!/^src\/core\//.test(f.rel)) continue;
+    for (const n of names) {
+      for (const h of S.findAll(f.text, new RegExp(`\\b${n.replace(/\$/g, '\\$')}\\b`))) v.push({ file: f.rel, line: S.lineOf(f.text, h.index), token: h.match + ' (platform global)', rule: 'ARC-15' });
+    }
+  }
+  for (const f of S.load(root, { keepStrings: true })) {
+    if (!/^src\/core\//.test(f.rel)) continue;
+    for (const h of S.findAll(f.text, /\bplatform\//)) v.push({ file: f.rel, line: S.lineOf(f.text, h.index), token: 'platform/ path', rule: 'ARC-15' });
+  }
+  return v;
+};
+
 // ARC-08: a service may use only its own repository. Convention (until PH-2 fixes the ownership map):
 // src/services/<Name>Service.js (or src/services/<name>/...) owns repository modules/namespaces starting with <Name>.
 const ownPrefix = (rel) => {
@@ -156,4 +178,4 @@ const uiServerCalls = (root) => {
   return v;
 };
 
-module.exports = { uiServerCalls, arc01, arc02, arc03, arc04, arc07, arc08, arc10, arc13, arc14, scanRepoForIds };
+module.exports = { uiServerCalls, arc01, arc02, arc03, arc04, arc07, arc08, arc10, arc13, arc14, arc15, scanRepoForIds };
