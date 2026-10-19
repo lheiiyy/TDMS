@@ -112,12 +112,14 @@ PH-0 ─ PH-1 ─ PH-2 ─ PH-3 ─ PH-4 ─ PH-5 ─ PH-6 ─ PH-7 ─ PH-8
 | **0-002**, 1-001 | **G-03** | Organisation time zone |
 | 0-005 | AO-02 / S-06 | Confirm the account may run a web app as owner with "Anyone" access. **Confirmed 2026-10-15** on the test project: Anyone is offered and the page loads without sign-in (spike S-06 report) |
 | 2-001 | **G-05** | Approve DATA-MODEL and the history design (PROP-004). **Answered 2026-10-17: approved (D072)** |
+| 2-003 | S-04, S-07 | Spikes S-04 and S-07 (slice 0-008, Leo runs them) before the first repository slice (D074) |
 | 3-002 | CD-38 | Approve the bundle-version stamp (PROP-006) |
+| 4-001 | S-02 | Spike S-02 (slice 0-007, Leo runs it) before the first slice that hashes passwords (D074) |
 | 4-005 | CD-01 | Company email address that sends reset links |
 | 5-004 | AMB-14, CD-24 | Delegation details and any maximum length |
 | 5-007 | **G-06** (AMB-01, AMB-02) | Who edits the permission matrix; does Admin count as "higher" |
 | 6-004 | ISS-P1-16 | Reassignment queue: table or view |
-| 6-005 | CD-17, S-03 | File size limits; upload mechanism |
+| 6-005 | CD-17 | File size limits; upload mechanism. Spike S-03 (slice 0-009) runs before 6-005 (D074) |
 | 6-006 | **G-02** | Nightly backup retention count |
 | 6-010 | AMB-07 | Who may view/configure Settings (S, M, Sr) |
 | 7-001 | — | Leo supplies brand/region/store/position/station lists |
@@ -165,11 +167,11 @@ Each phase has: objective, prerequisites, modules, database work, backend work, 
 | **Prerequisites** | G-04 (layout); G-01 (account; answered, D069) and G-03 (time zone) for the Apps Script and spreadsheet slices. Handover §11 lists G-01/G-02 as "needed before Phase 0 starts"; see §9 for what can safely start earlier |
 | **Modules** | Platform only (no business module) |
 | **Database work** | Create the dev, test and live spreadsheets as empty shells with the `_meta` environment marker. No tables yet |
-| **Backend work** | None beyond spike code kept in `spikes/` (throwaway). Deploy tooling (`clasp` per environment), Script Properties, environment configuration |
+| **Backend work** | None. The spike code was throwaway and was removed at 0-010 (PR 1). Deploy tooling (`clasp` per environment), Script Properties, environment configuration |
 | **Frontend work** | None (spike pages only) |
 | **Tests** | Node test runner; architecture conformance checks ARC-01–12 as static tests; spike reports |
 | **Documentation** | `CLAUDE.md`; docs set copied into `docs/`; `docs/spikes/S-0n.md` reports; ARCHITECTURE updated with spike results; PROJECT-STATE |
-| **Acceptance criteria** | `npm test` passes with the ARC checks active and proven to fail on a planted violation; dev, test and live each have their own Apps Script project, spreadsheet, Drive folder and Script Properties; a deliberately mismatched environment refuses to start; all nine spikes (S-01 to S-09) have a written result; any spike that failed has its fallback recorded in ARCHITECTURE |
+| **Acceptance criteria** | `npm test` passes with the ARC checks active and proven to fail on a planted violation; dev, test and live each have their own Apps Script project, spreadsheet, Drive folder and Script Properties; a deliberately mismatched environment refuses to start; spikes S-01, S-05 (Android), S-06, S-08 and S-09 have a written result, S-05 on iOS is measured in 9-011, and S-02, S-03, S-04 and S-07 run just in time before 4-001, 6-005 and 2-003 (D074); any spike that failed has its fallback recorded in ARCHITECTURE |
 | **Risks** | The owner account cannot run "Execute as owner / Anyone" (AD-01) → fallback is domain-only access (Workspace accounts only); spike results contradict an assumption (cache limit, payload size) → change one mechanism, not the platform; live shell under a personal account (D069) → ownership transfer is unverified until spike S-09 (0-011) |
 | **Definition of done** | The slice DoD (§1.2), plus: three environments exist and are documented; no secret or ID is committed; PROJECT-STATE names the account owner and the environment table |
 
@@ -181,11 +183,11 @@ Each phase has: objective, prerequisites, modules, database work, backend work, 
 | 0-004 | T | Create the **live shell**: project owned by the interim personal account (D069), empty spreadsheet with marker, folder, 2-step verification on the account and a named backup editor (G-08: named, not shared yet; stays open until the sharing and 2-step verification are done and before the first real import), no data and no users, no web app deployment | 0-003 | — | PLAT | S |
 | 0-005 | T | Run **spike S-06 + S-08**: deploy a hello web app as owner with "Anyone" access, echo a `system.ping` envelope, record mail/trigger/concurrency quotas, prove multi-project `clasp` push and the environment guard | 0-003 | AO-02 | spike report | S |
 | 0-006 | T | Run **spike S-01 + S-05**: lazy-load a module view and script in the sandbox; test device storage persistence on iOS Safari and Android Chrome | 0-005 | — | spike report | S |
-| 0-007 | T | Run **spike S-02**: benchmark iterated HMAC-SHA256 to choose the iteration count and record the sign-in time | 0-003 | — | spike report | S |
-| 0-008 | T | Run **spike S-04 + S-07**: read time for 4,000 and 20,000 rows, `api.batch` size, and 20 concurrent writers against the script lock | 0-003 | — | spike report | S |
-| 0-009 | T | Run **spike S-03**: maximum upload size over `google.script.run`, PDF render time with photos and a memo batch | 0-003 | — | spike report | S |
+| 0-007 | T | **Just in time, before 4-001 (D074).** Run **spike S-02**: benchmark iterated HMAC-SHA256 to choose the iteration count and record the sign-in time | 0-003 | — | spike report | S |
+| 0-008 | T | **Just in time, before 2-003 (D074).** Run **spike S-04 + S-07** (the two-execution lock check of 0-005 is only a partial S-07): read time for 4,000 and 20,000 rows, `api.batch` size, and 20 concurrent writers against the script lock | 0-003 | — | spike report | S |
+| 0-009 | T | **Just in time, before 6-005 (D074).** Run **spike S-03**: maximum upload size over `google.script.run`, PDF render time with photos and a memo batch | 0-003 | — | spike report | S |
 | 0-011 | T | Run **spike S-09 (account-transfer rehearsal)**: on the *test* environment, move ownership of the project, spreadsheet and Drive folder to a second Gmail and record what holds (file IDs, Script Properties, web app deployment URL, triggers, clasp login, mail sender). Needs a second Gmail from Leo and the "TDMS test" Apps Script project to exist. Verifies [account-transfer](runbooks/account-transfer.md) | 0-003 | D069 | spike report | S |
-| 0-010 | T | Close PH-0: write all spike results into ARCHITECTURE (changes limited to the mechanism named), update the risk table, PROJECT-STATE, phase exit review | 0-004 to 0-009, 0-011 | — | — | S |
+| 0-010 | T | Close PH-0: remove the throwaway spike code and set the final manifest (PR 1); write the spike results we have into ARCHITECTURE (changes limited to the mechanism named), update the risk table, PROJECT-STATE, phase exit review (PR 2). S-02, S-03, S-04 and S-07 are not part of this slice (D074) | 0-004 to 0-006, 0-011 | — | — | S |
 
 ---
 
@@ -223,7 +225,7 @@ Each phase has: objective, prerequisites, modules, database work, backend work, 
 | --- | --- |
 | **Phase ID** | PH-2 |
 | **Objective** | The repository, the schema registry and the provisioned tables, with concurrency, history and the job queue, so that every later module only writes through one proven path |
-| **Prerequisites** | PH-1; G-05 (DATA-MODEL and history design approved 2026-10-17) |
+| **Prerequisites** | PH-1; G-05 (DATA-MODEL and history design approved 2026-10-17); spikes S-04 and S-07 (slice 0-008) before 2-003 (D074) |
 | **Modules** | `repository/`, `config/schema/`, `core/jobs`, AuditService (writer), HistoryService (writer), `error_log` |
 | **Database work** | Schema registry generated from DATA-MODEL (ENT-001–118, profiles, text-guard, secret columns, FK map); sheet provisioner and schema check; `_meta`, `_counters`, `_migrations`; tables for settings, lookups, audit, history, jobs, schedule, error_log, files, users/sessions shells; tables of modules whose blockers (M2–M5, M7) are open are registered but marked **deferred** and not provisioned |
 | **Backend work** | Header-driven reader/writer; `get`, `list` (scope argument mandatory), insert/append/update/insertVersion; `row_version`; counters under lock; unit of work and flush order; audit and history writers; cache epochs for reference tables; job queue and worker; environment guard with `_meta`; synthetic seed framework |
@@ -238,7 +240,7 @@ Each phase has: objective, prerequisites, modules, database work, backend work, 
 | --- | --- | --- | --- | --- | --- | --- |
 | 2-001 | D | Generate the schema registry from DATA-MODEL (all entities, columns, profiles, text-guard, `secret`, FK map, ID prefixes) + registry lint tests (FK targets exist, MUT has `row_version`, prefixes unique, deferred tables flagged) | 1-005 | — | DATA | M |
 | 2-002 | T | Implement the sheet provisioner and schema check tools (create tabs and headers from the registry, text-format guard columns, `_meta`/`_counters`/`_migrations`, additive migration runner); run on dev and test | 2-001, 0-003 | — | DATA | M |
-| 2-003 | D | Implement repository reads (header-driven loader, `get` by ID, `list` with filters/sort/paging ≤ 50, mandatory scope argument, secret-column exclusion, text coercion) + in-memory twin + contract suite | 2-002, 1-004 | — | DATA | L |
+| 2-003 | D | Implement repository reads (header-driven loader, `get` by ID, `list` with filters/sort/paging ≤ 50, mandatory scope argument, secret-column exclusion, text coercion) + in-memory twin + contract suite | 2-002, 1-004, 0-008 | — | DATA | L |
 | 2-004 | D | Implement repository writes (insert, append, update with `row_version`, `insertVersion` with `supersedes_id`, counters under lock, profile columns, unit of work with fixed flush order) + concurrency contract tests | 2-003 | — | DATA, PLAT | L |
 | 2-005 | S | Implement AuditService and HistoryService writers (audit_log, status_history, record_history inside the unit of work, append-only interfaces, `request_id`, `error_log` with failed-flush payload) + AUDIT tests | 2-004 | — | AUDIT | M |
 | 2-006 | T | Implement the environment guard (`ENV` vs `_meta` marker), schema-version check at start and the maintenance flag (read-only mode) + tests | 2-004 | — | PLAT | S |
@@ -283,7 +285,7 @@ Each phase has: objective, prerequisites, modules, database work, backend work, 
 | --- | --- |
 | **Phase ID** | PH-4 |
 | **Objective** | Employee ID + password sign-in, sessions, throttle and reset, with the first real screens |
-| **Prerequisites** | PH-3 (CFG-001–003, 007); S-02 and S-06 results; CD-01 for the reset slice |
+| **Prerequisites** | PH-3 (CFG-001–003, 007); S-02 (slice 0-007, run before 4-001, D074) and S-06 results; CD-01 for the reset slice |
 | **Modules** | AuthService, SessionService, PasswordService, EmailService (queue), the shell and sign-in UI |
 | **Database work** | `users` (credential fields marked `secret`), `sessions`, `password_resets`, `email_log` |
 | **Backend work** | Iterated HMAC-SHA256 with salt, algorithm id and iteration count; first-Admin bootstrap tool (owner-run); 256-bit token, hashed at rest, cache read-through, sliding idle timeout; throttle under lock; forced password change gate; reset flow through the job queue |
@@ -301,7 +303,7 @@ Each phase has: objective, prerequisites, modules, database work, backend work, 
 | 4-003 | S | Implement `auth.signIn`, `auth.signOut`, `auth.me`, the throttle under lock, generic failure, `AUTH_LOCKED`, pipeline steps 4–5 (authenticate, context) and the `must_change_password` gate + audit events + tests | 4-002, 2-005 | — | AUTH, API | L |
 | 4-004 | S | Implement `auth.changePassword` (rule, end other sessions, audit) + tests | 4-003 | — | AUTH | S |
 | 4-005 | S | Implement the reset flow (`requestReset`, `completeReset`, hashed single-use 30-minute token, mail through the job queue with `email_log`) + tests | 4-003, 2-008 | CD-01 | AUTH | M |
-| 4-006 | U | Build the shell, sign-in, forced password change and reset screens with idle timer and expiry handling; phone/tablet/desktop; acceptance §12 sign-in checks | 4-003 to 4-005 | S-01 | AUTH, UI smoke | L |
+| 4-006 | U | Build the shell, sign-in, forced password change and reset screens with idle timer and expiry handling; phone/tablet/desktop; acceptance §12 sign-in checks. Lazy-load rules from spike S-01 (finding F2): one shared pending fetch per module, and the first fetch took 2.0 to 3.5 s on a phone | 4-003 to 4-005 | S-01 | AUTH, UI smoke | L |
 
 ---
 
@@ -359,7 +361,7 @@ Each phase has: objective, prerequisites, modules, database work, backend work, 
 | 6-002 | S | Implement `admin.edit` (reason required, validation by the owning entity schema, `row_version` +1, old/new in audit) and the closed-month correction rule + tests | 6-001 | AMB-16 | ADMIN, AUDIT | M |
 | 6-003 | S | Implement Recycle bin (`admin.delete` only when unreferenced, snapshot rows, `restore`, list; purge deferred) + referential checker from the FK map + tests | 6-002 | CD-25 (purge only) | ADMIN | L |
 | 6-004 | S | Implement the reassignment queue (`queue.list/reassign/close`, reason on close, deactivation hook registry used by later modules) + tests | 6-003 | ISS-P1-16 | ADMIN, TEST-PERM | M |
-| 6-005 | S | Implement FileService (private folder buckets, `files` table, type/size/magic-byte validation, `sha256`, `files.upload/open/info`, PERM-130 per category and scope, no sharing, orphan detection) + tests with the FileStore fake and one run on dev Drive | 5-003, 2-010 | CD-17, S-03 | FILE | L |
+| 6-005 | S | Implement FileService (private folder buckets, `files` table, type/size/magic-byte validation, `sha256`, `files.upload/open/info`, PERM-130 per category and scope, no sharing, orphan detection) + tests with the FileStore fake and one run on dev Drive | 5-003, 2-010, 0-009 | CD-17 | FILE | L |
 | 6-006 | J | Implement BackupService (nightly copy under a brief lock, retention prune, extra backups before import/close/reopen/migration, log, failure alert) + tests | 2-008, 6-005 | **G-02** | PLAT, ADMIN | M |
 | 6-007 | J | Implement the integrity job (audit coverage per `request_id`, FK orphans, text-guard, cell budget, file sharing, env marker, sequence gaps) and `system.health` + tests with planted defects | 6-001, 6-005 | — | PLAT, AUDIT | M |
 | 6-008 | T | Implement the restore tool (maintenance flag, copy back or switch database, schema and integrity check, audit entry) and rehearse it on test | 6-006, 6-007 | — | PLAT | M |
