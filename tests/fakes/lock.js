@@ -10,7 +10,8 @@ function create() {
       tryAcquire(waitMs) {
         if (!Number.isInteger(waitMs) || waitMs < 0) throw new Error('The wait must be a whole number of milliseconds, 0 or more.');
         waits.push(waitMs);
-        if (state.holder !== null && state.holder !== name) return false;
+        if (state.holder === name) throw new Error('The lock is already held by this execution.');
+        if (state.holder !== null) return false;
         state.holder = name;
         return true;
       },
