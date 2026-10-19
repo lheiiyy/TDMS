@@ -109,7 +109,7 @@ Status **APPROVED-SRC** = follows an approved source. **PROPOSED** = this docume
 | --- | --- | --- | --- | --- |
 | AD-01 | Users sign in with Employee ID + password, not Google identity (D024); only the owner account may edit the database (§7.6); users may have no Google account | Web app deployed **Execute as: owner**, **Access: Anyone**. Identity comes only from the app session token. `Session.getActiveUser()` is never used for identity. Fallback if IT policy forbids "Anyone": "Anyone within the company domain" (all users then need company Google accounts; app sign-in still applies) | APPROVED-SRC (D024, §7.6, D012); the access setting is **Spike S-06** | Execute as user (users would need access to the database file; breaks §7.6) |
 | AD-02 | `google.script.run` can call any public top-level function; many entry points bypass authorization | Exactly two public globals: `doGet` and `tdmsApi`. Everything else is namespaced or private (`_` suffix). All calls go through one dispatcher and a **method registry** (`module.action` → handler, PERM id, schema, lock, audit event) | PROPOSED (matches API-CONTRACT v0.1 naming) | One global function per method |
-| AD-03 | One page holding all screens loads slowly on phones (Audit §B) | **Shell + lazy module views.** The shell loads once; each module's view fragment and controller load on first visit. Code is classic scripts in namespaces (no `import`). Fallback: ship all modules in the first load if lazy loading cannot run in the sandbox | PROPOSED; **Spike S-01** | Full page navigation (loses the session token, which has no cookie); one bundled page (the prototype's problem) |
+| AD-03 | One page holding all screens loads slowly on phones (Audit §B) | **Shell + lazy module views.** The shell loads once; each module's view fragment and controller load on first visit. Code is classic scripts in namespaces (no `import`). Fallback: ship all modules in the first load if lazy loading cannot run in the sandbox | PROPOSED; **Spike S-01** passed on Android Chrome (2026-10-15); single-flight fetch per module (finding F2); iOS not measured | Full page navigation (loses the session token, which has no cookie); one bundled page (the prototype's problem) |
 | AD-04 | HtmlService pages run in a sandboxed iframe; cookies are not a reliable session carrier | Session token held in JS memory (and `sessionStorage` when available, wrapped in try/catch). Sent in every envelope. Server stores only its hash. No cookies, no token in URLs (except the 30-minute reset link) | PROPOSED (resolves ISS-P0-03) | Cookies; token in URL |
 | AD-05 | Sheets silently converts text to numbers/dates ("9E-26" bug, §6.3); `google.script.run` cannot carry `Date` objects | Dates `yyyy-mm-dd` and timestamps ISO-8601 UTC stored and transported as **text**; ID-like columns formatted as plain text by the repository; all JSON, no `Date` over the wire | APPROVED-SRC (§8, DATA-MODEL P8–P9) | Native date cells |
 | AD-06 | One spreadsheet is capped (10,000,000 cells, **verify**); history and audit tables grow fastest | One primary database spreadsheet per environment + yearly **archive** spreadsheets for audit and history (SY-009). The repository holds a table → location map, so a later split needs no service change | PROPOSED | Many spreadsheets from day one (more opens per request) |
@@ -184,7 +184,7 @@ Status **APPROVED-SRC** = follows an approved source. **PROPOSED** = this docume
 
 - Device storage holds **drafts of new records only** (e.g. a visit log). No offline edits of existing records and no offline reads of server data beyond the shell.
 - Each draft has a client-generated `client_ref`, is visible only to its author (keyed by user id), and is removed after sync. Sync submits drafts as ordinary creates carrying `client_ref`; the server enforces one record per (user, `client_ref`), so a double sync saves once.
-- Storage use is wrapped in try/catch and the screen works without it. **Spike S-05:** confirm the iframe's storage persists on iOS Safari and Android Chrome. If it does not, the offline-draft feature degrades to an in-memory warning; no other function depends on it.
+- Storage use is wrapped in try/catch and the screen works without it. **Spike S-05:** Android Chrome keeps `localStorage` across a reload and a closed tab (2026-10-15); iOS Safari is not measured and is measured in slice 9-011. If it does not persist, the offline-draft feature degrades to an in-memory warning; no other function depends on it.
 
 ### 1.6 Session handling in the UI
 
@@ -669,7 +669,7 @@ History written without a rule stamp cannot gain one afterwards. That is why CON
 | # | Limit / risk | Where handled |
 | --- | --- | --- |
 | 1 | 6-minute execution limit | Job time budgets, staged snapshot (§10), no heavy work in saves |
-| 2 | One account's quotas (all users run as the owner): concurrent executions, email, trigger runtime (**verify**) | Chunky calls and `api.batch` (§2), cached references (§12), queued email (§10), Spike S-06/S-07 |
+| 2 | One account's quotas (all users run as the owner): concurrent executions, email, trigger runtime (**verify**) | Chunky calls and `api.batch` (§2), cached references (§12), queued email (§10), Spike S-06/S-07 (S-06: mail 100 a day measured; S-07 partial, D074) |
 | 3 | Script-wide lock contention | Short critical sections (§14) |
 | 4 | No transactions | Unit of work order + integrity check (§14.3) |
 | 5 | Cache eviction, 100 KB values | Fallback to the sheet, chunking, epoch (§12) |
@@ -678,7 +678,7 @@ History written without a rule stamp cannot gain one afterwards. That is why CON
 | 8 | Sandboxed iframe: no cookies, storage may be blocked | Token in memory; drafts optional (§1.5) |
 | 9 | Global load order of Apps Script files | No I/O at load; registration by namespace (ARC-10) |
 | 10 | PDF conversion supports simple CSS only | Print view is the exact-layout path (§11) |
-| 11 | "Anyone" web-app access may be restricted by Workspace policy | AD-01 fallback, Spike S-06 |
+| 11 | "Anyone" web-app access may be restricted by Workspace policy | AD-01 fallback, Spike S-06. **Not triggered:** the personal account allows Anyone access (S-06, 2026-10-15) |
 | 12 | Client IP/device unavailable | Stated in §7; audit relies on user identity |
 | 13 | Spreadsheet owner can bypass the app | Owner/co-owner only, 2-step verification, integrity job (§8) |
 
@@ -689,7 +689,7 @@ History written without a rule stamp cannot gain one afterwards. That is why CON
 | ID | Item | Blocks | Recommended (not approved) |
 | --- | --- | --- | --- |
 | AO-01 | Confirm repository layout and deploy flow (gate G-04) | TDMS-0-001 | Approve §0.3 and §16.4 |
-| AO-02 | Google account that owns the scripts, sheets and Drive, and its type (gate G-01, answered by D069: personal Gmail, all environments, interim): decides quotas and the "Anyone" policy | AD-01, AD-12, §7 | Keep the personal Gmail with a documented transfer path and a named backup editor (G-08, open); company account only if Leo records a new decision |
+| AO-02 | Google account that owns the scripts, sheets and Drive, and its type (gate G-01, answered by D069: personal Gmail, all environments, interim): decides quotas and the "Anyone" policy | AD-01, AD-12, §7 | Keep the personal Gmail with a documented transfer path and a named backup editor (G-08, open); company account only if Leo records a new decision. **S-06 and S-09 (2026-10-15 and 2026-10-19):** the personal account runs the web app as owner for Anyone, the mail quota is 100 a day, and ownership of the test items transferred and returned with IDs unchanged (findings F-S09-1 to F-S09-5); the mother-folder transfer and the Workspace limits stay [VERIFY] |
 | AO-03 | Time zone (gate G-03) | Clock adapter, manifest | Leo names the zone |
 | AO-04 | Meaning of "Google Sheets" report output (AD-15) | Report slice | Downloadable .xlsx; no sharing |
 | AO-05 | Backup of files (§9, §17) | Hardening | No hard deletes + `sha256` verification + Drive versions |
@@ -701,18 +701,19 @@ History written without a rule stamp cannot gain one afterwards. That is why CON
 
 ## Appendix A — PH-0 spikes (validate platform assumptions before relying on them)
 
-Each is a small, throwaway test run in the **dev** environment inside packet TDMS-0-001/0-002. A failed spike changes only the mechanism named, not the platform.
+Each is a small, throwaway test. The spikes that ran (slices 0-005, 0-006 and 0-011) ran on the **test** environment; the spike code was removed at 0-010. A failed spike changes only the mechanism named, not the platform. Results below are as reported by Leo; the reports are in `docs/spikes/`. Four spikes were moved just in time by D074 (2026-10-19).
 
-| ID | Question | If it fails |
-| --- | --- | --- |
-| S-01 | Can a shell load a module's view and script on demand inside the HtmlService sandbox? | Ship all module code in the first load (AD-03 fallback) |
-| S-02 | How many HMAC-SHA256 iterations run in an acceptable sign-in time? | Lower count and compensate with throttling and pepper; record the number with each hash |
-| S-03 | Maximum practical upload size over `google.script.run`; PDF rendering time for photo-heavy CAPAR reports and a batch of memos | Lower size limit / chunked upload; smaller PDF batches |
-| S-04 | Read time for 4,000-row and 20,000-row tables (whole-table read, ID lookup); `api.batch` size | Move the slow lists to summary tables; reduce batch size |
-| S-05 | Do browsers keep storage inside the iframe (iOS Safari, Android Chrome)? | Offline drafts degrade to a warning (§1.5) |
-| S-06 | Does the D069 account (personal Gmail) allow **Execute as owner / Access: Anyone**? What are its mail, trigger and concurrency quotas (a personal account may have lower limits than Workspace; to verify)? | Fallback to "Anyone within the company domain" (AD-01) exists only on a Workspace account; size the digest and job rates to the quotas |
-| S-07 | Lock contention: N concurrent writers (e.g. 20) each holding a realistic critical section | Shorten the section; raise the `BUSY` wait; queue the heaviest writes |
-| S-08 | Environment guard and `clasp` multi-project push work as designed | Adjust the deploy tool; the guard itself is required |
+| ID | Question | If it fails | Result |
+| --- | --- | --- | --- |
+| S-01 | Can a shell load a module's view and script on demand inside the HtmlService sandbox? | Ship all module code in the first load (AD-03 fallback) | **Passed on Android Chrome and desktop Chrome (2026-10-15):** lazy load by script tag works, the style applies, one fetch per module. The AD-03 fallback is not triggered. **iOS Safari not measured.** Finding F2: a second tap during a running fetch fetched the module twice, so slice 4-006 uses one shared pending fetch per module (single-flight). The first fetch took **2.0 to 3.5 s** on the phone (input for 4-006). [Report](spikes/S-01-S-05.md) |
+| S-02 | How many HMAC-SHA256 iterations run in an acceptable sign-in time? | Lower count and compensate with throttling and pepper; record the number with each hash | **Not run.** Moved just in time: slice 0-007 runs before 4-001 (D074) |
+| S-03 | Maximum practical upload size over `google.script.run`; PDF rendering time for photo-heavy CAPAR reports and a batch of memos | Lower size limit / chunked upload; smaller PDF batches | **Not run.** Moved just in time: slice 0-009 runs before 6-005 (D074) |
+| S-04 | Read time for 4,000-row and 20,000-row tables (whole-table read, ID lookup); `api.batch` size | Move the slow lists to summary tables; reduce batch size | **Not run.** Moved just in time: slice 0-008 runs before 2-003 (D074) |
+| S-05 | Do browsers keep storage inside the iframe (iOS Safari, Android Chrome)? | Offline drafts degrade to a warning (§1.5) | **Android Chrome (2026-10-15):** `localStorage` survives a reload and a closed tab; `sessionStorage` survives a reload only. **iOS Safari not measured: OPEN**, to be measured in slice 9-011 with a new small probe. The §1.5 fallback is neither triggered nor excluded. [Report](spikes/S-01-S-05.md) |
+| S-06 | Does the D069 account (personal Gmail) allow **Execute as owner / Access: Anyone**? What are its mail, trigger and concurrency quotas (a personal account may have lower limits than Workspace; to verify)? | Fallback to "Anyone within the company domain" (AD-01) exists only on a Workspace account; size the digest and job rates to the quotas | **Passed (2026-10-15):** the personal account allows Execute as owner with Anyone access, and the page loads anonymously. Mail quota **100 a day** (measured again in S-09). Other limits (trigger count and runtime, concurrent executions, run time, the Workspace figure) are **not measured** and stay [VERIFY]. Open for Leo: whether 100 mails a day is enough. [Report](spikes/S-06-S-08.md) |
+| S-07 | Lock contention: N concurrent writers (e.g. 20) each holding a realistic critical section | Shorten the section; raise the `BUSY` wait; queue the heaviest writes | **Partial.** In slice 0-005 a second execution could not take the script lock while the first held it (`acquired` false). The 20-writer test is **not run**: slice 0-008 runs before 2-003 (D074) |
+| S-08 | Environment guard and `clasp` multi-project push work as designed | Adjust the deploy tool; the guard itself is required | **Passed (2026-10-15):** a match passes, a mismatch is refused with `ENV_MISMATCH` and no writes; dev and test push separately; live is refused without `--live`. The run-time refusal is slice 2-006 |
+| S-09 | Does ownership of the test spreadsheet, project and environment folder move to a second Gmail and back, and what holds? (added by slice 0-011) | Section 4 of the [account-transfer runbook](runbooks/account-transfer.md): copy and re-point, and a Drive file ID remap tool | **Passed on the test items (2026-10-19):** ownership transferred and came back, IDs unchanged, Script Properties present, deployment and URL survived, first run passed the guard, the old owner kept access. Findings F-S09-1 to F-S09-5: a shortcut is left at the old location; the URL is unchanged and "Execute as" follows the new owner; folder contents do not move with the folder, so a real move re-places the real files and checks `DRIVE_ROOT_ID`; the projects sit in My Drive root, not `_apps-script` (D070 unchanged); the Claude Drive connector is bound to the owner account (G-09). Second account was Leo's main Gmail (rerun: a new Gmail). Still [VERIFY]: trigger owner after a move, mother-folder transfer, mail sender. [Report](spikes/S-09.md) |
 
 ## Appendix B — Where each approved requirement lands
 

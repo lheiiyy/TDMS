@@ -77,6 +77,7 @@ Not approved items (draft proposals, open questions) are **not** here: see [ISSU
 | D071 | Batch approval per slice: one approved plan covers one whole ROADMAP row, then the builder works through its tasks without asking again | Decider: Leo, 2026-10-16. Working rule: [CLAUDE.md](../CLAUDE.md) (Batch approval per slice) and [HANDOFF-MODEL §3A](HANDOFF-MODEL.md). Context, decision and consequences below. Supersedes the earlier habit of one OK per step; no earlier decision is replaced |
 | D072 | Gate G-05: DATA-MODEL and the history design (PROP-004) approved, with seven decisions | Decider: Leo, 2026-10-17. Context, decision and consequences below. Resolves ISS-P0-02, DATA-MODEL M1 and M4, CD-03 (ISS-P2-01); replaces the INFERRED line in ENT-114. No earlier D-decision is reopened (D031 and D067 are kept) |
 | D073 | Builder merges on Leo's word: the builder may merge a PR only when Leo says so in the session, naming the PR | Decider: Leo, 2026-10-17. Working rule: [CLAUDE.md](../CLAUDE.md) (Working with Leo, Batch approval per slice). Context, decision and consequences below. Narrows the "never merge" line of D071; nothing else in D071 changes |
+| D074 | Spikes S-02, S-03, S-04 and S-07 run just in time, not before the PH-0 close | Decider: Leo, 2026-10-19. Context, decision and consequences below. Changes the PH-0 acceptance line "all nine spikes have a written result"; no earlier decision is reopened |
 
 ## D071 · Batch approval per slice (2026-10-16, Leo)
 
@@ -115,11 +116,19 @@ Not approved items (draft proposals, open questions) are **not** here: see [ISSU
 
 **Consequences.** A general "go ahead" or an approved plan is not a merge order. A merge order covers only the PR it names. CLAUDE.md carries the working rule; this entry is the reason.
 
+## D074 · Spikes S-02, S-03, S-04 and S-07 run just in time (2026-10-19, Leo)
+
+**Context.** PH-0 could not close: slices 0-007 (S-02), 0-008 (S-04 and S-07) and 0-009 (S-03) had not run, and nothing in PH-0 needs their numbers. Each result is needed only by the slice that uses it.
+
+**Decision.** The four spikes move to just before their first consumer and stop blocking PH-0: S-04 and S-07 (slice 0-008) before 2-003, the first repository slice; S-02 (slice 0-007) before 4-001, the first auth slice that hashes passwords; S-03 (slice 0-009) before 6-005, the file service. The slice IDs stay. S-05 on iOS Safari also stays open and is measured in slice 9-011 with a new small probe. The PH-0 acceptance line now reads: spikes S-01, S-05 (Android), S-06, S-08 and S-09 have a written result, and the others are scheduled as above.
+
+**Consequences.** ROADMAP: 0-010 no longer depends on 0-007 to 0-009; 2-003 depends on 0-008; 6-005 depends on 0-009 (4-001 already depends on 0-007). The PH-0 exit review lists these as gaps, not as passed. A consumer slice whose spike has not run is not issued. ARCHITECTURE Appendix A marks each spike as run, partial or moved.
+
 ## Not in force (not approved; kept out of the record)
 D019 visit "Next action" (on hold) · D051 training memo (proposed) · Audit W14 Admin loses approval rights · "Other activity" log · single employee profile hub.
 
 ## Rules for this file
-New decisions continue from D074. Record the date, the decider and the superseded ID. A decision is reopened only by explicit request, a documented contradiction, a technical blocker, or a later decision; the reason is recorded first.
+New decisions continue from D075. Record the date, the decider and the superseded ID. A decision is reopened only by explicit request, a documented contradiction, a technical blocker, or a later decision; the reason is recorded first.
 
 ## Older sources superseded by approved decisions (traceability)
 Several purposes per visit → D017 · Plan §6 risk formula → D029 · 5 roles → Handover §3 (7 roles) · Employee ID `EMP-000000` → D024, D049 · Roles-spec "certify = approve" → D067 · Roles-spec promotion Manager/Senior → D031 · Trainee page 14-day/4 equal parts/pass 85 → D043, D052, D054, D055 · repo `TddProjectai/TDMS_Project` and SVMI schema base → D041 · calendar-only planning (D018) → D061.
