@@ -10,7 +10,8 @@ Claude Code reads, in order: `CLAUDE.md` -> [PROJECT-STATE](PROJECT-STATE.md) ->
 | --- | --- |
 | [PROJECT-STATE](PROJECT-STATE.md) | Current phase, blockers, next task (STATUS) |
 | [ROADMAP](ROADMAP.md) | Phases PH-0..PH-17, slices, gates, first task packet (PLAN) |
-| [DECISIONS](DECISIONS.md) | Approved decisions D001.. (adr) |
+| [DECISIONS](DECISIONS.md) | Approved decisions D001.. (adr); long form in [adr/](adr/) |
+| [PLAN](PLAN.md) | Full-stack platform and migration phases FS-01..FS-21 (ADR-0001, ADR-0002) |
 | [DECISION-GATE](DECISION-GATE.md) | Open gates G-01..G-05 and the answers recorded |
 | [CHANGELOG](CHANGELOG.md) | Change history of the documents and repository |
 | [HANDOFF-MODEL](HANDOFF-MODEL.md) | Claude Code task packet template, stop rule, definition of done |
