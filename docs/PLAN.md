@@ -106,7 +106,7 @@ One feature per session. AC = acceptance criteria. "One-shot OK" means the gener
 | FS-12 | Web login, session wiring, error envelope handling | Sign in, forced change and sign out work against the API; 401, 403 and 409 are shown correctly | /plan + /execute-plan |
 | FS-13 | Staging deploy, health check, automated database backup, restore drill | Staging reachable over HTTPS; a backup restores to a clean database and the counts match; secrets only in host settings | /plan + /execute-plan (Leo's account OK) |
 | FS-14 | Master data API, first entity (brands) as the reference pattern | CRUD, audit, permission, validation and tests; the pattern is written down | /plan + /execute-plan |
-| FS-15 | Master data API: regions, locations, positions, stations, lookups | Same checks as FS-14 per entity; the conformance test passes | **One-shot OK** (after FS-14) |
+| FS-15 | Master data API: regions, locations, positions, stations, lookups | Same checks as FS-14 per entity; the conformance test passes | /plan + /execute-plan (schema OK) |
 | FS-16 | Master data UI (list and form pattern, responsive) | Works at three widths; actions hidden for a role are also denied by the API | **One-shot OK** (after FS-11 and FS-14) |
 | FS-17 | Persons, employees and users administration (personal data) | Admin only per matrix; no personal data in logs; deactivation ends sessions (WF-012) | /plan + /execute-plan |
 | FS-18 | Import framework: batches, rows, review, dry run, idempotent `legacy_ref` | Re-running an import creates no duplicates; the review report lists rejected rows | /plan + /execute-plan |
@@ -122,5 +122,5 @@ Every slice also follows CLAUDE.md: one plan and one OK per slice, one PR, Leo r
 2. ORM: Prisma (recommended) or Drizzle, confirmed in FS-03.
 3. Confirm the TDMS sheets hold test data only (§6).
 4. Email provider for reset mail (replaces the 100 mails a day limit).
-5. Whether G-08 and G-09 stay for the legacy sheets or become obsolete.
+5. Whether G-08 and G-09 stay for the legacy sheets or become obsolete. DECISION-GATE G-08 and G-09 must be resolved before FS-17 (first slice with personal data).
 6. Personal data hosting: region, encryption and backup retention under the Philippine Data Privacy Act.
