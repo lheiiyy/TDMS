@@ -1,8 +1,12 @@
 # TDMS - rules for Claude Code
 
-Training and Development Management System, Figaro Culinary Group (T&D, HRAD). Apps Script + Google Sheets now, built so only the repository layer changes when it moves to PostgreSQL + REST.
+Training and Development Management System, Figaro Culinary Group (T&D, HRAD). Full stack from 2026-11-06 (proposed in the FS-00 PR, D079/D080): NestJS + PostgreSQL + React (Vite). Apps Script and Sheets are dropped; the old code is archived, never deleted.
 
-Map: STATUS = `docs/PROJECT-STATE.md` · PLAN = `docs/ROADMAP.md` · adr = `docs/DECISIONS.md` · index = `docs/README.md`
+Map: STATUS = `docs/PROJECT-STATE.md` · PLAN = `docs/PLAN.md` (platform phases FS-xx) and `docs/ROADMAP.md` (business modules PH-9..PH-17) · adr = `docs/DECISIONS.md` and `docs/adr/` · index = `docs/README.md`
+
+## Stack (ADR-0002)
+
+TypeScript. `apps/api` NestJS (REST `/api/v1`, same envelope and error codes as API-CONTRACT), PostgreSQL 16 with SQL migrations (ORM confirmed in FS-03), `apps/web` React + Vite + Tailwind (mobile first, responsive on desktop, tablet and phone), `packages/shared` for pure rules and types. Until FS-02 exists, none of this is built; the Apps Script code is still in `src/` until FS-01 archives it to `archive/apps-script/`. No secrets, tokens, `.env` files or real IDs in git; only `.env.example`. A new dependency is a scope change and needs Leo's OK.
 
 ## Working with Leo
 
@@ -12,7 +16,7 @@ Map: STATUS = `docs/PROJECT-STATE.md` · PLAN = `docs/ROADMAP.md` · adr = `docs
 - Never write to a live legacy sheet (SVMI, TL Monitoring, CAPAR, PMS). Import from copies.
 - Never commit credentials, tokens, `.clasp.json`, or spreadsheet/Drive/script IDs.
 - Deploy to live only when Leo says so, after a dated live backup (`node tools/deploy.js live --live --backup-date yyyy-mm-dd`; the date is a reminder, not proof of a backup).
-- clasp (Apps Script API) is allowed on DEV and TEST only (D078), never on LIVE. Conditions: a clean working tree; Leo approves each push; a new version before a deployment is updated; report only whether a script ID is present, the version and the commit hash. Never: access LIVE; put a LIVE script ID in the repository; create new deployments; put credentials in chat, a commit or a log; push to `main` or merge by clasp.
+- RETIRED by D079 once accepted: do not use clasp or push to any Apps Script project. The rule below is kept for history. clasp (Apps Script API) is allowed on DEV and TEST only (D078), never on LIVE. Conditions: a clean working tree; Leo approves each push; a new version before a deployment is updated; report only whether a script ID is present, the version and the commit hash. Never: access LIVE; put a LIVE script ID in the repository; create new deployments; put credentials in chat, a commit or a log; push to `main` or merge by clasp.
 - No real employee data in `live` before slice 2-006 and gate G-09 (DECISION-GATE).
 
 ## Batch approval per slice
@@ -54,7 +58,7 @@ UI -> `api.js` -> `tdmsApi` pipeline -> services -> rules (pure) / repository / 
 
 ## Skills
 
-`/plan` before any slice -> wait for Leo's OK -> `/execute-plan` -> `/verify-before-complete`. `/tdd` for pure logic (rules, core). `/review` before a PR, `/ship-check` before a release, `/handoff` at the end of a session. `/one-shot` is never used for Apps Script. Use `tdms-module-planning` before any new module.
+`/plan` before any slice -> wait for Leo's OK -> `/execute-plan` -> `/verify-before-complete`. `/tdd` for pure logic (rules, core). `/review` before a PR, `/ship-check` before a release, `/handoff` at the end of a session. `/one-shot` only for the slices marked "One-shot OK" in `docs/PLAN.md` §9 (never for schema, authentication, permissions, personal data, deploy, imports or calculation rules); everything else uses `/plan` then `/execute-plan`. Use `tdms-module-planning` before any new module.
 
 ## Stop rule
 
