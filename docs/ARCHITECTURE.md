@@ -1,5 +1,7 @@
 # TDMS Architecture v1.0 — approved v1 platform (Google Sheets + Apps Script), migration-ready
 
+> **Superseded for the platform (D079, ADR-0001, proposed 2026-11-06).** Apps Script and Sheets are no longer the runtime; the stack is in [ADR-0002](adr/0002-stack-choice.md) and the phases in [PLAN](PLAN.md). This document is kept as written. Its layer rule, request pipeline, permission, audit, history and concurrency design still guide the new stack; platform-specific parts (Apps Script, Sheets, clasp, Script Properties, spikes) are history.
+
 Status: FINAL specification for review. Replaces v0.1. Logical design only. No application code, no sheet layout.
 Authority: Handover §2, §7.4–§7.11, §8, D012, D020, D021, D023, D024, D027, D041, D047, D049 > Plan Audit §B > other approved docs > prototype (UX evidence only).
 

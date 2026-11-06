@@ -82,6 +82,8 @@ Not approved items (draft proposals, open questions) are **not** here: see [ISSU
 | D076 | `core/env` is the Props adapter and the only `PropertiesService` user; there is no `platform/props.js` | Decider: Leo, 2026-10-19 (slice 1-003, Q1). Context, decision and consequences below. Settles a conflict between ARC-04 and the platform adapter lists; ARC-04 is unchanged |
 | D077 | Durable cache epochs live in Script Properties, written through `core/env` only (`Env.epochStore()`) | Decider: Leo, 2026-10-19 (slice 1-004, option A). Context, decision and consequences below. Keeps ARC-04 unchanged and the Props port read only |
 | D078 | Apps Script API / clasp may be used on DEV and TEST only, under conditions; never LIVE | Decider: Leo, 2026-10-19. Context, decision and consequences below. Records the exception to CLAUDE.md that Leo approved; D071 is not involved |
+| D079 | Drop Apps Script and Sheets as the runtime; go full stack | Decider: Leo, 2026-11-06 (proposed in PR for FS-00, accepted on merge). Full text: [ADR-0001](adr/0001-drop-apps-script.md). Supersedes ARCHITECTURE §0.1 and D078; amends D041 |
+| D080 | Stack: NestJS, PostgreSQL, React (Vite), TypeScript | Decider: Leo, 2026-11-06 (proposed, accepted on merge). Full text: [ADR-0002](adr/0002-stack-choice.md). Phases: [PLAN](PLAN.md) |
 
 ## D071 · Batch approval per slice (2026-10-16, Leo)
 
@@ -160,11 +162,19 @@ Not approved items (draft proposals, open questions) are **not** here: see [ISSU
 
 **Consequences.** CLAUDE.md carries the rule (Working with Leo). The separate OK for each push stays. `tools/deploy.js` still refuses LIVE without `--live` and a dated backup, and LIVE stays Leo's by hand (D069, CLAUDE.md).
 
+## D079 · Drop Apps Script, go full stack (2026-11-06, Leo)
+
+Summary only; the full context, decision and consequences are in [ADR-0001](adr/0001-drop-apps-script.md). Apps Script and Sheets are no longer the runtime. DATA-MODEL, PERMISSIONS, WORKFLOWS, BUSINESS-RULES, IDs and the history design are kept. The Apps Script code is archived (tag `apps-script-final`, then a move in slice FS-01), never deleted. D078 (clasp) is superseded; no clasp use after this decision.
+
+## D080 · Stack: NestJS, PostgreSQL, React (Vite) (2026-11-06, Leo)
+
+Summary only; see [ADR-0002](adr/0002-stack-choice.md). TypeScript on both sides, npm workspaces, REST under `/api/v1`, PostgreSQL 16 with SQL migrations (ORM confirmed in FS-03), argon2id and cookie sessions (security OK in FS-07).
+
 ## Not in force (not approved; kept out of the record)
 D019 visit "Next action" (on hold) · D051 training memo (proposed) · Audit W14 Admin loses approval rights · "Other activity" log · single employee profile hub.
 
 ## Rules for this file
-New decisions continue from D079. Record the date, the decider and the superseded ID. A decision is reopened only by explicit request, a documented contradiction, a technical blocker, or a later decision; the reason is recorded first.
+New decisions continue from D081. Longer decisions may live in `docs/adr/` and are listed here. Record the date, the decider and the superseded ID. A decision is reopened only by explicit request, a documented contradiction, a technical blocker, or a later decision; the reason is recorded first.
 
 ## Older sources superseded by approved decisions (traceability)
 Several purposes per visit → D017 · Plan §6 risk formula → D029 · 5 roles → Handover §3 (7 roles) · Employee ID `EMP-000000` → D024, D049 · Roles-spec "certify = approve" → D067 · Roles-spec promotion Manager/Senior → D031 · Trainee page 14-day/4 equal parts/pass 85 → D043, D052, D054, D055 · repo `TddProjectai/TDMS_Project` and SVMI schema base → D041 · calendar-only planning (D018) → D061.
