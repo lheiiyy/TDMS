@@ -7,11 +7,16 @@
   "scripts": {
     "build": "prisma generate && nest build",
     "start": "node dist/main.js",
-    "dev": "nest start --watch",
+    "dev": "prisma generate && nest start --watch",
     "lint": "eslint .",
     "test": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js",
     "db:generate": "prisma generate",
-    "db:pull": "prisma db pull"
+    "db:pull": "prisma db pull",
+    "pretest": "prisma generate",
+    "pretest:db": "prisma generate",
+    "test:db": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js -c jest.int.config.js",
+    "pretypecheck": "prisma generate",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
     "@nestjs/common": "12.3.2",
