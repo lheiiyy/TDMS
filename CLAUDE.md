@@ -6,7 +6,7 @@ Map: STATUS = `docs/PROJECT-STATE.md` · PLAN = `docs/PLAN.md` (platform phases 
 
 ## Stack (ADR-0002)
 
-TypeScript. `apps/api` NestJS (REST `/api/v1`, same envelope and error codes as API-CONTRACT), PostgreSQL 16 with SQL migrations (ORM confirmed in FS-03), `apps/web` React + Vite + Tailwind (mobile first, responsive on desktop, tablet and phone), `packages/shared` for pure rules and types. FS-02 scaffolded the npm workspaces `packages/shared`, `apps/api` (NestJS 12, ESM; `GET /health`) and `apps/web` (React, Vite, Tailwind hello page); nothing else of the stack is built yet. `npm test` runs the archived Apps Script suite (`npm run test:legacy`), the dependency check and every workspace test; CI runs `npm ci`, `npm run lint`, `npm run build` and `npm test`. The Apps Script code is archived in `archive/apps-script/` (FS-01; recovery point: branch `archive/apps-script-final`). No secrets, tokens, `.env` files or real IDs in git; only the root `.env.example`. A new dependency is a scope change and needs Leo's OK: the approved list, with exact pins, is `tools/approved-dependencies.json`, enforced by `npm run check:deps`.
+TypeScript. `apps/api` NestJS (REST `/api/v1`, same envelope and error codes as API-CONTRACT), PostgreSQL 16 with plain SQL migrations in `db/migrations` (in-repo runner `tools/migrate.mjs`; Prisma 7.10.1 is the query client only, D081), `apps/web` React + Vite + Tailwind (mobile first, responsive on desktop, tablet and phone), `packages/shared` for pure rules and types. FS-02 scaffolded the npm workspaces `packages/shared`, `apps/api` (NestJS 12, ESM; `GET /health`) and `apps/web` (React, Vite, Tailwind hello page); nothing else of the stack is built yet. `npm test` runs the archived Apps Script suite (`npm run test:legacy`), the dependency check and every workspace test; CI (with a Postgres 16 service) runs `npm ci`, lint, typecheck, build, `npm test`, `npm run test:db` (integration tests; needs `TEST_DATABASE_URL`, see `.env.example` and `docker-compose.yml`), `npm audit` and a check of the compose file. The Apps Script code is archived in `archive/apps-script/` (FS-01; recovery point: branch `archive/apps-script-final`). No secrets, tokens, `.env` files or real IDs in git; only the root `.env.example`. A new dependency is a scope change and needs Leo's OK: the approved list, with exact pins, is `tools/approved-dependencies.json`, enforced by `npm run check:deps`.
 
 ## Working with Leo
 
@@ -39,7 +39,7 @@ One approved plan covers one whole slice: a single ROADMAP row (`<phase>-<nnn>`,
 
 Handover > Plan Audit > baseline docs (`docs/`) > prototype. `DATA-MODEL.md` is the schema authority; `lheiiyy/TddProjectai` is reference only. Do not invent requirements. `docs/archive/` is superseded.
 
-## Layers (new stack; PLAN §1, enforced by a lint rule added in FS-03)
+## Layers (new stack; PLAN §1, enforced by `npm run lint:layers` and the ESLint rules for `packages/shared`)
 
 React UI -> web API client -> HTTP `/api/v1` -> Nest controller (authentication and permission guards, validation, envelope) -> services -> pure rules (`packages/shared`) / repositories / adapters (Mail, FileStore, Clock, Ids). A layer calls only the layers below it; nothing calls upward. Only repositories touch the database driver. Rules do no I/O and do not read the clock. Every endpoint carries a PERM id, with one exception: `GET /health` is public, returns `{"status":"ok"}` only (no version, commit or database information), and the FS-18 PERM test must list it. Any other public endpoint needs Leo's OK. Audit rows are written in the same transaction as the change.
 
@@ -70,4 +70,4 @@ On a missing or conflicting rule, unclear data owner, undefined permission or sc
 
 ## Definition of done and commits
 
-Implementation complete · relevant tests pass (`npm test`) · server-side authorization verified · validation and errors handled · docs updated · no unrelated files changed · `docs/PROJECT-STATE.md` and `docs/CHANGELOG.md` updated. One commit per slice milestone listed in the approved plan, citing the task ID and RULE/PERM ids; feature branches only.
+Implementation complete · relevant tests pass (`npm test`, and `npm run test:db` when the database is touched) · server-side authorization verified · validation and errors handled · docs updated · no unrelated files changed · `docs/PROJECT-STATE.md` and `docs/CHANGELOG.md` updated. One commit per slice milestone listed in the approved plan, citing the task ID and RULE/PERM ids; feature branches only.

@@ -14,7 +14,7 @@
     "db:pull": "prisma db pull",
     "pretest": "prisma generate",
     "pretest:db": "prisma generate",
-    "test:db": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js -c jest.int.config.js",
+    "test:db": "node --env-file-if-exists=../../.env --experimental-vm-modules ../../node_modules/jest/bin/jest.js -c jest.int.config.js",
     "pretypecheck": "prisma generate",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },

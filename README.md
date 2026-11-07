@@ -48,14 +48,18 @@ CLAUDE.md        rules for Claude Code sessions
 docs/            baseline documents, roadmap, archive/
 specs/           one spec per module
 config/          settings, schema, permissions
-apps/api         NestJS API (GET /health so far)
+apps/api         NestJS API (GET /health, database module)
 apps/web         React + Vite + Tailwind web app (hello page so far)
 packages/shared  pure rules and types shared by api and web
-tools/           dependency check (approved list with exact pins)
+db/migrations    plain SQL migrations (NNNN_name.up.sql / .down.sql); empty until FS-08
+tools/           migration runner, dependency check (approved list), layer-lint tests
+docker-compose.yml  local PostgreSQL 16
 archive/         archive/apps-script/: the retired Apps Script code, tests, tools and runbooks (FS-01)
 ```
 
-Node 22.12 or later. Install with `npm ci`, then `npm run lint`, `npm run build` and `npm test`. `npm test` runs the archived Apps Script suite (`npm run test:legacy`), the dependency check (`npm run check:deps`) and the tests of every workspace. Environment variables are documented in the root `.env.example`; never commit a real `.env`.
+Node 22.12 or later. Install with `npm ci`, then `npm run lint`, `npm run typecheck`, `npm run build` and `npm test`. `npm test` runs the archived Apps Script suite (`npm run test:legacy`), the dependency check (`npm run check:deps`), the tools tests (migration helpers and layer lint) and the tests of every workspace; it needs no database.
+
+Database: copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` (never commit a real `.env`), run `docker compose up -d`, then `npm run db:up` (migrations; `db:down` and `db:status` also exist) and `npm run test:db` (integration tests; they need `TEST_DATABASE_URL` and each test file works in its own temporary database). Layer rules: `npm run lint:layers`.
 
 ## Planning skills
 

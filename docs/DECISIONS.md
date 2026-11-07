@@ -84,6 +84,7 @@ Not approved items (draft proposals, open questions) are **not** here: see [ISSU
 | D078 | Apps Script API / clasp may be used on DEV and TEST only, under conditions; never LIVE | Decider: Leo, 2026-10-19. Context, decision and consequences below. Records the exception to CLAUDE.md that Leo approved; D071 is not involved |
 | D079 | Drop Apps Script and Sheets as the runtime; go full stack | Decider: Leo, 2026-11-06 (accepted, PR #32). Full text: [ADR-0001](adr/0001-drop-apps-script.md). Supersedes ARCHITECTURE §0.1 and D078; amends D041 |
 | D080 | Stack: NestJS, PostgreSQL, React (Vite), TypeScript | Decider: Leo, 2026-11-06 (accepted, PR #32). Full text: [ADR-0002](adr/0002-stack-choice.md). Phases: [PLAN](PLAN.md) |
+| D081 | ORM: Prisma 7.10.1 as the query client only; SQL migrations (`db/migrations`, in-repo runner) stay the schema source; layer checks with dependency-cruiser | Decider: Leo, 2026-11-07 (slice FS-03). Prisma Migrate is not used (no down migrations, no CHECK support). Details: [ADR-0002](adr/0002-stack-choice.md) |
 
 ## D071 · Batch approval per slice (2026-10-16, Leo)
 

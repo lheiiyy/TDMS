@@ -21,12 +21,12 @@
     "test:legacy": "node --test --test-reporter=spec \"archive/apps-script/tests/**/*.test.js\"",
     "check:deps": "node --test tools/check-deps.test.mjs && node tools/check-deps.mjs",
     "test:tools": "node --test tools/migrate.test.mjs tools/layers.test.mjs",
-    "test:db": "node --test tools/migrate.int.test.mjs && npm run test:db -w apps/api",
-    "db:up": "node tools/migrate.mjs up",
-    "db:down": "node tools/migrate.mjs down",
-    "db:status": "node tools/migrate.mjs status",
+    "test:db": "node --env-file-if-exists=.env --test tools/migrate.int.test.mjs && npm run test:db -w apps/api",
+    "db:up": "node --env-file-if-exists=.env tools/migrate.mjs up",
+    "db:down": "node --env-file-if-exists=.env tools/migrate.mjs down",
+    "db:status": "node --env-file-if-exists=.env tools/migrate.mjs status",
     "lint:layers": "depcruise apps/api/src apps/web/src packages/shared/src --config .dependency-cruiser.cjs",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run build -w packages/shared && npm run typecheck --workspaces --if-present"
   },
   "devDependencies": {
     "dependency-cruiser": "18.7.0",
