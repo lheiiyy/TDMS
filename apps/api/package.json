@@ -2,13 +2,14 @@
   "name": "@tdms/api",
   "version": "0.0.0",
   "private": true,
+  "type": "module",
   "description": "TDMS API (NestJS)",
   "scripts": {
     "build": "nest build",
     "start": "node dist/main.js",
     "dev": "nest start --watch",
     "lint": "eslint .",
-    "test": "jest"
+    "test": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js"
   },
   "dependencies": {
     "@nestjs/common": "12.3.2",
