@@ -1,0 +1,16 @@
+{
+  "name": "@tdms/shared",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pure rules, DTO types and error codes shared by api and web",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "tsc -p tsconfig.json && node --test \"dist/**/*.test.js\""
+  }
+}
