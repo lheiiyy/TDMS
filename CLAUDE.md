@@ -1,6 +1,6 @@
 # TDMS - rules for Claude Code
 
-Training and Development Management System, Figaro Culinary Group (T&D, HRAD). Full stack from 2026-11-06 (proposed in the FS-00 PR, D079/D080): NestJS + PostgreSQL + React (Vite). Apps Script and Sheets are dropped; the old code is archived, never deleted.
+Training and Development Management System, Figaro Culinary Group (T&D, HRAD). Full stack from 2026-11-06 (accepted, D079/D080, PR #32): NestJS + PostgreSQL + React (Vite). Apps Script and Sheets are dropped; the old code is archived, never deleted.
 
 Map: STATUS = `docs/PROJECT-STATE.md` · PLAN = `docs/PLAN.md` (platform phases FS-xx) and `docs/ROADMAP.md` (business modules PH-9..PH-17) · adr = `docs/DECISIONS.md` and `docs/adr/` · index = `docs/README.md`
 
@@ -16,8 +16,8 @@ TypeScript. `apps/api` NestJS (REST `/api/v1`, same envelope and error codes as 
 - Never write to a live legacy sheet (SVMI, TL Monitoring, CAPAR, PMS). Import from copies.
 - Never commit credentials, tokens, `.clasp.json`, or spreadsheet/Drive/script IDs.
 - Deploy to live only when Leo says so, after a dated live backup (`node tools/deploy.js live --live --backup-date yyyy-mm-dd`; the date is a reminder, not proof of a backup).
-- RETIRED by D079 once accepted: do not use clasp or push to any Apps Script project. The rule below is kept for history. clasp (Apps Script API) is allowed on DEV and TEST only (D078), never on LIVE. Conditions: a clean working tree; Leo approves each push; a new version before a deployment is updated; report only whether a script ID is present, the version and the commit hash. Never: access LIVE; put a LIVE script ID in the repository; create new deployments; put credentials in chat, a commit or a log; push to `main` or merge by clasp.
-- No real employee data in `live` before slice 2-006 and gate G-09 (DECISION-GATE).
+- RETIRED by D079: do not use clasp or push to any Apps Script project. The rule below is kept for history. clasp (Apps Script API) is allowed on DEV and TEST only (D078), never on LIVE. Conditions: a clean working tree; Leo approves each push; a new version before a deployment is updated; report only whether a script ID is present, the version and the commit hash. Never: access LIVE; put a LIVE script ID in the repository; create new deployments; put credentials in chat, a commit or a log; push to `main` or merge by clasp.
+- No real employee data in any environment before the personal-data gate (FS-33, `docs/PLAN.md` §13); G-08 and G-09 (DECISION-GATE) are resolved before FS-21. Development and staging never hold real personal data. (Replaces the old "slice 2-006 and G-09" rule.)
 
 ## Batch approval per slice
 
@@ -39,7 +39,11 @@ One approved plan covers one whole slice: a single ROADMAP row (`<phase>-<nnn>`,
 
 Handover > Plan Audit > baseline docs (`docs/`) > prototype. `DATA-MODEL.md` is the schema authority; `lheiiyy/TddProjectai` is reference only. Do not invent requirements. `docs/archive/` is superseded.
 
-## Layers (ARCHITECTURE §0.2; enforced by `tests/arch`)
+## Layers (new stack; PLAN §1, enforced by a lint rule added in FS-03)
+
+React UI -> web API client -> HTTP `/api/v1` -> Nest controller (authentication and permission guards, validation, envelope) -> services -> pure rules (`packages/shared`) / repositories / adapters (Mail, FileStore, Clock, Ids). A layer calls only the layers below it; nothing calls upward. Only repositories touch the database driver. Rules do no I/O and do not read the clock. Every endpoint carries a PERM id. Audit rows are written in the same transaction as the change.
+
+## Legacy layers (Apps Script; valid only until FS-01 archives `src/`; ARCHITECTURE §0.2, enforced by `tests/arch`)
 
 UI -> `api.js` -> `tdmsApi` pipeline -> services -> rules (pure) / repository / platform adapters. A layer calls only the layers below it; nothing calls upward.
 

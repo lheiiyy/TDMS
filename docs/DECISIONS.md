@@ -82,8 +82,8 @@ Not approved items (draft proposals, open questions) are **not** here: see [ISSU
 | D076 | `core/env` is the Props adapter and the only `PropertiesService` user; there is no `platform/props.js` | Decider: Leo, 2026-10-19 (slice 1-003, Q1). Context, decision and consequences below. Settles a conflict between ARC-04 and the platform adapter lists; ARC-04 is unchanged |
 | D077 | Durable cache epochs live in Script Properties, written through `core/env` only (`Env.epochStore()`) | Decider: Leo, 2026-10-19 (slice 1-004, option A). Context, decision and consequences below. Keeps ARC-04 unchanged and the Props port read only |
 | D078 | Apps Script API / clasp may be used on DEV and TEST only, under conditions; never LIVE | Decider: Leo, 2026-10-19. Context, decision and consequences below. Records the exception to CLAUDE.md that Leo approved; D071 is not involved |
-| D079 | Drop Apps Script and Sheets as the runtime; go full stack | Decider: Leo, 2026-11-06 (proposed in PR for FS-00, accepted on merge). Full text: [ADR-0001](adr/0001-drop-apps-script.md). Supersedes ARCHITECTURE §0.1 and D078; amends D041 |
-| D080 | Stack: NestJS, PostgreSQL, React (Vite), TypeScript | Decider: Leo, 2026-11-06 (proposed, accepted on merge). Full text: [ADR-0002](adr/0002-stack-choice.md). Phases: [PLAN](PLAN.md) |
+| D079 | Drop Apps Script and Sheets as the runtime; go full stack | Decider: Leo, 2026-11-06 (accepted, PR #32). Full text: [ADR-0001](adr/0001-drop-apps-script.md). Supersedes ARCHITECTURE §0.1 and D078; amends D041 |
+| D080 | Stack: NestJS, PostgreSQL, React (Vite), TypeScript | Decider: Leo, 2026-11-06 (accepted, PR #32). Full text: [ADR-0002](adr/0002-stack-choice.md). Phases: [PLAN](PLAN.md) |
 
 ## D071 · Batch approval per slice (2026-10-16, Leo)
 
@@ -168,7 +168,7 @@ Summary only; the full context, decision and consequences are in [ADR-0001](adr/
 
 ## D080 · Stack: NestJS, PostgreSQL, React (Vite) (2026-11-06, Leo)
 
-Summary only; see [ADR-0002](adr/0002-stack-choice.md). TypeScript on both sides, npm workspaces, REST under `/api/v1`, PostgreSQL 16 with SQL migrations (ORM confirmed in FS-03), argon2id and cookie sessions (security OK in FS-07).
+Summary only; see [ADR-0002](adr/0002-stack-choice.md). TypeScript on both sides, npm workspaces, REST under `/api/v1`, PostgreSQL 16 with SQL migrations (ORM confirmed in FS-03), argon2id and cookie sessions (security OK in FS-14).
 
 ## Not in force (not approved; kept out of the record)
 D019 visit "Next action" (on hold) · D051 training memo (proposed) · Audit W14 Admin loses approval rights · "Other activity" log · single employee profile hub.

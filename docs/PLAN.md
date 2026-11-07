@@ -1,16 +1,18 @@
-# TDMS Platform and Migration Plan v0.1 (full stack)
+# TDMS Platform and Migration Plan v0.2 (full stack)
 
-Status: PROPOSED for Leo's review (slice FS-00, docs only). Decisions: [ADR-0001](adr/0001-drop-apps-script.md) (D079), [ADR-0002](adr/0002-stack-choice.md) (D080).
-Scope: this plan covers the platform and the migration (phases FS-01 to FS-21). [ROADMAP](ROADMAP.md) stays the backlog of business modules (PH-9 to PH-17) and is re-based on the new stack in FS-21. Nothing is deleted.
+Status: v0.2, gap pass (slice FS-00b, docs only). Replaces v0.1 (PR #32). Decisions: [ADR-0001](adr/0001-drop-apps-script.md) (D079), [ADR-0002](adr/0002-stack-choice.md) (D080), both accepted when PR #32 was merged.
+Scope: platform and migration, phases FS-01 to FS-41. [ROADMAP](ROADMAP.md) stays the backlog of business modules (PH-9 to PH-17); it is re-based on the new stack in FS-41. Nothing is deleted.
 
 Stack: NestJS + PostgreSQL + React (Vite), responsive on desktop, tablet and phone.
+
+What v0.2 fixes: v0.1 left out the settings, job queue, file, backup, audit-admin and approval slices of ROADMAP PH-1 to PH-8, the choices for PDF, mail, storage and offline drafts, a personal-data gate, and a risk list. It also deployed to staging too late and showed nothing usable for about twenty phases. Staging now comes at FS-04 and the first usable demo (sign in on a phone) at FS-16.
 
 ## 1. Layers
 
 React UI -> web API client -> HTTP `/api/v1` -> Nest controller (authentication and permission guards, validation, envelope) -> services -> pure rules (`packages/shared`) / repositories / adapters (Mail, FileStore, Clock, Ids).
 
-- A layer calls only the layers below it; nothing calls upward (same rule as CLAUDE.md).
-- Only repositories touch the database driver. Rules do no I/O.
+- A layer calls only the layers below it; nothing calls upward.
+- Only repositories touch the database driver. Rules do no I/O and do not read the clock.
 - Enforced in CI by dependency-cruiser or eslint-boundaries (replaces `tests/arch`).
 
 ## 2. Repository layout
@@ -20,6 +22,8 @@ npm workspaces: `apps/api` (NestJS), `apps/web` (React, Vite, Tailwind), `packag
 ## 3. Sheet-to-table mapping
 
 Source of truth: [DATA-MODEL](DATA-MODEL.md) v1.0 (approved, G-05). The repository holds no physical sheet-header schema (`config/schema/` is a README), so the DDL is derived from the ENT entries, not from the dev spreadsheet.
+
+**Schema source.** The SQL migrations in `db/` are the single schema source. There is no separate schema registry (this replaces ARCHITECTURE §18.2 item 10 and ROADMAP 2-001, 2-002). A schema lint test ports the checks of 2-001: prefixes unique, foreign-key targets exist, every MUT table has `row_version`, deferred tables flagged.
 
 Rules:
 
@@ -40,16 +44,17 @@ Rules:
 | Field operations and CAPAR | ENT-080..094 | visit_plans, store_visits, visit_officers, visit_failure_types, capar_cases, capar_officers, capar_findings, capar_corrective_actions, capar_finding_photos |
 | KPI and close | ENT-100..106 | kra_definitions, kpi_targets, coaching_survey_results, team_attendance_log, month_closes, month_snapshots (+ rows) |
 | Library and administration | ENT-110..118 | resource_categories, resources, faqs, lms_questions, approval_requests, reassignment_queue, recycle_bin, audit_log, status_history, record_history |
+| Platform additions (new) | ARCHITECTURE §10 | jobs, job_schedule, error_log |
 
-Column-level DDL is produced slice by slice (FS-05, then per module), each with Leo's schema OK. The open model items (M2, M3, M5 to M8, `ai_call_log`, the coaching survey source and the "Closing" state) stay blocked as they are today.
+Column-level DDL is written slice by slice (FS-08, then per module), each with Leo's schema OK. The open model items (M2, M3, M5 to M8, `ai_call_log`, the coaching survey source and the "Closing" state) stay blocked as they are today.
 
 ## 4. Authentication and roles
 
 Kept: Employee ID and password (D024); roles O, S, M, Sr and A, with SH and AM present but denied; the [PERMISSIONS](PERMISSIONS.md) v1.0 matrix, record scope and delegations; forced change of a temporary password; failed-attempt throttle (CFG-002, CFG-003); a 30-minute single-use reset link.
 
-Changed (security impact; needs Leo's explicit OK in FS-07):
+Changed (security impact; needs Leo's explicit OK in FS-14):
 
-- Password hash: argon2id (replaces the iterated HMAC; closes ISS-P2-10, the Crypto port).
+- Password hash: argon2id (replaces the iterated HMAC; closes ISS-P2-10, the Crypto port; spike S-02 is no longer needed).
 - Session: an opaque 256-bit token; only its SHA-256 hash is stored in `sessions`; sent as an `HttpOnly; Secure; SameSite=Lax` cookie with a CSRF header check (replaces the token in the envelope).
 - HTTPS only. Secrets come from environment variables, never from git.
 
@@ -57,13 +62,13 @@ Authorization: every endpoint carries a PERM id through a decorator; a test fail
 
 ## 5. API layer
 
-REST under `/api/v1`, JSON, with the envelope `{ ok, data | error { code, message, fields } }` and the error codes of [API-CONTRACT](API-CONTRACT.md). DTO validation uses the shared validation kernel. OpenAPI is generated from Nest. Pagination and the `row_version` conflict (HTTP 409) follow ARCHITECTURE §13 and §14. The audit event is written in the same database transaction as the change. API-CONTRACT gets a transport appendix, not a rewrite.
+REST under `/api/v1`, JSON, with the envelope `{ ok, data | error { code, message, fields } }` and the error codes of [API-CONTRACT](API-CONTRACT.md). DTO validation uses the shared validation kernel. OpenAPI is generated from Nest. Pagination and the `row_version` conflict (HTTP 409) follow ARCHITECTURE §13 and §14. The audit event is written in the same database transaction as the change. API-CONTRACT gets a transport appendix, not a rewrite; the appendix lists what changes: no `api.batch` (HTTP handles parallel reads), `CLIENT_OUTDATED` becomes a build-version header check, `TRANSPORT` errors become network errors in the web client.
 
 ## 6. Data migration from Sheets
 
 1. **TDMS dev, test and live sheets:** nothing to move (test data only; Leo to confirm). The database is rebuilt from DATA-MODEL, and roles, permissions and lookups are seeded from `config/`.
 2. **Legacy one-time imports** (MIGRATION-PLAN, D025, D047): HR masterlist, TDD team, stores, brands, positions, stations, SVMI history, TL monitoring (needs the samples of ISS-P2-06). Imports run from exported copies (CSV or XLSX), never from a live legacy sheet. One import framework with a review step (D023): dry run, row-level report, idempotent through `legacy_ref`, count and checksum verification, then commit. A legacy sheet becomes read-only per phase (ROADMAP R-13).
-3. **Real employee data** enters only after the import framework, authentication, authorization and the restore drill have passed. This replaces the old condition "slice 2-006 and gate G-09".
+3. **Real employee data** enters only after the personal-data gate (§13), the import framework, authentication, authorization and the restore drill have passed. This replaces the old condition "slice 2-006 and gate G-09".
 
 ## 7. Hosting options
 
@@ -73,7 +78,7 @@ REST under `/api/v1`, JSON, with the envelope `{ ok, data | error { code, messag
 | 2 | Railway or Fly.io, Singapore, managed PostgreSQL | Similar effort; usage-based cost; fewer built-in backup guarantees |
 | 3 | Own VPS (DigitalOcean or Hetzner) with Docker Compose, Caddy and `pg_dump` to object storage | Cheapest and full control; Leo or IT owns patching, backups and uptime |
 
-The final choice is Leo's. The code stays host-neutral (Dockerfile, environment variables, `/health`). Development uses a local Docker Postgres; staging uses the same host with a separate database. Needed from Leo: the account owner (ownership must stay transferable, as D069), the monthly budget, the region and the backup retention.
+The final choice is Leo's and is needed before FS-04. The code stays host-neutral (Dockerfile, environment variables, `/health`). Environments: development (local Docker Postgres), staging (same host, separate database, synthetic data only), production (created in FS-40). Needed from Leo: the account owner (ownership must stay transferable, as D069), the monthly budget, the region and the backup retention.
 
 ## 8. What happens to the Apps Script code
 
@@ -83,44 +88,187 @@ Archive, do not delete.
 2. `git mv` (history kept) of `src/`, `tools/deploy.js`, `.clasp.json.template`, the Apps Script tests and the Apps Script runbooks to `archive/apps-script/`, with a README.
 3. No history rewrite.
 4. The legacy tests stay runnable with `npm run test:legacy`. The default CI covers the new stack; the legacy tests may run as a separate job.
-5. Documents are marked superseded, not deleted. ARCHITECTURE v1.0 gets a banner. The dev-environment and account-transfer runbooks and the spike reports move to `docs/archive/`.
+5. Documents are marked superseded, not deleted. ARCHITECTURE v1.0 has a banner. The dev-environment and account-transfer runbooks and the spike reports move to `docs/archive/`.
 6. The Apps Script projects (dev, test, live) are not touched by us. Leo decides when to switch them off. clasp is no longer used.
 
-## 9. Phases
+## 9. Coverage map: where each ROADMAP slice goes
 
-One feature per session. AC = acceptance criteria. "One-shot OK" means the generator may produce the code; Leo still approves each slice plan and reviews every PR. Never one-shot: anything with schema, authentication, permissions, personal data, hosting or deployment, imports, migrations, or scoring and calculation rules.
+Every slice of PH-0 to PH-8 has a disposition. "Kept" means the behaviour and tests carry over to the phase named. "Dropped" means it only existed because of Apps Script.
 
-| ID | Feature | Acceptance criteria | Workflow |
-| --- | --- | --- | --- |
-| FS-01 | Archive Apps Script: tag and move | Tag exists; the diff shows renames only, no deletions; `npm run test:legacy` gives 320 pass, 5 skipped; no IDs or secrets added | /plan + /execute-plan |
-| FS-02 | Monorepo scaffold: api (`GET /health`), web (hello page), shared | `build`, `lint` and `test` pass in every workspace; `/health` returns 200; the web app builds; only `.env.example` is committed | **One-shot OK** |
-| FS-03 | CI, local Postgres (Docker Compose), migration tool, DB test harness | CI runs lint, typecheck, unit and integration tests against a Postgres service; migrations go up and down on an empty database; no secrets in the repository | /plan + /execute-plan |
-| FS-04 | Port the pure kernel to TypeScript: dates, errors, validate, envelope | Juan Luna vectors and the 1900 to 2100 oracle give results identical to the JS version; rules import no I/O (lint rule) | /plan + /tdd |
-| FS-05 | Platform schema and audit writer: settings, lookups, holidays, files, audit_log, histories | DDL matches DATA-MODEL; history tables reject UPDATE and DELETE; the audit row is written in the same transaction (test) | /plan + /execute-plan (schema OK) |
-| FS-06 | Repository base: unit of work, `row_version` conflict, ID sequences | Contract tests pass on Postgres; a concurrent write returns 409; IDs never repeat | /plan + /execute-plan |
-| FS-07 | Authentication core: sign in, sign out, me, argon2id, cookie session, throttle, forced password change | A wrong ID and a wrong password give the same response; lock after CFG-002 failures; cookie flags verified; no password in any log | /plan + /execute-plan (security OK) |
-| FS-08 | Password reset and the Mail port (SMTP provider open, CD-01) | Token hashed, single use, 30 minutes; mail goes through a fake in tests; no real send without Leo | /plan + /execute-plan |
-| FS-09 | Authorization: roles, permission matrix seed, guards, scope | Every endpoint has a PERM id (test); `?` cells deny; matrix tests pass for O, S, M, Sr and A | /plan + /execute-plan |
-| FS-10 | Delegations and approval requests (ENT-029, ENT-114) | Matches PERMISSIONS §5 and the CAPAR closure exception; ISS-P2-09 decided first | /plan + /execute-plan |
-| FS-11 | Responsive web shell with mock data: navigation (sidebar, rail, bottom bar), layout, theme | Usable at 360, 768 and 1280 px (Playwright screenshots); focus visible; no horizontal scroll | **One-shot OK** |
-| FS-12 | Web login, session wiring, error envelope handling | Sign in, forced change and sign out work against the API; 401, 403 and 409 are shown correctly | /plan + /execute-plan |
-| FS-13 | Staging deploy, health check, automated database backup, restore drill | Staging reachable over HTTPS; a backup restores to a clean database and the counts match; secrets only in host settings | /plan + /execute-plan (Leo's account OK) |
-| FS-14 | Master data API, first entity (brands) as the reference pattern | CRUD, audit, permission, validation and tests; the pattern is written down | /plan + /execute-plan |
-| FS-15 | Master data API: regions, locations, positions, stations, lookups | Same checks as FS-14 per entity; the conformance test passes | /plan + /execute-plan (schema OK) |
-| FS-16 | Master data UI (list and form pattern, responsive) | Works at three widths; actions hidden for a role are also denied by the API | **One-shot OK** (after FS-11 and FS-14) |
-| FS-17 | Persons, employees and users administration (personal data) | Admin only per matrix; no personal data in logs; deactivation ends sessions (WF-012) | /plan + /execute-plan |
-| FS-18 | Import framework: batches, rows, review, dry run, idempotent `legacy_ref` | Re-running an import creates no duplicates; the review report lists rejected rows | /plan + /execute-plan |
-| FS-19 | First importer: brands, regions, stores, positions, stations from a copy | Counts and checksums match the source copy; Leo signs the report | /plan + /execute-plan |
-| FS-20 | Pre-live security and restore check (old 9-013) | Checklist in docs passes; `/ship-check` run; secret scan of the git history is clean | /plan + /execute-plan |
-| FS-21 | Re-base ROADMAP PH-9 to PH-17 on the new stack, then module slices D -> R -> S -> J -> U | ROADMAP R-02 and R-03 apply. Pure-rule slices use /tdd. Scoring and calculation rules always need Leo's OK | /plan for D, R, S, J; U slices after schema freeze may be one-shot |
+| ROADMAP slices | Disposition | New home |
+| --- | --- | --- |
+| 0-001 repository and checks | Done; ARC checks are replaced by the lint rules of FS-03 and FS-06 | FS-03 |
+| 0-002..0-004 dev, test, live Apps Script environments | Dropped; replaced by dev, staging and production | FS-03, FS-04, FS-40 |
+| 0-005..0-011 spikes S-01..S-09 | Dropped. Open question kept: iOS Safari behaviour is re-checked on the Vite app (storage in FS-16, offline drafts in 9-011) | FS-16, 9-011 |
+| 1-001 date kernel, 1-002 errors and validation | Kept, ported to TypeScript | FS-06 |
+| 1-003 ports and fakes | Kept for Clock, Ids, Mail, FileStore, Pdf as TypeScript interfaces with fakes. Lock, Cache and Props are dropped (database transactions, environment variables) | FS-06, FS-17, FS-25 |
+| 1-004 Apps Script adapters | Dropped | none |
+| 1-005 ID kernel | Kept | FS-07 |
+| 1-006 method registry and dispatcher | Replaced by Nest controllers with a PERM decorator and the registry test | FS-18 |
+| 2-001, 2-002 schema registry, provisioner | Replaced by SQL migrations and the schema lint test | FS-03, FS-08 |
+| 2-003, 2-004 repository reads and writes | Kept, on PostgreSQL | FS-09 |
+| 2-005 audit and history writers | Kept | FS-08 |
+| 2-006 environment guard, maintenance flag | Replaced by startup configuration validation; the read-only maintenance flag is kept | FS-04, FS-26 |
+| 2-007 cached reference reader | Dropped; no cache until a measured need | none |
+| 2-008 job queue and worker | Kept, database-backed worker | FS-13 |
+| 2-009, 2-010 seed framework, schema freeze SG-1 | Kept (seeds refuse to run in production) | FS-09 |
+| 3-001..3-006 settings, bundles, lookups, holidays | Kept | FS-10, FS-11, FS-12 |
+| 4-001..4-005 password, session, sign-in, change, reset | Kept; hash and session carrier changed (§4) | FS-14, FS-17 |
+| 4-006 lazy load, 4-007+ shell and sign-in UI | Lazy load replaced by Vite code splitting; screens kept | FS-15, FS-16 |
+| 5-001..5-003 permission seed, scope, pipeline step 6 | Kept | FS-18 |
+| 5-009 approval core, 5-004 delegation | Kept | FS-19, FS-20 |
+| 5-005 EXECom flag, 5-006 users admin, 5-007 matrix editor | Kept | FS-21, FS-22 |
+| 5-008 navigation and admin screens | Kept | FS-27 |
+| 6-001, 6-002 audit viewer, admin edit | Kept | FS-23 |
+| 6-003, 6-004 Recycle bin, reassignment queue | Kept | FS-24 |
+| 6-005 FileService | Kept, object storage instead of Drive | FS-25 |
+| 6-006..6-008 backup, integrity job, restore tool | Kept, extended with managed database backups | FS-26 |
+| 6-009, 6-010 admin and settings screens | Kept | FS-27 |
+| 7-001..7-004 master data services, WF-011 skeleton | Kept | FS-28, FS-29 |
+| 7-005 import service, 7-006 master data and import screens | Kept | FS-31, FS-30 |
+| 8-001..8-006 persons, employees, deactivation, HR import, screens | Kept | FS-33 to FS-39 |
+| 8-007 foundation exit, 9-013 REL-1 readiness | Merged | FS-40 |
+| PH-9..PH-17 business modules, PH-16 reports, PH-17 hardening | Kept as the module backlog, re-based | FS-41 |
 
-Every slice also follows CLAUDE.md: one plan and one OK per slice, one PR, Leo reviews, a merge only on his word naming the PR.
+## 10. Platform choices that were missing (decided in the named slice, not before)
 
-## 10. Open items for Leo
+| Topic | Proposal | Decided in |
+| --- | --- | --- |
+| Background jobs (J-01..J-12 of ARCHITECTURE §10) | Database-backed queue and schedule table, a worker process on the same host, no Redis. Same dedupe, retry and `Failed` rules | FS-13 |
+| Cache (epochs, TTL) | None in v1; PostgreSQL indexes first. Add only when a measured need appears | none |
+| File storage | Private object storage behind the FileStore interface; downloads only through the API after the PERM-130 check; no public links | FS-25 (with CD-17) |
+| PDF and exports | HTML templates rendered to PDF in the worker (headless Chromium via Playwright, or a PDF library); heavy exports run as jobs | before the first PDF slice (9-008) |
+| Email | A transactional email provider by API or SMTP; sender address from CD-01; rate limit by provider plan; replaces the 100 mails a day limit | FS-17 |
+| Offline drafts (9-011) | Browser storage or a service worker; drafts only, author-only, deduped by `client_ref` (ARCHITECTURE §1.5). Measured on iOS Safari in 9-011; no other feature depends on it | 9-011 |
+| Observability | Structured JSON logs with a request id and no personal data, `/health` and `/ready`, an `error_log` table, uptime check on staging | FS-05 |
+| AI checklist (D065) | Unchanged: on hold until ISS-P0-18 and IT approval | later |
 
-1. Hosting choice, account owner and budget (§7).
+## 11. Phases
+
+One feature per session. AC = acceptance criteria. Each phase also follows CLAUDE.md: one plan and one OK per slice, one PR, Leo reviews, a merge only on his word naming the PR. Size: S = one rule or small entity, M = entity with service and API, L = multi-part (reconsider splitting when planned).
+
+**One-shot OK** is allowed only when all of these hold: no schema change; no authentication, permission or personal-data logic; no dependency outside the list Leo approved in the slice plan; the UI uses mock data or an API pattern that already has server-side authorization tests. Leo still approves the plan and reviews the PR. Everything else uses /plan then /execute-plan; pure rules use /tdd.
+
+### 11.1 Foundation and tooling
+
+| ID | Feature | Acceptance criteria | Blocked by | Size | Workflow |
+| --- | --- | --- | --- | --- | --- |
+| FS-01 | Archive Apps Script: tag and move | Tag exists; diff shows renames only, no deletions; `npm run test:legacy` gives 320 pass, 5 skipped; no IDs or secrets added | none | M | /plan + /execute-plan |
+| FS-02 | Monorepo scaffold: api (`GET /health`), web (hello page), shared | `build`, `lint`, `test` pass in every workspace; `/health` returns 200; web builds; only `.env.example` committed; every dependency is on the list Leo approved in the plan | dependency list OK | M | One-shot OK (after Leo approves the dependency list) |
+| FS-03 | CI, local Postgres (Docker Compose), migration tool, DB test harness, layer-boundary lint | CI runs lint, typecheck, unit and integration tests against a Postgres service; migrations go up and down on an empty database; a planted layer violation fails lint; ORM confirmed or replaced | ORM choice | M | /plan + /execute-plan |
+| FS-04 | Staging deploy skeleton on the chosen host: api, web, database, HTTPS, config validation at start | Staging reachable over HTTPS; `/health` ok; the app refuses to start with a missing or mismatched setting; secrets only in host settings; deploy is from GitHub, not by hand | hosting choice, account owner | M | /plan + /execute-plan (Leo's account OK) |
+| FS-05 | Observability baseline | Every request has a request id in the logs; a test proves no password, token or personal field is logged; `/ready` checks the database; an error row is written for a failed request | none | S | /plan + /execute-plan |
+
+### 11.2 Kernel, data and configuration
+
+| ID | Feature | Acceptance criteria | Blocked by | Size | Workflow |
+| --- | --- | --- | --- | --- | --- |
+| FS-06 | Port the pure kernel to TypeScript: dates, errors, validate, envelope | Juan Luna vectors and the 1900 to 2100 oracle give results identical to the JS version; rules import no I/O and do not read the clock (lint rule) | none | M | /plan + /tdd |
+| FS-07 | ID kernel (prefix registry from DATA-MODEL §2, year from date, width overflow, parse) | Every prefix round-trips; overflow raises an error; a prefix clash fails the test | FS-06 | S | /plan + /tdd |
+| FS-08 | Platform schema and writers: settings, lookups, holidays, files metadata, jobs, error_log, audit_log, status and record history, plus the schema lint test | DDL matches DATA-MODEL; history tables reject UPDATE and DELETE; the audit row is written in the same transaction (test); lint checks prefixes, foreign keys and `row_version` | schema OK | L (split when planned) | /plan + /execute-plan |
+| FS-09 | Repository base: unit of work, `row_version` conflict, ID sequences, mandatory scope argument on list reads, seed framework (refuses production) | Contract tests pass on Postgres; a stale write returns 409 with the current record; IDs never repeat under concurrent allocation; a list without a scope cannot be written; tag `schema-core` | FS-08 | L | /plan + /execute-plan |
+| FS-10 | Settings service: effective-dated versions, no backdating, group validation, `CONFIG_MISSING` | A new version never alters an old one; weights not totalling 100 are refused as one group; two simultaneous savers give one 409; pending settings are absent and return `CONFIG_MISSING` | FS-09 | L | /plan + /execute-plan |
+| FS-11 | Lookups, holidays and the working-day service (CFG-108, CFG-020) | System lookup items are locked; referenced items cannot be deleted; stage-target vectors pass | FS-10, FS-06 | M | /plan + /execute-plan |
+| FS-12 | Bundle versions and result stamps | A result saved with bundle version N still reads N after a change | CD-38 | M | /plan + /execute-plan |
+| FS-13 | Job queue and scheduler (database-backed worker) | Jobs are deduplicated by type and key; a failed job retries with back-off then becomes `Failed` and writes `error_log`; a crash mid-job resumes from its cursor; the worker never holds a database lock across email or file calls | worker design | L | /plan + /execute-plan |
+
+### 11.3 Authentication, first demo, authorization
+
+| ID | Feature | Acceptance criteria | Blocked by | Size | Workflow |
+| --- | --- | --- | --- | --- | --- |
+| FS-14 | Authentication core: sign in, sign out, me, argon2id, cookie session, throttle, forced password change, owner-run first-Admin bootstrap | A wrong ID and a wrong password give the same response; lock after CFG-002 failures; cookie flags verified; idle timeout enforced; a deactivated user's session is refused at once; no password in any log; the bootstrap refuses to run on a populated production database | Leo's security OK | L | /plan + /execute-plan |
+| FS-15 | Responsive web shell with mock data: navigation (sidebar, rail, bottom bar), layout, theme | Usable at 360, 768 and 1280 px (Playwright screenshots in Chromium and WebKit); focus visible; no horizontal scroll | dependency list OK | M | One-shot OK |
+| FS-16 | Web sign-in, forced password change, session wiring, error envelope handling | Sign in, forced change and sign out work against staging; 401, 403 and 409 are shown correctly; works on Android Chrome and iOS Safari; **Milestone M1** | FS-14, FS-15, FS-04 | M | /plan + /execute-plan |
+| FS-17 | Password reset and the Mail port | Token hashed, single use, 30 minutes; mail goes through the job queue and `email_log`; fake provider in tests; no real send without Leo | FS-13, CD-01, email provider | M | /plan + /execute-plan |
+| FS-18 | Authorization core: permission seed, guards, scope engine, PERM decorator registry | Every endpoint has a PERM id (test); `?` cells deny; generated matrix tests pass for O, S, M, Sr and A; out-of-scope records return NOT_FOUND or NOT_IN_SCOPE as API-CONTRACT says | FS-14 | L | /plan + /execute-plan |
+| FS-19 | Approval requests core (ENT-114) | Kinds DELEGATION, EMPLOYEE_DEACTIVATION, CAPAR_CLOSURE; self-approval refused except the CAPAR closure exception; decision writes `status_history` | FS-18, ISS-P2-09 | M | /plan + /execute-plan |
+| FS-20 | Delegations (ENT-029) | Matches PERMISSIONS §5; no self-approval, no re-delegation; effective roles come from dates | FS-19, AMB-14, CD-24 | L | /plan + /execute-plan |
+| FS-21 | Users administration | Temporary password shown once; no self-role-change; last-Admin guard; deactivation ends sessions (WF-012). **G-08 and G-09 resolved before this slice** (first slice that can store personal data) | FS-18, AMB-15, G-08, G-09 | L | /plan + /execute-plan |
+| FS-22 | EXECom flag and permission-matrix backend | FLAG-001 not delegable, at least one holder; matrix edit needs a reason and cannot lock out the last Admin | FS-18, G-06 | M | /plan + /execute-plan |
+
+### 11.4 Administration, files, backup
+
+| ID | Feature | Acceptance criteria | Blocked by | Size | Workflow |
+| --- | --- | --- | --- | --- | --- |
+| FS-23 | Audit viewer and `admin.edit` | Cursor paging and filters; edit needs a reason and stores old and new values; viewing audit is itself audited | FS-18, AMB-16 | M | /plan + /execute-plan |
+| FS-24 | Recycle bin and reassignment queue | Delete only when unreferenced; restore works; deactivation hook registry exists | FS-23, ISS-P1-16, CD-25 (purge only) | L | /plan + /execute-plan |
+| FS-25 | File service and object storage | Type, size and magic-byte checks; `sha256`; download only after PERM-130; no public URL in any response; orphan detection | FS-18, CD-17 | L | /plan + /execute-plan |
+| FS-26 | Backups, integrity job, restore drill, maintenance flag | Nightly backup and extra backups before imports; a backup restores to a clean database and counts match; planted defects are caught by the integrity job; retention follows G-02 | FS-13, FS-25, G-02 | L | /plan + /execute-plan |
+| FS-27 | Admin web screens: navigation from capabilities, acting-as banner, users, audit viewer, settings, lookups, holidays | Works at three widths; actions hidden for a role are also denied by the API | FS-16, FS-20..FS-24, AMB-07 | L | /plan + /execute-plan |
+
+### 11.5 Master data and imports
+
+| ID | Feature | Acceptance criteria | Blocked by | Size | Workflow |
+| --- | --- | --- | --- | --- | --- |
+| FS-28 | Master data API, first entity (brands) as the reference pattern | CRUD, audit, permission, validation and tests; the pattern is written down | FS-18, FS-09 | M | /plan + /execute-plan |
+| FS-29 | Master data API: regions, locations, positions, stations, programs, WF-011 skeleton | Same checks as FS-28 per entity; conformance test passes; adds tables, so Leo's schema OK is needed | FS-28 | L | /plan + /execute-plan (schema OK) |
+| FS-30 | Master data UI (list and form pattern, responsive) | Works at three widths; role-hidden actions also denied by the API; **Milestone M2** | FS-27, FS-29 | L | One-shot OK (after FS-28, FS-29 are merged) |
+| FS-31 | Import framework: batches, rows, review, dry run, idempotent `legacy_ref`, backup before commit, and the import review screen (responsive) | Re-running an import creates no duplicates; the review report lists rejected rows; the import review screen works at three widths and its actions are role-checked by the API | FS-26, FS-29 | L | /plan + /execute-plan |
+| FS-32 | First importer: brands, regions, stores, positions, stations from a copy | Counts and checksums match the source copy; Leo signs the report | FS-31, Leo's lists | M | /plan + /execute-plan |
+
+### 11.6 People (personal data)
+
+| ID | Feature | Acceptance criteria | Blocked by | Size | Workflow |
+| --- | --- | --- | --- | --- | --- |
+| FS-33 | Personal-data readiness gate (§13) | Every checklist item is answered in writing and signed by Leo; nothing is built | FS-04, FS-26 | S | /plan (docs) |
+| FS-34 | Persons and aliases | Duplicate check D006; merge only by confirmation; no personal data in logs | FS-33 | L | /plan + /execute-plan |
+| FS-35 | Employees and assignments (HR number as text) | Admin-only per matrix; field history on F tables; "9E-26" and a 12-digit HR number round-trip as text | FS-34, AMB-04 | L | /plan + /execute-plan |
+| FS-36 | Deactivation workflows WF-008 and WF-012 | Request through an approval; Admin decides; queue hook runs; sessions and delegations end | FS-35, FS-24, FS-19, AMB-15 | L | /plan + /execute-plan |
+| FS-37 | TDD team import (persons, employees, users) | Dry-run on synthetic data passes; one-time temporary passwords; backup before commit | FS-35, FS-31, G-07 | M | /plan + /execute-plan |
+| FS-38 | HR masterlist import | Match by number then name and store, with review; counts and checksums reconcile; Leo signs | FS-37, G-07 | L | /plan + /execute-plan |
+| FS-39 | People web screens: employee list and profile, match prompts, deactivation request and approval, HR import review | Works at three widths; personal fields visible only per role | FS-35..FS-38 | L | /plan + /execute-plan |
+
+### 11.7 Ready for the first release
+
+| ID | Feature | Acceptance criteria | Blocked by | Size | Workflow |
+| --- | --- | --- | --- | --- | --- |
+| FS-40 | Foundation exit and pre-live check: create the production environment, scoped security review (authentication, authorization, files, XSS), restore drill, secret scan of git history, `/ship-check`, UAT script for the platform parts | Checklist in docs passes; `npm audit` has no unaddressed high finding; tag `schema-foundation`; **Milestone M3** | FS-39 | L | /plan + /execute-plan |
+| FS-41 | Re-base ROADMAP PH-9 to PH-17 on the new stack, then module slices D -> R -> S -> J -> U | ROADMAP R-02 and R-03 apply. Pure-rule slices use /tdd. Scoring and calculation rules always need Leo's OK. A U slice after schema freeze may be One-shot OK if the rule in §11 holds | FS-40 | per module | per slice |
+
+## 12. Milestones (what Leo can see and try)
+
+| M | After | What works |
+| --- | --- | --- |
+| M1 | FS-16 | Sign in, change the temporary password and sign out on a phone, a tablet and a desktop, on staging with synthetic data |
+| M2 | FS-30 | An Admin manages brands, regions, stores, positions and stations, with role checks |
+| M3 | FS-40 | Foundation complete: people, imports, audit, backup and restore proven; ready for REL-1 module work |
+| REL-1 | PH-9 | Store visits, Calendar and Store Health replace the SVMI sheet (ROADMAP) |
+
+## 13. Personal-data readiness gate (checklist, input to FS-33)
+
+This is a working checklist for Leo, HR and whoever advises on the Philippine Data Privacy Act. It is not legal advice, and the answers are not assumed.
+
+1. Data inventory: which personal fields (names, HR numbers, employment status, assessments, CAPAR findings, photos) and whose.
+2. Purpose and who may see each field (role and scope), matching PERMISSIONS.
+3. Where data is hosted (region), encryption in transit and at rest, who holds the host account, and how ownership is transferred.
+4. Retention and deletion: how long records are kept, and what "delete" means with append-only history.
+5. Backups: where they live, how long, who can restore.
+6. No real personal data in development or staging; production only after FS-40.
+7. Breach response: who is told, in what time, who decides.
+8. Whether a data protection officer or a registration step applies.
+9. G-08 and G-09 outcome: backup editor and the Claude connector for the legacy Drive account.
+
+## 14. Risks
+
+| Risk | Effect | Mitigation |
+| --- | --- | --- |
+| Long foundation before business value | Leo loses visibility; legacy sheets stay in use | Milestones M1 and M2 give visible results early; FS-41 starts only after M3 |
+| One owner learning Git, one reviewer | Review is the bottleneck | Small PRs; one feature per session; plain-language summaries |
+| Hosting lock-in or cost | Surprise bills or a move later | Host-neutral code (Dockerfile, environment variables); budget set before FS-04 |
+| Personal-data exposure | Harm to employees, legal exposure | §13 gate; no real data before FS-33; least privilege; no personal data in logs (FS-05 test) |
+| Authentication mistakes | Account takeover | Leo's security OK in FS-14; argon2id; throttle; tests; scoped review in FS-40 |
+| Schema drift from DATA-MODEL | Rework after data exists | Migrations are the only schema source; lint test; Leo's schema OK per slice |
+| Dependency supply chain | Compromised package | Lockfile, pinned versions, `npm audit` in CI, a dependency list approved per slice |
+| Restore never tested | Backup is useless when needed | Restore drill in FS-26 and again in FS-40 |
+| Legacy and new system run in parallel | Two sources of truth | ROADMAP R-13: a legacy sheet becomes read-only when its module goes live |
+| Plan drift | Stale docs | PROJECT-STATE and CHANGELOG updated in every slice (CLAUDE.md) |
+
+## 15. Open items for Leo
+
+1. Hosting choice, account owner, budget and region (§7), before FS-04.
 2. ORM: Prisma (recommended) or Drizzle, confirmed in FS-03.
 3. Confirm the TDMS sheets hold test data only (§6).
-4. Email provider for reset mail (replaces the 100 mails a day limit).
-5. Whether G-08 and G-09 stay for the legacy sheets or become obsolete. DECISION-GATE G-08 and G-09 must be resolved before FS-17 (first slice with personal data).
-6. Personal data hosting: region, encryption and backup retention under the Philippine Data Privacy Act.
+4. Email provider and sender address for reset mail (FS-17, CD-01).
+5. G-08 and G-09 must be resolved before FS-21 (the first slice that can store personal data) and re-confirmed in the FS-33 gate.
+6. Answers to the §13 checklist (FS-33).
+7. Gates carried over from ROADMAP, each blocking the slice named: CD-38 (FS-12), AMB-14 and CD-24 (FS-20), AMB-15 (FS-21, FS-36), G-06 (FS-22), AMB-16 (FS-23), ISS-P1-16 and CD-25 (FS-24), CD-17 (FS-25), G-02 (FS-26), AMB-07 (FS-27), G-07 (FS-37, FS-38), ISS-P2-09 (FS-19).

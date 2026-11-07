@@ -1,6 +1,6 @@
 # ADR-0001 · Drop Apps Script, go full stack
 
-- **Status:** Proposed. Becomes accepted when Leo merges the PR that carries it.
+- **Status:** Accepted on 2026-11-06 (Leo merged PR #32).
 - **Decider:** Leo. **Date:** 2026-11-06. **Decision log entry:** D079 in [DECISIONS](../DECISIONS.md).
 - **Supersedes:** ARCHITECTURE v1.0 §0.1 (approved platform) and D078 (clasp for DEV and TEST). Amends D041 (the move to PostgreSQL is now, not later).
 
