@@ -9,6 +9,8 @@ const path = require('node:path');
 const { format } = require('./scan');
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..', '..');
+// The git repository root (the legacy code now lives in archive/apps-script/). Repo-wide checks use this.
+const REPO_TOP = path.resolve(REPO_ROOT, '..', '..');
 
 function plant(files) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tdms-arc-'));
@@ -48,4 +50,4 @@ function defineArc({ id, title, check, violations, clean }) {
   });
 }
 
-module.exports = { defineArc, plant, REPO_ROOT };
+module.exports = { defineArc, plant, REPO_ROOT, REPO_TOP };

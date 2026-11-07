@@ -45,11 +45,11 @@ Claude Code reads, in order: `CLAUDE.md` -> [PROJECT-STATE](PROJECT-STATE.md) ->
 
 | Doc | Purpose |
 | --- | --- |
-| [runbooks/dev-environment](runbooks/dev-environment.md) | Steps to create the dev, test and live-shell environments (TDMS-0-002 to 0-004) |
+| [runbooks/dev-environment](../archive/apps-script/runbooks/dev-environment.md) | Steps to create the dev, test and live-shell environments (TDMS-0-002 to 0-004) |
 | [spikes/S-06-S-08](spikes/S-06-S-08.md) | Spike report: web app access, quotas, environment guard, multi-project push (slice 0-005; results by Leo) |
 | [spikes/S-01-S-05](spikes/S-01-S-05.md) | Spike report: lazy-loaded modules and device storage on phones (slice 0-006; results by Leo) |
 | [spikes/S-09](spikes/S-09.md) | Spike report: account-transfer rehearsal on the test environment (slice 0-011; steps written, results by Leo) |
 | [PHASE-EXIT-PH-0](PHASE-EXIT-PH-0.md) | PH-0 phase exit review (R-11): what passed, what did not, open items |
-| [runbooks/account-transfer](runbooks/account-transfer.md) | Moving TDMS to another Google account (draft; verified in spike S-09) |
+| [runbooks/account-transfer](../archive/apps-script/runbooks/account-transfer.md) | Moving TDMS to another Google account (draft; verified in spike S-09) |
 
 Also here: `roadmap.png` (roadmap picture).

@@ -47,14 +47,11 @@ Repository layout ([ARCHITECTURE §0.3](docs/ARCHITECTURE.md)); each folder has 
 CLAUDE.md        rules for Claude Code sessions
 docs/            baseline documents, roadmap, archive/
 specs/           one spec per module
-src/             api, services, rules, repository, platform, core, ui/{shell,modules}
 config/          settings, schema, permissions
-tests/           rules, services, repository, arch (npm test)
-tools/           owner-run clasp, deploy, schema and seed scripts
-spikes/          throwaway feasibility spikes
+archive/         archive/apps-script/: the retired Apps Script code, tests, tools and runbooks (FS-01)
 ```
 
-Run the checks with `npm test` (Node 22+, no dependencies).
+Run the checks with `npm test` (Node 22+, no dependencies). It currently runs the archived Apps Script suite, also available as `npm run test:legacy`.
 
 ## Planning skills
 

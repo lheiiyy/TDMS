@@ -16,7 +16,7 @@ Written in slice 0-010 (2026-10-19). It lists what passed and what did not, with
 
 | Item | Result |
 | --- | --- |
-| Three environments exist and are documented | Pass ([dev-environment runbook](runbooks/dev-environment.md)) |
+| Three environments exist and are documented | Pass ([dev-environment runbook](../archive/apps-script/runbooks/dev-environment.md)) |
 | No secret or ID is committed | Pass (repo-wide ID test and ARC-13 are active) |
 | PROJECT-STATE names the account owner and the environment table | Pass |
 | Docs updated; PROJECT-STATE and CHANGELOG updated | Pass |

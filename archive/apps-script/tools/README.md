@@ -26,11 +26,11 @@ Pushes `src/` with `clasp push --project .clasp.<env>.json`. No dependencies; ne
 
 **Windows.** npm installs clasp as `clasp.cmd`, which Node cannot start without a shell. On Windows only (`win32`) the script therefore runs clasp through the shell, as one fixed command string. The arguments come only from the validated environment name and the fixed config file name, and each must match `[A-Za-z0-9._-]+` or the script refuses before spawning. Mac and Linux run clasp directly, with no shell. If clasp is still not found on Windows, check `where clasp`.
 
-`--dry-run` prints the command and pushes nothing. Setup steps: [docs/runbooks/dev-environment.md](../docs/runbooks/dev-environment.md).
+`--dry-run` prints the command and pushes nothing. Setup steps: [docs/runbooks/dev-environment.md](../runbooks/dev-environment.md).
 
 ## build-contract-runner (slice 1-004)
 
-`node tools/build-contract-runner.js` writes `dist/ContractRun.gs` (git-ignored): one temporary Apps Script file that runs the portable port contracts against the real Lock, Cache, Clock, Ids and epoch store. Paste it into the DEV or TEST project as a new file, run `runPortContracts`, copy the log, and delete the file. It is never pushed (it is outside `src/`), refuses to run unless the ENV property is dev or test, and logs counts and case titles only. Steps: [dev-environment runbook](../docs/runbooks/dev-environment.md).
+`node tools/build-contract-runner.js` writes `dist/ContractRun.gs` (git-ignored): one temporary Apps Script file that runs the portable port contracts against the real Lock, Cache, Clock, Ids and epoch store. Paste it into the DEV or TEST project as a new file, run `runPortContracts`, copy the log, and delete the file. It is never pushed (it is outside `src/`), refuses to run unless the ENV property is dev or test, and logs counts and case titles only. Steps: [dev-environment runbook](../runbooks/dev-environment.md).
 
 ## Future deploy flow (ARCHITECTURE §16.4, approved layout)
 
