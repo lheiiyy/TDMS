@@ -25,7 +25,8 @@
     "db:up": "node tools/migrate.mjs up",
     "db:down": "node tools/migrate.mjs down",
     "db:status": "node tools/migrate.mjs status",
-    "lint:layers": "depcruise apps/api/src apps/web/src packages/shared/src --config .dependency-cruiser.cjs"
+    "lint:layers": "depcruise apps/api/src apps/web/src packages/shared/src --config .dependency-cruiser.cjs",
+    "typecheck": "npm run typecheck --workspaces --if-present"
   },
   "devDependencies": {
     "dependency-cruiser": "18.7.0",
