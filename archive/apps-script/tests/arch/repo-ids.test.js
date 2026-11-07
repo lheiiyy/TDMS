@@ -8,14 +8,14 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { scanRepoForIds } = require('./lib/checks');
 const { format } = require('./lib/scan');
-const { plant, REPO_ROOT } = require('./lib/harness');
+const { plant, REPO_TOP } = require('./lib/harness');
 
 // Fake values shaped like Google IDs, built at run time so this file holds no ID-like literal.
 const fakeId = ['1', 'AbCdEfGhIjKlMnOpQrStUvWxYz', '0123456789'].join('');
 const rm = (d) => fs.rmSync(d, { recursive: true, force: true });
 
 test('REPO-ID the repository holds no script, spreadsheet or Drive ID', () => {
-  const v = scanRepoForIds(REPO_ROOT);
+  const v = scanRepoForIds(REPO_TOP);
   assert.equal(v.length, 0, `\n${format(v)}`);
 });
 
@@ -49,14 +49,14 @@ test('REPO-ID the clasp template and ordinary docs pass the scan', () => {
 });
 
 test('REPO-ID .gitignore keeps every environment clasp config, .clasprc.json and .env files out of git', () => {
-  const lines = fs.readFileSync(path.join(REPO_ROOT, '.gitignore'), 'utf8').split(/\r?\n/).map((l) => l.trim());
+  const lines = fs.readFileSync(path.join(REPO_TOP, '.gitignore'), 'utf8').split(/\r?\n/).map((l) => l.trim());
   for (const entry of ['.clasp.json', '.clasp.*.json', '.clasprc.json', '.env', '.env.*']) {
     assert.ok(lines.includes(entry), `.gitignore must list ${entry}`);
   }
 });
 
-test('REPO-ID no real clasp config or credential file is tracked', { skip: !fs.existsSync(path.join(REPO_ROOT, '.git')) && 'not a git checkout' }, () => {
-  const tracked = execFileSync('git', ['ls-files'], { cwd: REPO_ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
+test('REPO-ID no real clasp config or credential file is tracked', { skip: !fs.existsSync(path.join(REPO_TOP, '.git')) && 'not a git checkout' }, () => {
+  const tracked = execFileSync('git', ['ls-files'], { cwd: REPO_TOP, encoding: 'utf8' }).split('\n').filter(Boolean);
   const bad = tracked.filter((f) => /(^|\/)(\.clasp(\.[^/]*)?\.json|\.clasprc\.json|\.env(\.[^/]*)?)$/.test(f));
   assert.deepEqual(bad, []);
 });

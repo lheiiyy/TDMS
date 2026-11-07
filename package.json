@@ -6,6 +6,7 @@
   "license": "UNLICENSED",
   "engines": { "node": ">=22" },
   "scripts": {
-    "test": "node --test --test-reporter=spec \"tests/**/*.test.js\""
+    "test": "npm run test:legacy",
+    "test:legacy": "node --test --test-reporter=spec \"archive/apps-script/tests/**/*.test.js\""
   }
 }
