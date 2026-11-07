@@ -202,8 +202,8 @@ One feature per session. AC = acceptance criteria. Each phase also follows CLAUD
 | --- | --- | --- | --- | --- | --- |
 | FS-28 | Master data API, first entity (brands) as the reference pattern | CRUD, audit, permission, validation and tests; the pattern is written down | FS-18, FS-09 | M | /plan + /execute-plan |
 | FS-29 | Master data API: regions, locations, positions, stations, programs, WF-011 skeleton | Same checks as FS-28 per entity; conformance test passes; adds tables, so Leo's schema OK is needed | FS-28 | L | /plan + /execute-plan (schema OK) |
-| FS-30 | Master data UI (list and form pattern, responsive) and the import review screen | Works at three widths; role-hidden actions also denied by the API; **Milestone M2** | FS-27, FS-29 | L | One-shot OK (after FS-28, FS-29 are merged) |
-| FS-31 | Import framework: batches, rows, review, dry run, idempotent `legacy_ref`, backup before commit | Re-running an import creates no duplicates; the review report lists rejected rows | FS-26, FS-29 | L | /plan + /execute-plan |
+| FS-30 | Master data UI (list and form pattern, responsive) | Works at three widths; role-hidden actions also denied by the API; **Milestone M2** | FS-27, FS-29 | L | One-shot OK (after FS-28, FS-29 are merged) |
+| FS-31 | Import framework: batches, rows, review, dry run, idempotent `legacy_ref`, backup before commit, and the import review screen (responsive) | Re-running an import creates no duplicates; the review report lists rejected rows; the import review screen works at three widths and its actions are role-checked by the API | FS-26, FS-29 | L | /plan + /execute-plan |
 | FS-32 | First importer: brands, regions, stores, positions, stations from a copy | Counts and checksums match the source copy; Leo signs the report | FS-31, Leo's lists | M | /plan + /execute-plan |
 
 ### 11.6 People (personal data)
@@ -230,7 +230,7 @@ One feature per session. AC = acceptance criteria. Each phase also follows CLAUD
 | M | After | What works |
 | --- | --- | --- |
 | M1 | FS-16 | Sign in, change the temporary password and sign out on a phone, a tablet and a desktop, on staging with synthetic data |
-| M2 | FS-30 | An Admin manages brands, regions, stores, positions and stations, and imports master lists, with role checks |
+| M2 | FS-30 | An Admin manages brands, regions, stores, positions and stations, with role checks |
 | M3 | FS-40 | Foundation complete: people, imports, audit, backup and restore proven; ready for REL-1 module work |
 | REL-1 | PH-9 | Store visits, Calendar and Store Health replace the SVMI sheet (ROADMAP) |
 
