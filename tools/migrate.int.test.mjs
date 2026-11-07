@@ -1,0 +1,170 @@
+// Integration tests for the migration runner against a real PostgreSQL (run with `npm run test:db`).
+// Needs TEST_DATABASE_URL (see .env.example). It fails, never skips, when the variable is missing.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import pg from 'pg';
+import { runMigrations } from './migrate.mjs';
+import { createTestDatabase, requireAdminUrl } from './lib/test-database.mjs';
+
+const adminUrl = requireAdminUrl(process.env.TEST_DATABASE_URL);
+const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'migrations');
+const EMPTY_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'db', 'migrations');
+
+async function query(url, sql, params) {
+  const client = new pg.Client({ connectionString: url });
+  await client.connect();
+  try {
+    return await client.query(sql, params);
+  } finally {
+    await client.end();
+  }
+}
+
+const userTables = async (url) =>
+  (
+    await query(
+      url,
+      "select table_name from information_schema.tables where table_schema = 'public' order by 1",
+    )
+  ).rows.map((r) => r.table_name);
+
+// A fresh empty database for each test, created without running the fixtures.
+async function withEmptyDatabase(fn) {
+  const db = await createTestDatabase({ adminUrl, migrationsDir: EMPTY_DIR });
+  try {
+    await fn(db.url);
+  } finally {
+    await db.drop();
+  }
+}
+
+test('the real db/migrations folder (empty) runs clean', async () => {
+  await withEmptyDatabase(async (url) => {
+    const result = await runMigrations({ url, command: 'up' });
+    assert.deepEqual(result.ran, []);
+    assert.deepEqual(await userTables(url), ['_meta']);
+  });
+});
+
+test('up applies every migration in order, with sequence default, CHECK and append-only table', async () => {
+  await withEmptyDatabase(async (url) => {
+    const result = await runMigrations({ url, dir: FIXTURES, command: 'up' });
+    assert.deepEqual(result.ran, ['0001_brands', '0002_audit_log']);
+    assert.deepEqual(await userTables(url), ['_meta', 'audit_log', 'brands']);
+
+    const brand = await query(
+      url,
+      "insert into brands (name) values ('Figaro') returning id, row_version",
+    );
+    assert.deepEqual(brand.rows[0], { id: 'BRD-0001', row_version: 1 });
+    await assert.rejects(query(url, "insert into brands (name) values ('')"), /brands_name_check/);
+
+    await query(url, "insert into audit_log (what) values ('created')");
+    await assert.rejects(query(url, "update audit_log set what = 'x'"), /append-only/);
+    await assert.rejects(query(url, 'delete from audit_log'), /append-only/);
+  });
+});
+
+test('down returns an empty database to its starting point, and up works again', async () => {
+  await withEmptyDatabase(async (url) => {
+    await runMigrations({ url, dir: FIXTURES, command: 'up' });
+    const down = await runMigrations({ url, dir: FIXTURES, command: 'down', steps: 2 });
+    assert.deepEqual(down.ran, ['0002_audit_log', '0001_brands']);
+    assert.deepEqual(down.applied, []);
+    assert.deepEqual(await userTables(url), ['_meta']);
+    const sequences = await query(
+      url,
+      "select count(*)::int as n from information_schema.sequences where sequence_schema = 'public'",
+    );
+    assert.equal(sequences.rows[0].n, 0);
+    const functions = await query(
+      url,
+      "select count(*)::int as n from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'",
+    );
+    assert.equal(functions.rows[0].n, 0);
+
+    const again = await runMigrations({ url, dir: FIXTURES, command: 'up' });
+    assert.deepEqual(again.ran, ['0001_brands', '0002_audit_log']);
+  });
+});
+
+test('up twice is a no-op, and down without steps reverts only the newest', async () => {
+  await withEmptyDatabase(async (url) => {
+    await runMigrations({ url, dir: FIXTURES, command: 'up' });
+    assert.deepEqual((await runMigrations({ url, dir: FIXTURES, command: 'up' })).ran, []);
+    const down = await runMigrations({ url, dir: FIXTURES, command: 'down' });
+    assert.deepEqual(down.ran, ['0002_audit_log']);
+    assert.deepEqual(
+      down.applied.map((a) => a.version),
+      ['0001'],
+    );
+    assert.deepEqual(await userTables(url), ['_meta', 'brands']);
+  });
+});
+
+test('down is refused in production and changes nothing', async () => {
+  await withEmptyDatabase(async (url) => {
+    await runMigrations({ url, dir: FIXTURES, command: 'up' });
+    await assert.rejects(
+      runMigrations({ url, dir: FIXTURES, command: 'down', nodeEnv: 'production' }),
+      /Refusing to run down migrations/,
+    );
+    assert.deepEqual(await userTables(url), ['_meta', 'audit_log', 'brands']);
+  });
+});
+
+test('editing an applied migration is refused (checksum)', async () => {
+  await withEmptyDatabase(async (url) => {
+    const copy = await mkdtemp(join(tmpdir(), 'tdms-mig-'));
+    try {
+      await cp(FIXTURES, copy, { recursive: true });
+      await runMigrations({ url, dir: copy, command: 'up' });
+      const file = join(copy, '0001_brands.up.sql');
+      await writeFile(file, (await readFile(file, 'utf8')) + '\n-- edited later\n');
+      await assert.rejects(runMigrations({ url, dir: copy, command: 'up' }), /Checksum mismatch/);
+    } finally {
+      await rm(copy, { recursive: true, force: true });
+    }
+  });
+});
+
+test('a failing migration rolls back completely and leaves earlier ones applied', async () => {
+  await withEmptyDatabase(async (url) => {
+    const copy = await mkdtemp(join(tmpdir(), 'tdms-mig-'));
+    try {
+      await cp(FIXTURES, copy, { recursive: true });
+      await writeFile(
+        join(copy, '0002_audit_log.up.sql'),
+        'create table half_done (id int);\nselect * from table_that_does_not_exist;\n',
+      );
+      await assert.rejects(
+        runMigrations({ url, dir: copy, command: 'up' }),
+        /0002_audit_log \(up\) failed/,
+      );
+      assert.deepEqual(await userTables(url), ['_meta', 'brands']);
+      const rows = await query(url, 'select version from _meta order by 1');
+      assert.deepEqual(
+        rows.rows.map((r) => r.version),
+        ['0001'],
+      );
+    } finally {
+      await rm(copy, { recursive: true, force: true });
+    }
+  });
+});
+
+test('two runs at the same time apply each migration once (advisory lock)', async () => {
+  await withEmptyDatabase(async (url) => {
+    const results = await Promise.all([
+      runMigrations({ url, dir: FIXTURES, command: 'up' }),
+      runMigrations({ url, dir: FIXTURES, command: 'up' }),
+    ]);
+    const ran = results.flatMap((r) => r.ran).sort();
+    assert.deepEqual(ran, ['0001_brands', '0002_audit_log']);
+    assert.deepEqual(await userTables(url), ['_meta', 'audit_log', 'brands']);
+  });
+});
