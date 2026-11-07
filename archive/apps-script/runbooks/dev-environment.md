@@ -2,7 +2,7 @@
 
 Owner: Leo. Account: `lheii.fcsitraining@gmail.com`. By D069 the same account owns dev, test and live (interim; see [account-transfer](account-transfer.md)). The dev and test steps create nothing in `live`; the live shell is described at the end.
 
-Rules: never commit a script ID, spreadsheet ID or folder ID. The IDs go into the local, git-ignored `.clasp.dev.json` and into Script Properties only ([ARCHITECTURE §16.2](../ARCHITECTURE.md), ARC-04).
+Rules: never commit a script ID, spreadsheet ID or folder ID. The IDs go into the local, git-ignored `.clasp.dev.json` and into Script Properties only ([ARCHITECTURE §16.2](../../../docs/ARCHITECTURE.md), ARC-04).
 
 ## Drive layout (decision D070)
 
@@ -81,11 +81,11 @@ The dry run prints `clasp push --project .clasp.dev.json` and pushes nothing. Th
 
 In the Apps Script editor, open Project Settings. The time zone must be `(GMT+08:00) Asia/Manila` (manifest `timeZone`) and the runtime V8. The project has no code yet beyond the manifest, so there is nothing to run.
 
-Do not create a web app deployment on dev. The one spike deployment is on **test** only, in slice 0-005 (steps in [spikes/S-06-S-08](../spikes/S-06-S-08.md)).
+Do not create a web app deployment on dev. The one spike deployment is on **test** only, in slice 0-005 (steps in [spikes/S-06-S-08](../../../docs/spikes/S-06-S-08.md)).
 
 ### 6. Environment guard (what exists in 0-002)
 
-Per [ARCHITECTURE §16.3](../ARCHITECTURE.md), when the guard finds a mismatch it must disable all writes and return `SERVER` with a guard code. **In 0-002 only the pure comparison exists**, in `src/core/envGuard.js`, proven by the Node tests (`npm test`, file `tests/core/env-guard.test.js`). Nothing reads Script Properties or the `_meta` tab yet, so a mismatched environment is not refused at run time. That runtime behaviour arrives in slice 2-006.
+Per [ARCHITECTURE §16.3](../../../docs/ARCHITECTURE.md), when the guard finds a mismatch it must disable all writes and return `SERVER` with a guard code. **In 0-002 only the pure comparison exists**, in `src/core/envGuard.js`, proven by the Node tests (`npm test`, file `tests/core/env-guard.test.js`). Nothing reads Script Properties or the `_meta` tab yet, so a mismatched environment is not refused at run time. That runtime behaviour arrives in slice 2-006.
 
 To check by hand for now: `ENV` in Script Properties must equal the `environment` value in the `_meta` tab (`dev` for both). Valid values are exactly `dev`, `test` and `live`, written in lower case.
 

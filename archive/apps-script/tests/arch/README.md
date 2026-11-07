@@ -1,6 +1,6 @@
 # tests/arch
 
-Static architecture checks ([ARCHITECTURE §0.6](../../docs/ARCHITECTURE.md)). They scan `src/`, `config/` and `tools/` for forbidden tokens by folder. ARC-13 (no email literals) also scans `tests/`; `docs/` may name addresses.
+Static architecture checks ([ARCHITECTURE §0.6](../../../../docs/ARCHITECTURE.md)). They scan `src/`, `config/` and `tools/` for forbidden tokens by folder. ARC-13 (no email literals) also scans `tests/`; `docs/` may name addresses.
 
 | Check | Status |
 | --- | --- |

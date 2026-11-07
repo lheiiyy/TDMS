@@ -88,7 +88,7 @@ Archive, do not delete.
 2. `git mv` (history kept) of `src/`, `tools/deploy.js`, `.clasp.json.template`, the Apps Script tests and the Apps Script runbooks to `archive/apps-script/`, with a README.
 3. No history rewrite.
 4. The legacy tests stay runnable with `npm run test:legacy`. The default CI covers the new stack; the legacy tests may run as a separate job.
-5. Documents are marked superseded, not deleted. ARCHITECTURE v1.0 has a banner. The dev-environment and account-transfer runbooks and the spike reports move to `docs/archive/`.
+5. Documents are marked superseded, not deleted. ARCHITECTURE v1.0 has a banner. The dev-environment and account-transfer runbooks move to `archive/apps-script/runbooks/` (item 2); the spike reports stay in `docs/spikes/`.
 6. The Apps Script projects (dev, test, live) are not touched by us. Leo decides when to switch them off. clasp is no longer used.
 
 ## 9. Coverage map: where each ROADMAP slice goes
