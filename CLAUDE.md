@@ -6,7 +6,7 @@ Map: STATUS = `docs/PROJECT-STATE.md` · PLAN = `docs/PLAN.md` (platform phases 
 
 ## Stack (ADR-0002)
 
-TypeScript. `apps/api` NestJS (REST `/api/v1`, same envelope and error codes as API-CONTRACT), PostgreSQL 16 with SQL migrations (ORM confirmed in FS-03), `apps/web` React + Vite + Tailwind (mobile first, responsive on desktop, tablet and phone), `packages/shared` for pure rules and types. Until FS-02 exists, none of this is built; the Apps Script code is still in `src/` until FS-01 archives it to `archive/apps-script/`. No secrets, tokens, `.env` files or real IDs in git; only `.env.example`. A new dependency is a scope change and needs Leo's OK.
+TypeScript. `apps/api` NestJS (REST `/api/v1`, same envelope and error codes as API-CONTRACT), PostgreSQL 16 with SQL migrations (ORM confirmed in FS-03), `apps/web` React + Vite + Tailwind (mobile first, responsive on desktop, tablet and phone), `packages/shared` for pure rules and types. Until FS-02 exists, none of this is built; the Apps Script code is archived in `archive/apps-script/` (FS-01; recovery point: branch `archive/apps-script-final`) and its tests run with `npm run test:legacy`. No secrets, tokens, `.env` files or real IDs in git; only `.env.example`. A new dependency is a scope change and needs Leo's OK.
 
 ## Working with Leo
 
@@ -43,7 +43,7 @@ Handover > Plan Audit > baseline docs (`docs/`) > prototype. `DATA-MODEL.md` is 
 
 React UI -> web API client -> HTTP `/api/v1` -> Nest controller (authentication and permission guards, validation, envelope) -> services -> pure rules (`packages/shared`) / repositories / adapters (Mail, FileStore, Clock, Ids). A layer calls only the layers below it; nothing calls upward. Only repositories touch the database driver. Rules do no I/O and do not read the clock. Every endpoint carries a PERM id. Audit rows are written in the same transaction as the change.
 
-## Legacy layers (Apps Script; valid only until FS-01 archives `src/`; ARCHITECTURE §0.2, enforced by `tests/arch`)
+## Legacy layers (Apps Script; archived in `archive/apps-script/` by FS-01, read-only history; ARCHITECTURE §0.2, enforced by `archive/apps-script/tests/arch`, run with `npm run test:legacy`)
 
 UI -> `api.js` -> `tdmsApi` pipeline -> services -> rules (pure) / repository / platform adapters. A layer calls only the layers below it; nothing calls upward.
 
