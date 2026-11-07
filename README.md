@@ -48,10 +48,14 @@ CLAUDE.md        rules for Claude Code sessions
 docs/            baseline documents, roadmap, archive/
 specs/           one spec per module
 config/          settings, schema, permissions
+apps/api         NestJS API (GET /health so far)
+apps/web         React + Vite + Tailwind web app (hello page so far)
+packages/shared  pure rules and types shared by api and web
+tools/           dependency check (approved list with exact pins)
 archive/         archive/apps-script/: the retired Apps Script code, tests, tools and runbooks (FS-01)
 ```
 
-Run the checks with `npm test` (Node 22+, no dependencies). It currently runs the archived Apps Script suite, also available as `npm run test:legacy`.
+Node 22.12 or later. Install with `npm ci`, then `npm run lint`, `npm run build` and `npm test`. `npm test` runs the archived Apps Script suite (`npm run test:legacy`), the dependency check (`npm run check:deps`) and the tests of every workspace. Environment variables are documented in the root `.env.example`; never commit a real `.env`.
 
 ## Planning skills
 
