@@ -57,6 +57,7 @@ test('REPO-ID .gitignore keeps every environment clasp config, .clasprc.json and
 
 test('REPO-ID no real clasp config or credential file is tracked', { skip: !fs.existsSync(path.join(REPO_TOP, '.git')) && 'not a git checkout' }, () => {
   const tracked = execFileSync('git', ['ls-files'], { cwd: REPO_TOP, encoding: 'utf8' }).split('\n').filter(Boolean);
-  const bad = tracked.filter((f) => /(^|\/)(\.clasp(\.[^/]*)?\.json|\.clasprc\.json|\.env(\.[^/]*)?)$/.test(f));
+  // The root example file is the one allowed env file (FS-02); the new-stack dependency check also enforces this.
+  const bad = tracked.filter((f) => f !== '.env.example' && /(^|\/)(\.clasp(\.[^/]*)?\.json|\.clasprc\.json|\.env(\.[^/]*)?)$/.test(f));
   assert.deepEqual(bad, []);
 });
