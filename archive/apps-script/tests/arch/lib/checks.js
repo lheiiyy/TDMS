@@ -131,7 +131,7 @@ const arc10 = (root) => S.loadTopLevel(root, new RegExp(`${GOOGLE_SERVICES.sourc
 
 // Used by the whole-repo secret scan (verification step, not an ARC check).
 function scanRepoForIds(root) {
-  const skip = new Set(['.git', 'node_modules']);
+  const skip = new Set(['.git', 'node_modules', 'dist', 'coverage']); // build output of the new stack is not source
   const v = [];
   const walk = (d) => {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {

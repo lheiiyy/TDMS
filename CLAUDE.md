@@ -6,7 +6,7 @@ Map: STATUS = `docs/PROJECT-STATE.md` · PLAN = `docs/PLAN.md` (platform phases 
 
 ## Stack (ADR-0002)
 
-TypeScript. `apps/api` NestJS (REST `/api/v1`, same envelope and error codes as API-CONTRACT), PostgreSQL 16 with SQL migrations (ORM confirmed in FS-03), `apps/web` React + Vite + Tailwind (mobile first, responsive on desktop, tablet and phone), `packages/shared` for pure rules and types. Until FS-02 exists, none of this is built; the Apps Script code is archived in `archive/apps-script/` (FS-01; recovery point: branch `archive/apps-script-final`) and its tests run with `npm run test:legacy`. No secrets, tokens, `.env` files or real IDs in git; only `.env.example`. A new dependency is a scope change and needs Leo's OK.
+TypeScript. `apps/api` NestJS (REST `/api/v1`, same envelope and error codes as API-CONTRACT), PostgreSQL 16 with SQL migrations (ORM confirmed in FS-03), `apps/web` React + Vite + Tailwind (mobile first, responsive on desktop, tablet and phone), `packages/shared` for pure rules and types. FS-02 scaffolded the npm workspaces `packages/shared`, `apps/api` (NestJS 12, ESM; `GET /health`) and `apps/web` (React, Vite, Tailwind hello page); nothing else of the stack is built yet. `npm test` runs the archived Apps Script suite (`npm run test:legacy`), the dependency check and every workspace test; CI runs `npm ci`, `npm run lint`, `npm run build` and `npm test`. The Apps Script code is archived in `archive/apps-script/` (FS-01; recovery point: branch `archive/apps-script-final`). No secrets, tokens, `.env` files or real IDs in git; only the root `.env.example`. A new dependency is a scope change and needs Leo's OK: the approved list, with exact pins, is `tools/approved-dependencies.json`, enforced by `npm run check:deps`.
 
 ## Working with Leo
 
@@ -41,7 +41,7 @@ Handover > Plan Audit > baseline docs (`docs/`) > prototype. `DATA-MODEL.md` is 
 
 ## Layers (new stack; PLAN §1, enforced by a lint rule added in FS-03)
 
-React UI -> web API client -> HTTP `/api/v1` -> Nest controller (authentication and permission guards, validation, envelope) -> services -> pure rules (`packages/shared`) / repositories / adapters (Mail, FileStore, Clock, Ids). A layer calls only the layers below it; nothing calls upward. Only repositories touch the database driver. Rules do no I/O and do not read the clock. Every endpoint carries a PERM id. Audit rows are written in the same transaction as the change.
+React UI -> web API client -> HTTP `/api/v1` -> Nest controller (authentication and permission guards, validation, envelope) -> services -> pure rules (`packages/shared`) / repositories / adapters (Mail, FileStore, Clock, Ids). A layer calls only the layers below it; nothing calls upward. Only repositories touch the database driver. Rules do no I/O and do not read the clock. Every endpoint carries a PERM id, with one exception: `GET /health` is public, returns `{"status":"ok"}` only (no version, commit or database information), and the FS-18 PERM test must list it. Any other public endpoint needs Leo's OK. Audit rows are written in the same transaction as the change.
 
 ## Legacy layers (Apps Script; archived in `archive/apps-script/` by FS-01, read-only history; ARCHITECTURE §0.2, enforced by `archive/apps-script/tests/arch`, run with `npm run test:legacy`)
 

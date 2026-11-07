@@ -20,6 +20,7 @@ The spike reports stay in `docs/spikes/`.
 - Do not use clasp or push to any Apps Script project. The projects (dev, test, live) are not touched by this repository.
 - Do not add IDs, tokens or a real `.clasp.json` here.
 - Run the legacy tests from the repository root with `npm run test:legacy`.
+- The legacy suite stays dependency-free. Since FS-02 the repository root has dependencies, so PLAT-001 was replaced (same two tests): the suite is a plain `node --test` run, `archive/apps-script/` has no `package.json` or `node_modules`, and no legacy file requires a third-party package.
 - Commands inside the moved docs (for example `node tools/deploy.js`) are history. Their paths are now under `archive/apps-script/`.
 
 ## Recovery point
