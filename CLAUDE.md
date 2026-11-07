@@ -68,6 +68,10 @@ UI -> `api.js` -> `tdmsApi` pipeline -> services -> rules (pure) / repository / 
 
 On a missing or conflicting rule, unclear data owner, undefined permission or scope, schema change beyond the packet, possible history corruption, security impact, cross-module change, or unclear calculation: stop and report `BLOCKED — REASON — DECISION REQUIRED`. Do not guess or widen scope.
 
+## Autopilot loop (github-loop)
+
+Issues made with the Autopilot form run through the github-loop skill (`.claude/skills/github-loop/`, settings `.github/github-loop.json`): Lead plans, Leo replies `APPROVED`, Code builds on a `claude/` branch, Lead reviews. Every rule above still holds: Leo's OK per slice, no push to `main`, merge commit only, and a merge only after Leo comments `OK i-merge #N` naming the PR (D073). A change to authentication, permissions, migrations, scoring, `config/` or an authority document is Risk: high and Opus-reviewed. Commits cite the task ID (`TDMS-`, `FS-` or `LOOP-`).
+
 ## Definition of done and commits
 
 Implementation complete · relevant tests pass (`npm test`) · server-side authorization verified · validation and errors handled · docs updated · no unrelated files changed · `docs/PROJECT-STATE.md` and `docs/CHANGELOG.md` updated. One commit per slice milestone listed in the approved plan, citing the task ID and RULE/PERM ids; feature branches only.
