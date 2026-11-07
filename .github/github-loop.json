@@ -1,0 +1,34 @@
+{
+  "owner": "lheiiyy",
+  "owner_name": "Leo",
+  "language": "Taglish",
+  "base": "main",
+  "branch_prefix": "claude/",
+  "owner_associations": ["OWNER"],
+  "improve": true,
+  "risk_paths": [
+    "apps/api/**/auth*",
+    "apps/api/**/permission*",
+    "apps/api/**/guard*",
+    "apps/api/**/migrations/**",
+    "apps/api/**/*scoring*",
+    "apps/api/**/*session*",
+    "packages/shared/**/*scoring*",
+    "packages/shared/**/*permission*",
+    "config/**",
+    ".env*",
+    "tools/approved-dependencies.json"
+  ],
+  "authority_docs": [
+    "docs/PERMISSIONS.md",
+    "docs/DATA-MODEL.md",
+    "docs/DECISIONS.md",
+    "docs/BUSINESS-RULES.md"
+  ],
+  "risk_words": ["date", "rate", "due", "overdue", "sla", "total", "score"],
+  "feature_roots": ["apps/*", "packages/*"],
+  "plan_sections": "lite",
+  "commit_ref_pattern": "(TDMS|FS|LOOP)-[A-Za-z0-9-]+",
+  "merge_phrase": "OK i-merge #{n}",
+  "deploy": "off"
+}
