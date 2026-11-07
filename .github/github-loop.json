@@ -17,7 +17,14 @@
     "packages/shared/**/*permission*",
     "config/**",
     ".env*",
-    "tools/approved-dependencies.json"
+    "tools/approved-dependencies.json",
+    "db/migrations/**",
+    "tools/migrate*.mjs",
+    "tools/lib/**",
+    "tools/check-deps.mjs",
+    ".dependency-cruiser.cjs",
+    ".github/**",
+    "**/CLAUDE.md"
   ],
   "authority_docs": [
     "docs/PERMISSIONS.md",
