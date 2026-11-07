@@ -22,7 +22,9 @@
     "check:deps": "node --test tools/check-deps.test.mjs && node tools/check-deps.mjs"
   },
   "devDependencies": {
+    "dependency-cruiser": "18.7.0",
     "eslint": "10.14.0",
+    "pg": "8.23.1",
     "prettier": "3.9.10",
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.1"

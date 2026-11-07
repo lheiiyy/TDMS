@@ -1,0 +1,18 @@
+// Generator and datasource only. The tables are NOT written here.
+//
+// The SQL migrations in db/migrations are the single schema source (PLAN section 3).
+// Prisma is the query client: the models below this header are produced by
+// `npm run db:pull -w apps/api` against a migrated database, never edited by hand.
+// Prisma does not model CHECK constraints, sequences' ownership or privileges, so it must
+// never be used to create or change the schema (no `prisma migrate`, no `db push`).
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
