@@ -1,0 +1,23 @@
+# Local PostgreSQL 16 for development and integration tests.
+# Usage: copy .env.example to .env, set POSTGRES_PASSWORD, then `docker compose up -d`.
+# No secrets are stored here; the password comes from .env (never committed).
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tdms}
+      POSTGRES_DB: ${POSTGRES_DB:-tdms}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (see .env.example)}
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - tdms-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  tdms-db:

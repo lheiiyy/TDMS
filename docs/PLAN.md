@@ -266,7 +266,7 @@ This is a working checklist for Leo, HR and whoever advises on the Philippine Da
 ## 15. Open items for Leo
 
 1. Hosting choice, account owner, budget and region (§7), before FS-04.
-2. ORM: Prisma (recommended) or Drizzle, confirmed in FS-03.
+2. ORM: Prisma 7.10.1 as the query client only, confirmed by Leo in FS-03 (D081). Migrations are plain SQL (`db/migrations`) run by `tools/migrate.mjs`.
 3. Confirm the TDMS sheets hold test data only (§6).
 4. Email provider and sender address for reset mail (FS-17, CD-01).
 5. G-08 and G-09 must be resolved before FS-21 (the first slice that can store personal data) and re-confirmed in the FS-33 gate.

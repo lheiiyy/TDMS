@@ -14,15 +14,24 @@
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
-    "lint": "npm run lint --workspaces --if-present && prettier --check packages apps",
-    "format": "prettier --write packages apps",
-    "test": "npm run test:legacy && npm run check:deps && npm run test:workspaces",
+    "lint": "npm run lint --workspaces --if-present && npm run lint:layers && eslint tools && prettier --check packages apps tools",
+    "format": "prettier --write packages apps tools",
+    "test": "npm run test:legacy && npm run check:deps && npm run test:tools && npm run test:workspaces",
     "test:workspaces": "npm run build -w packages/shared && npm run test --workspaces --if-present",
     "test:legacy": "node --test --test-reporter=spec \"archive/apps-script/tests/**/*.test.js\"",
-    "check:deps": "node --test tools/check-deps.test.mjs && node tools/check-deps.mjs"
+    "check:deps": "node --test tools/check-deps.test.mjs && node tools/check-deps.mjs",
+    "test:tools": "node --test tools/migrate.test.mjs tools/layers.test.mjs",
+    "test:db": "node --env-file-if-exists=.env --test tools/migrate.int.test.mjs && npm run test:db -w apps/api",
+    "db:up": "node --env-file-if-exists=.env tools/migrate.mjs up",
+    "db:down": "node --env-file-if-exists=.env tools/migrate.mjs down",
+    "db:status": "node --env-file-if-exists=.env tools/migrate.mjs status",
+    "lint:layers": "depcruise apps/api/src apps/web/src packages/shared/src --config .dependency-cruiser.cjs",
+    "typecheck": "npm run build -w packages/shared && npm run typecheck --workspaces --if-present"
   },
   "devDependencies": {
+    "dependency-cruiser": "18.7.0",
     "eslint": "10.14.0",
+    "pg": "8.23.1",
     "prettier": "3.9.10",
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.1"

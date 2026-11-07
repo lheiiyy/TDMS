@@ -5,17 +5,27 @@
   "type": "module",
   "description": "TDMS API (NestJS)",
   "scripts": {
-    "build": "nest build",
+    "build": "prisma generate && nest build",
     "start": "node dist/main.js",
-    "dev": "nest start --watch",
+    "dev": "prisma generate && nest start --watch",
     "lint": "eslint .",
-    "test": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js"
+    "test": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js",
+    "db:generate": "prisma generate",
+    "db:pull": "prisma db pull",
+    "pretest": "prisma generate",
+    "pretest:db": "prisma generate",
+    "test:db": "node --env-file-if-exists=../../.env --experimental-vm-modules ../../node_modules/jest/bin/jest.js -c jest.int.config.js",
+    "pretypecheck": "prisma generate",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
     "@nestjs/common": "12.3.2",
     "@nestjs/core": "12.3.2",
     "@nestjs/platform-express": "12.3.2",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
     "@tdms/shared": "0.0.0",
+    "pg": "8.23.1",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2"
   },
@@ -24,7 +34,9 @@
     "@nestjs/testing": "12.3.2",
     "@types/jest": "30.0.0",
     "@types/node": "22.20.5",
+    "@types/pg": "8.23.1",
     "jest": "30.5.2",
+    "prisma": "7.10.1",
     "ts-jest": "29.4.15"
   }
 }
