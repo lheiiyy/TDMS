@@ -1,0 +1,13 @@
+/** Body of GET /health. The endpoint is public and returns nothing else. */
+export interface HealthResponse {
+  status: 'ok';
+}
+
+/** True only for the exact health body: one key, `status`, with the value "ok". */
+export function isHealthResponse(value: unknown): value is HealthResponse {
+  if (typeof value !== 'object' || value === null) return false;
+  const keys = Object.keys(value);
+  return (
+    keys.length === 1 && keys[0] === 'status' && (value as { status: unknown }).status === 'ok'
+  );
+}
