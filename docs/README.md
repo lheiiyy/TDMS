@@ -15,6 +15,7 @@ Claude Code reads, in order: `CLAUDE.md` -> [PROJECT-STATE](PROJECT-STATE.md) ->
 | [DECISION-GATE](DECISION-GATE.md) | Open gates G-01..G-05 and the answers recorded |
 | [CHANGELOG](CHANGELOG.md) | Change history of the documents and repository |
 | [HANDOFF-MODEL](HANDOFF-MODEL.md) | Claude Code task packet template, stop rule, definition of done |
+| Autopilot loop | Plan, approve, build, review and merge through GitHub issues: [CLAUDE.md](../CLAUDE.md) (section "Autopilot loop (github-loop)") and [the skill](../.claude/skills/github-loop/SKILL.md) |
 
 ## Specification
 
