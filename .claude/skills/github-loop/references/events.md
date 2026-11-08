@@ -23,9 +23,10 @@ owner comments / labels / opens an issue
 | Agent comment `from=lead type=approval` (a chat approval relayed to the issue) | Code |
 | Agent comment `from=code type=result phase=2` (the PR is ready) | Lead (review) |
 | Agent comment `from=lead type=verdict` | Code (merge or fix) |
-| Any other comment or header, a comment on a PR, a bot or non-owner | Nobody |
+| The merge phrase (`merge_phrase` in `.github/github-loop.json`, for example `OK i-merge #N`), the whole comment, exact case: on the owner's PR naming that PR's number, or on an Autopilot issue naming any PR number | Code (merge; the merge gate still decides) |
+| Any other comment or header, any other comment on a PR, a bot or non-owner | Nobody |
 
-The table is `KEYWORD_ROLES` and `HEADER_ROLES` in `scripts/route_event.py`; `evals/test_route_event.py` replays each row (the evals/ folder lives in the repository copy only; the packaged zip leaves it out).
+The table is `KEYWORD_ROLES` and `HEADER_ROLES` in `scripts/route_event.py`, plus the merge phrase, which the router reads from the settings with `config.load()` once per run (no phrase set, or settings that cannot be read, switches that row off with a message on stderr; the other rows still route). The phrase test is the merge gate's: the comment with surrounding whitespace removed must equal the phrase with `{n}` replaced by the number (on a PR, that PR's number; on an issue, any positive whole number without a leading zero). Text before or after it, or another case, starts nobody. `evals/test_route_event.py` replays each row (the evals/ folder lives in the repository copy only; the packaged zip leaves it out); `npm run test:loop` runs it and `npm test` includes it.
 
 A normal request runs as a chain of events: you file it, the Lead plans, you reply `APPROVED`, Code builds and posts its result, the Lead reviews, Code merges and reports. Each hand-off starts the next role within about a minute plus the run itself, so the wait is the work, not a schedule. High-risk work still ends with your Merge tap.
 
