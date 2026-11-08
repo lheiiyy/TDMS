@@ -41,4 +41,6 @@ Model plan: build opus (sensitive code: the loop's own router); review opus (har
 
 Plan written 2026-11-08 by the Lead. Assumption flagged for Leo: `package.json` and the new `evals/` test file are added to the scope you listed (issue #41 named "its test file" and not `package.json`); task 4 is what makes CI guard the router, and it can be dropped with `REVISE:` at the cost of a router test nobody runs automatically.
 
-AWAITING APPROVAL
+APPROVED by Leo on 2026-11-08
+
+Build result (2026-11-08): T1-T5 done. `python3 -m unittest discover -s .claude/skills/github-loop/evals -p "test_*.py"`: 20 tests OK. Red run on the unchanged router: 12 subtests failed (cases a, b, d, and the positive part of h, which cannot pass before the feature). Decision: unreadable settings switch off only the merge-phrase row. `npm test` not run in full here (no node_modules); CI runs it.
