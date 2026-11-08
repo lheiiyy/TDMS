@@ -32,6 +32,6 @@ Model plan: build sonnet; review sonnet (documentation only, expected score 0); 
 
 ## Status
 
-Planned, awaiting Leo's approval on issue #39. Assumption: the issue named only `docs/README.md` and the plan file; `PROJECT-STATE.md` and `CHANGELOG.md` are added to the scope because CLAUDE.md requires both to be updated inside every slice.
+Approved by Leo on 2026-11-08 (issue #39). Built: one row in docs/README.md, one line each in PROJECT-STATE and CHANGELOG (entry v0.45, since v0.43 and v0.44 were already taken). `npm test` exit 0. Assumption: the issue named only `docs/README.md` and the plan file; `PROJECT-STATE.md` and `CHANGELOG.md` are added to the scope because CLAUDE.md requires both to be updated inside every slice.
 
-AWAITING APPROVAL
+APPROVED by Leo on 2026-11-08
