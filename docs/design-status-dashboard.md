@@ -47,8 +47,8 @@ Units and their contracts:
 
 | Unit | Does | Uses |
 | --- | --- | --- |
-| `core.parsePlan(markdown)` | FS rows: id, feature, blocked-by, size, phase heading | plain text |
-| `core.fsDone(prs)` | Set of FS ids with a merged PR to `main` whose title or head ref matches `\bFS-(\d{2})\b` | PR list |
+| `core.parsePlan(markdown)` | FS rows: id, feature, blocked-by, size (any token, not only S, M or L), phase heading; must return all 41 rows | plain text |
+| `core.fsDone(prs)` | Set of FS ids with a merged PR to `main` whose title is `<type>: FS-nn ...` (the id right after the type prefix). A range such as `FS-01..FS-41` or an id elsewhere in a title or body never counts | PR list |
 | `core.turnOf(issue)` | Who acts next: Lead, Owner, Code, none | labels |
 | `core.needsYou(state)` | Ordered list of actions for Leo, each with text and link | issues, PRs, comments, plan |
 | `core.parseLoopHeader(body)` | `{from, type, pr, head, verdict}` from `<!-- loop:v1 ... -->` | comment text |
@@ -139,7 +139,7 @@ Deploying to either place is outside this repository's deploy rules and is a sep
 
 ## 11. Testing
 
-- `core.test.mjs` (node:test), written first: `parsePlan` on a real `docs/PLAN.md` excerpt (41 rows, the header line, a changed shape); `fsDone` on real PR titles (`feat: FS-02 ...`, `docs: FS-00b ...` must not count); `turnOf` for every label; `needsYou` for each of the seven rules and their order; `riskOf`; `stale` at 89 and 91 minutes; `parseLoopHeader` on a plan, result and verdict header.
+- `core.test.mjs` (node:test), written first: `parsePlan` on a real `docs/PLAN.md` excerpt (41 rows, the header line, a changed shape); `parsePlan` returns 41 rows (a row whose size is not S, M or L, such as FS-08, must not be dropped); `fsDone` on real PR titles (`feat: FS-02 ...` counts; `docs: FS-00b plan gap pass (PLAN v0.2, FS-01..FS-41)` counts for nothing; a first draft of this design wrongly marked FS-41 done from that title); `turnOf` for every label; `needsYou` for each of the seven rules and their order; `riskOf`; `stale` at 89 and 91 minutes; `parseLoopHeader` on a plan, result and verdict header.
 - A guard test: `core.js` contains no `fetch`, `Date`, `localStorage` or `document`.
 - Manual check on the finished page with mocked responses at 390 px and 768 px widths (screenshots), both colour schemes, and with the token missing, wrong and rate-limited.
 - Wiring: a `test:status` script runs `node --test tools/status-dashboard/core.test.mjs`, added to the `test` chain in `package.json`. CI already runs `npm test`.
