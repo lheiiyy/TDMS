@@ -60,6 +60,6 @@ Owner checklist: reply `APPROVED`; after review comment `OK i-merge #<PR>` on th
 
 ## Status
 
-Plan written 2026-11-09 (issue #43), not built.
+Built 2026-11-09: PROJECT-STATE and CHANGELOG updated. `npm test` exit 0 (see PR).
 
-AWAITING APPROVAL
+APPROVED by lheiiyy on 2026-11-09
