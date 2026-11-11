@@ -78,7 +78,7 @@ REST under `/api/v1`, JSON, with the envelope `{ ok, data | error { code, messag
 | 2 | Railway or Fly.io, Singapore, managed PostgreSQL | Similar effort; usage-based cost; fewer built-in backup guarantees |
 | 3 | Own VPS (DigitalOcean or Hetzner) with Docker Compose, Caddy and `pg_dump` to object storage | Cheapest and full control; Leo or IT owns patching, backups and uptime |
 
-The final choice is Leo's and is needed before FS-04. The code stays host-neutral (Dockerfile, environment variables, `/health`). Environments: development (local Docker Postgres), staging (same host, separate database, synthetic data only), production (created in FS-40). Needed from Leo: the account owner (ownership must stay transferable, as D069), the monthly budget, the region and the backup retention.
+**Decided (D082, Leo, 2026-11-10/11):** staging and pilot run on free tiers (web on Cloudflare Pages, API on a Render free web service in Singapore, PostgreSQL on Neon free in Singapore, files and backups later in Cloudflare R2), with standard PostgreSQL only via `DATABASE_URL` (`sslmode=require`). The options above are kept as the comparison that led to it. The code stays host-neutral (Dockerfile, environment variables, `/health`). Environments: development (local Docker Postgres), staging (same host, separate database, synthetic data only), production (created in FS-40). Account owner, budget, region and backups are answered in D082; production hosting (FS-40) is decided later.
 
 ## 8. What happens to the Apps Script code
 
@@ -156,7 +156,7 @@ One feature per session. AC = acceptance criteria. Each phase also follows CLAUD
 | FS-01 | Archive Apps Script: tag and move | Tag exists; diff shows renames only, no deletions; `npm run test:legacy` gives 320 pass, 5 skipped; no IDs or secrets added | none | M | /plan + /execute-plan |
 | FS-02 | Monorepo scaffold: api (`GET /health`), web (hello page), shared | `build`, `lint`, `test` pass in every workspace; `/health` returns 200; web builds; only `.env.example` committed; every dependency is on the list Leo approved in the plan | dependency list OK | M | One-shot OK (after Leo approves the dependency list) |
 | FS-03 | CI, local Postgres (Docker Compose), migration tool, DB test harness, layer-boundary lint | CI runs lint, typecheck, unit and integration tests against a Postgres service; migrations go up and down on an empty database; a planted layer violation fails lint; ORM confirmed or replaced | ORM choice | M | /plan + /execute-plan |
-| FS-04 | Staging deploy skeleton on the chosen host: api, web, database, HTTPS, config validation at start | Staging reachable over HTTPS; `/health` ok; the app refuses to start with a missing or mismatched setting; secrets only in host settings; deploy is from GitHub, not by hand | hosting choice, account owner | M | /plan + /execute-plan (Leo's account OK) |
+| FS-04 | Staging deploy skeleton on the chosen host: api, web, database, HTTPS, config validation at start | Staging reachable over HTTPS; `/health` ok; the app refuses to start with a missing or mismatched setting; secrets only in host settings; deploy is from GitHub, not by hand | none (hosting and account owner decided, D082) | M | /plan + /execute-plan (Leo's account OK) |
 | FS-05 | Observability baseline | Every request has a request id in the logs; a test proves no password, token or personal field is logged; `/ready` checks the database; an error row is written for a failed request | none | S | /plan + /execute-plan |
 
 ### 11.2 Kernel, data and configuration
@@ -265,7 +265,7 @@ This is a working checklist for Leo, HR and whoever advises on the Philippine Da
 
 ## 15. Open items for Leo
 
-1. Hosting choice, account owner, budget and region (§7), before FS-04.
+1. ~~Hosting choice, account owner, budget and region (§7), before FS-04.~~ Decided in D082 (2026-11-10/11).
 2. ORM: Prisma 7.10.1 as the query client only, confirmed by Leo in FS-03 (D081). Migrations are plain SQL (`db/migrations`) run by `tools/migrate.mjs`.
 3. Confirm the TDMS sheets hold test data only (§6).
 4. Email provider and sender address for reset mail (FS-17, CD-01).
