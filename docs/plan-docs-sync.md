@@ -38,4 +38,6 @@ Model plan: build sonnet (docs only); review opus (hard stop: `docs/DECISIONS.md
 
 Plan written 2026-11-11 by the Lead.
 
-AWAITING APPROVAL
+Built 2026-11-11 by Code. `npm test` exit 0. Branch check: docs/baseline-v1, docs/gate-answers-2, feat/tdms-0-001-bootstrap each 0 ahead of origin/main. Deviation: the plan's "PLAN §10" open decisions are in PLAN §15 (§10 is platform choices), so §15 was edited. Tasks 3 and 4 share one commit (both edit PLAN.md).
+
+APPROVED by lheiiyy on 2026-11-11
