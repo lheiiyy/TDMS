@@ -40,4 +40,4 @@ Plan written 2026-11-11 by the Lead.
 
 Built 2026-11-11 by Code. `npm test` exit 0. Branch check: docs/baseline-v1, docs/gate-answers-2, feat/tdms-0-001-bootstrap each 0 ahead of origin/main. Deviation: the plan's "PLAN §10" open decisions are in PLAN §15 (§10 is platform choices), so §15 was edited. Tasks 3 and 4 share one commit (both edit PLAN.md).
 
-APPROVED by lheiiyy on 2026-11-11
+APPROVED by lheiiyy on 2026-11-11 Branch deletion NOT done: the REST ref delete was refused (permission), so the three branches still exist on origin and Leo deletes them by hand.
