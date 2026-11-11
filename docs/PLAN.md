@@ -157,7 +157,7 @@ One feature per session. AC = acceptance criteria. Each phase also follows CLAUD
 | FS-02 | Monorepo scaffold: api (`GET /health`), web (hello page), shared | `build`, `lint`, `test` pass in every workspace; `/health` returns 200; web builds; only `.env.example` committed; every dependency is on the list Leo approved in the plan | dependency list OK | M | One-shot OK (after Leo approves the dependency list) |
 | FS-03 | CI, local Postgres (Docker Compose), migration tool, DB test harness, layer-boundary lint | CI runs lint, typecheck, unit and integration tests against a Postgres service; migrations go up and down on an empty database; a planted layer violation fails lint; ORM confirmed or replaced | ORM choice | M | /plan + /execute-plan |
 | FS-04 | Staging deploy skeleton on the chosen host: api, web, database, HTTPS, config validation at start | Staging reachable over HTTPS; `/health` ok; the app refuses to start with a missing or mismatched setting; secrets only in host settings; deploy is from GitHub, not by hand | none (hosting and account owner decided, D082) | M | /plan + /execute-plan (Leo's account OK) |
-| FS-05 | Observability baseline | Every request has a request id in the logs; a test proves no password, token or personal field is logged; `/ready` checks the database; an error row is written for a failed request | none | S | /plan + /execute-plan |
+| FS-05 | Observability baseline | Every request has a request id in the logs; a test proves no password, token or personal field is logged; `/ready` checks the database; a failed request is logged as a structured error with its request id | none | S | /plan + /execute-plan |
 
 ### 11.2 Kernel, data and configuration
 
@@ -165,7 +165,7 @@ One feature per session. AC = acceptance criteria. Each phase also follows CLAUD
 | --- | --- | --- | --- | --- | --- |
 | FS-06 | Port the pure kernel to TypeScript: dates, errors, validate, envelope | Juan Luna vectors and the 1900 to 2100 oracle give results identical to the JS version; rules import no I/O and do not read the clock (lint rule) | none | M | /plan + /tdd |
 | FS-07 | ID kernel (prefix registry from DATA-MODEL §2, year from date, width overflow, parse) | Every prefix round-trips; overflow raises an error; a prefix clash fails the test | FS-06 | S | /plan + /tdd |
-| FS-08 | Platform schema and writers: settings, lookups, holidays, files metadata, jobs, error_log, audit_log, status and record history, plus the schema lint test | DDL matches DATA-MODEL; history tables reject UPDATE and DELETE; the audit row is written in the same transaction (test); lint checks prefixes, foreign keys and `row_version` | schema OK | L (split when planned) | /plan + /execute-plan |
+| FS-08 | Platform schema and writers: settings, lookups, holidays, files metadata, jobs, error_log, audit_log, status and record history, plus the schema lint test | DDL matches DATA-MODEL; history tables reject UPDATE and DELETE; the audit row is written in the same transaction (test); lint checks prefixes, foreign keys and `row_version`; the `error_log` table exists and a row check proves a failed request is recorded there with its request id | schema OK | L (split when planned) | /plan + /execute-plan |
 | FS-09 | Repository base: unit of work, `row_version` conflict, ID sequences, mandatory scope argument on list reads, seed framework (refuses production) | Contract tests pass on Postgres; a stale write returns 409 with the current record; IDs never repeat under concurrent allocation; a list without a scope cannot be written; tag `schema-core` | FS-08 | L | /plan + /execute-plan |
 | FS-10 | Settings service: effective-dated versions, no backdating, group validation, `CONFIG_MISSING` | A new version never alters an old one; weights not totalling 100 are refused as one group; two simultaneous savers give one 409; pending settings are absent and return `CONFIG_MISSING` | FS-09 | L | /plan + /execute-plan |
 | FS-11 | Lookups, holidays and the working-day service (CFG-108, CFG-020) | System lookup items are locked; referenced items cannot be deleted; stage-target vectors pass | FS-10, FS-06 | M | /plan + /execute-plan |
@@ -246,7 +246,7 @@ This is a working checklist for Leo, HR and whoever advises on the Philippine Da
 6. No real personal data in development or staging; production only after FS-40.
 7. Breach response: who is told, in what time, who decides.
 8. Whether a data protection officer or a registration step applies.
-9. G-08 and G-09 outcome: backup editor and the Claude connector for the legacy Drive account.
+9. G-08 and G-09 outcome, restated for the new stack (DECISION-GATE): a second admin or a written recovery path, with 2-step verification for GitHub, Render, Neon and Cloudflare (G-08); and no Claude connector, Claude Code session or Autopilot run can reach a database or file store that holds real personal data, with production values kept only in the host settings (G-09). The old Google wording is kept as history in DECISION-GATE.
 
 ## 14. Risks
 
@@ -269,6 +269,6 @@ This is a working checklist for Leo, HR and whoever advises on the Philippine Da
 2. ORM: Prisma 7.10.1 as the query client only, confirmed by Leo in FS-03 (D081). Migrations are plain SQL (`db/migrations`) run by `tools/migrate.mjs`.
 3. Confirm the TDMS sheets hold test data only (§6).
 4. Email provider and sender address for reset mail (FS-17, CD-01).
-5. G-08 and G-09 must be resolved before FS-21 (the first slice that can store personal data) and re-confirmed in the FS-33 gate.
+5. G-08 and G-09, restated for the new stack (2026-11-11, DECISION-GATE), stay open and must be resolved before FS-21 (the first slice that can store personal data) and re-confirmed in the FS-33 gate.
 6. Answers to the §13 checklist (FS-33).
 7. Gates carried over from ROADMAP, each blocking the slice named: CD-38 (FS-12), AMB-14 and CD-24 (FS-20), AMB-15 (FS-21, FS-36), G-06 (FS-22), AMB-16 (FS-23), ISS-P1-16 and CD-25 (FS-24), CD-17 (FS-25), G-02 (FS-26), AMB-07 (FS-27), G-07 (FS-37, FS-38), ISS-P2-09 (FS-19).
