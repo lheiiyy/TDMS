@@ -136,6 +136,13 @@ Checked against: Handover (D1–D68, §3, §9, §10, §11), Plan Audit, and the 
 
 ### B5. Added 2026-10-08 (live environment on a personal account, D069)
 
+**G-08 · Second admin and recovery path for the new stack (restated 2026-11-11, Leo's OK; open)**
+- Decision: a second admin, or a written recovery path, exists with 2-step verification turned on for GitHub, Render, Neon and Cloudflare, so the project survives if Leo's account is lost.
+- Status: **open.** Staging and the pilot run under Leo's personal Gmail (D082); this is resolved before FS-21 and re-confirmed in the FS-33 gate (PLAN §13 item 9).
+- The earlier Google wording is kept below as history.
+
+<details><summary>History: G-08 for Google (Apps Script), superseded by D079</summary>
+
 **G-08 · Backup editor for the live environment**
 - Description: with one personal account owning everything, a second person needs edit access so the project survives loss of the account or of Leo's availability.
 - Source: D069; ARCHITECTURE AD-12, §17.
@@ -146,6 +153,15 @@ Checked against: Handover (D1–D68, §3, §9, §10, §11), Plan Audit, and the 
 - Note: only Leo holds the password of this mailbox (Leo's statement). Leo should enable 2-step verification on both accounts, the owner account and the backup editor. G-08 stays open until the sharing and the 2-step verification are done.
 - Close by: the sharing must be set up BEFORE the first real data import (G-07, slice 1F). Not needed for the empty live shell (0-004).
 
+</details>
+
+**G-09 · No Claude access to real personal data (restated 2026-11-11, Leo's OK; open)**
+- Decision: no Claude connector, Claude Code session or Autopilot run can reach a database or file store that holds real personal data. Production values live only in the host settings.
+- Status: **open.** Resolved before FS-21 and re-confirmed in the FS-33 gate (PLAN §13 item 9). Development and staging never hold real personal data (CLAUDE.md).
+- The earlier Google wording is kept below as history.
+
+<details><summary>History: G-09 for the Claude Drive and Sheets connectors, superseded by D079</summary>
+
 **G-09 · Claude Drive/Sheets connectors and real employee data**
 - Description: the Claude Drive and Sheets connectors act with the full access of the account they are connected to. Real employee data (HR masterlist, G-07) is personal data.
 - Source: D069; Handover §7 privacy rules.
@@ -154,6 +170,8 @@ Checked against: Handover (D1–D68, §3, §9, §10, §11), Plan Audit, and the 
 - Status: not done yet. Leo does it before the import.
 - Related rule: still no real data in live before slice 2-006 (the environment guard refuses at run time).
 - Close by: before G-07 data enters live.
+
+</details>
 
 ## C. BLOCKING (consolidated)
 
