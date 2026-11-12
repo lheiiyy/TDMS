@@ -16,7 +16,10 @@ const MIN = 60000;
 test('parsePlan: all 41 FS rows from the current docs/PLAN.md', () => {
   const rows = parsePlan(read('../../docs/PLAN.md'));
   assert.equal(rows.length, 41);
-  assert.deepEqual(rows.map((r) => r.id), Array.from({ length: 41 }, (_, i) => `FS-${String(i + 1).padStart(2, '0')}`));
+  assert.deepEqual(
+    rows.map((r) => r.id),
+    Array.from({ length: 41 }, (_, i) => `FS-${String(i + 1).padStart(2, '0')}`),
+  );
   const fs08 = rows.find((r) => r.id === 'FS-08');
   assert.equal(fs08.size, 'L (split when planned)', 'a size that is not S, M or L is kept');
   assert.equal(rows.find((r) => r.id === 'FS-41').blockedBy, 'FS-40');
@@ -34,8 +37,12 @@ test('parsePlan: excerpt fields and phase heading', () => {
 });
 
 test('parsePlan: FS-00 and FS-00b are ignored; a changed shape gives no rows', () => {
-  const md = '### 11.1 X\n| ID | Feature | A | Blocked by | Size | W |\n| --- | --- | --- | --- | --- | --- |\n| FS-00 | a | b | none | S | w |\n| FS-00b | a | b | none | S | w |\n| FS-01 | a | b | none | S | w |\n';
-  assert.deepEqual(parsePlan(md).map((r) => r.id), ['FS-01']);
+  const md =
+    '### 11.1 X\n| ID | Feature | A | Blocked by | Size | W |\n| --- | --- | --- | --- | --- | --- |\n| FS-00 | a | b | none | S | w |\n| FS-00b | a | b | none | S | w |\n| FS-01 | a | b | none | S | w |\n';
+  assert.deepEqual(
+    parsePlan(md).map((r) => r.id),
+    ['FS-01'],
+  );
   assert.deepEqual(parsePlan(read('fixtures/plan-changed-shape.md')), []);
   assert.deepEqual(parsePlan(''), []);
 });
@@ -46,7 +53,12 @@ test('fsDone: counts only the id right after the type prefix on a merged PR to m
 });
 
 test('fsDone: ignores ranges, FS-00, ids elsewhere, unmerged and other bases', () => {
-  const p = (title, extra = {}) => ({ title, merged_at: '2026-11-01T00:00:00Z', base: { ref: 'main' }, ...extra });
+  const p = (title, extra = {}) => ({
+    title,
+    merged_at: '2026-11-01T00:00:00Z',
+    base: { ref: 'main' },
+    ...extra,
+  });
   assert.equal(fsDone([p('docs: FS-00b plan gap pass (PLAN v0.2, FS-01..FS-41)')]).size, 0);
   assert.equal(fsDone([p('docs: FS-01..FS-41 range')]).size, 0);
   assert.equal(fsDone([p('docs: FS-00 drop Apps Script')]).size, 0);
@@ -74,16 +86,29 @@ test('turnOf: every label', () => {
 
 test('parseLoopHeader: plan, result, verdict, question, and no header', () => {
   const lines = read('fixtures/loop-headers.txt').trim().split('\n');
-  assert.deepEqual(parseLoopHeader(lines[0]), { from: 'lead', type: 'plan', pr: null, head: null, verdict: null });
+  assert.deepEqual(parseLoopHeader(lines[0]), {
+    from: 'lead',
+    type: 'plan',
+    pr: null,
+    head: null,
+    verdict: null,
+  });
   const r = parseLoopHeader(lines[1]);
-  assert.equal(r.from, 'code'); assert.equal(r.type, 'result'); assert.equal(r.pr, 48);
+  assert.equal(r.from, 'code');
+  assert.equal(r.type, 'result');
+  assert.equal(r.pr, 48);
   assert.equal(r.head, '0123abcd0123abcd0123abcd0123abcd0123abcd');
   const v = parseLoopHeader(lines[2]);
-  assert.equal(v.verdict, 'approved'); assert.equal(v.pr, 48);
+  assert.equal(v.verdict, 'approved');
+  assert.equal(v.pr, 48);
   assert.equal(parseLoopHeader(lines[3]).type, 'question');
   assert.equal(parseLoopHeader('hello'), null);
   assert.equal(parseLoopHeader(null), null);
-  assert.equal(parseLoopHeader('x\n<!-- loop:v1 from=lead type=plan -->'), null, 'header must be the first line');
+  assert.equal(
+    parseLoopHeader('x\n<!-- loop:v1 from=lead type=plan -->'),
+    null,
+    'header must be the first line',
+  );
 });
 
 test('riskOf: latest Lead plan comment decides', () => {
@@ -94,7 +119,11 @@ test('riskOf: latest Lead plan comment decides', () => {
   const older = plan.replace('Risk: normal', 'Risk: high');
   assert.equal(riskOf([{ body: older }, { body: plan }]), 'normal', 'the later plan wins');
   const notLead = plan.replace('from=lead', 'from=code').replace('Risk: normal', 'Risk: high');
-  assert.equal(riskOf([{ body: plan }, { body: notLead }]), 'normal', 'only Lead plan comments count');
+  assert.equal(
+    riskOf([{ body: plan }, { body: notLead }]),
+    'normal',
+    'only Lead plan comments count',
+  );
   assert.equal(riskOf([]), 'high', 'no plan: treat as high (owner taps Merge)');
 });
 
@@ -108,9 +137,15 @@ test('stale: code-working older than 90 minutes', () => {
   assert.equal(stale({ labels: ['code-working'] }, now), false, 'unknown time is not stale');
 });
 
-const rowsFor = (n) => Array.from({ length: n }, (_, i) => ({ id: `FS-${String(i + 1).padStart(2, '0')}`, blockedBy: i % 2 ? 'none' : `decision ${i + 1}` }));
+const rowsFor = (n) =>
+  Array.from({ length: n }, (_, i) => ({
+    id: `FS-${String(i + 1).padStart(2, '0')}`,
+    blockedBy: i % 2 ? 'none' : `decision ${i + 1}`,
+  }));
 const hdr = (o) => `<!-- loop:v1 ${o} -->\nbody`;
-const planC = (risk) => ({ body: `<!-- loop:v1 from=lead type=plan phase=1 turn=2 -->\nRisk: ${risk}\n` });
+const planC = (risk) => ({
+  body: `<!-- loop:v1 from=lead type=plan phase=1 turn=2 -->\nRisk: ${risk}\n`,
+});
 const resultC = (pr) => ({ body: hdr(`from=code type=result phase=2 pr=${pr} head=abc turn=3`) });
 const lbl = (...n) => n.map((name) => ({ name }));
 
@@ -126,39 +161,68 @@ test('needsYou: order follows spec section 6 (rules 1 to 7)', () => {
       { number: 14, title: 'e', labels: lbl('code-working'), codeWorkingSince: now - 120 * MIN },
       { number: 15, title: 'f', labels: lbl('done') },
     ],
-    prs: [{ number: 21, title: 'x' }, { number: 22, title: 'y' }, { number: 23, title: 'orphan' }],
+    prs: [
+      { number: 21, title: 'x' },
+      { number: 22, title: 'y' },
+      { number: 23, title: 'orphan' },
+    ],
     comments: {
       11: [planC('high'), resultC(21)],
       12: [planC('normal'), resultC(22)],
-      13: [{ body: hdr('from=code type=question phase=2 turn=5').replace('body', 'Which database?\nmore') }],
+      13: [
+        {
+          body: hdr('from=code type=question phase=2 turn=5').replace(
+            'body',
+            'Which database?\nmore',
+          ),
+        },
+      ],
     },
     plan: rowsFor(8),
     done: ['FS-01'],
   };
   const out = needsYou(state);
-  assert.deepEqual(out.map((i) => i.rule), [1, 2, 3, 4, 5, 6, 7, 7, 7]);
-  assert.match(out[0].text, /APPROVED/); assert.match(out[0].text, /#10/);
+  assert.deepEqual(
+    out.map((i) => i.rule),
+    [1, 2, 3, 4, 5, 6, 7, 7, 7],
+  );
+  assert.match(out[0].text, /APPROVED/);
+  assert.match(out[0].text, /#10/);
   assert.deepEqual(out[0].link, { type: 'issue', number: 10 });
-  assert.match(out[1].text, /Tap Merge on PR #21/); assert.match(out[1].text, /CONTINUE: merged/); assert.match(out[1].text, /#11/);
+  assert.match(out[1].text, /Tap Merge on PR #21/);
+  assert.match(out[1].text, /CONTINUE: merged/);
+  assert.match(out[1].text, /#11/);
   assert.deepEqual(out[1].link, { type: 'pr', number: 21 });
   assert.match(out[2].text, /OK i-merge #22/);
-  assert.match(out[3].text, /CONTINUE:/); assert.match(out[3].text, /Which database\?/);
-  assert.match(out[4].text, /Review PR #23/); assert.deepEqual(out[4].link, { type: 'pr', number: 23 });
-  assert.match(out[5].text, /120 minutes/); assert.match(out[5].text, /Code task/);
+  assert.match(out[3].text, /CONTINUE:/);
+  assert.match(out[3].text, /Which database\?/);
+  assert.match(out[4].text, /Review PR #23/);
+  assert.deepEqual(out[4].link, { type: 'pr', number: 23 });
+  assert.match(out[5].text, /120 minutes/);
+  assert.match(out[5].text, /Code task/);
   assert.equal(out.filter((i) => i.rule === 7).length, 3, 'only the next three blocked rows');
   assert.match(out[6].text, /Decision needed: decision 3/);
 });
 
 test('needsYou: rule 7 skips done rows and rows blocked by none; PRs linked to a loop issue are not orphans', () => {
   const state = {
-    now: 0, issues: [{ number: 5, title: 't', labels: lbl('to-review') }],
+    now: 0,
+    issues: [{ number: 5, title: 't', labels: lbl('to-review') }],
     prs: [{ number: 9, title: 'p' }],
     comments: { 5: [resultC(9)] },
-    plan: [{ id: 'FS-01', blockedBy: 'decision A' }, { id: 'FS-02', blockedBy: 'none' }, { id: 'FS-03', blockedBy: 'none (hosting decided)' }, { id: 'FS-04', blockedBy: 'decision B' }],
+    plan: [
+      { id: 'FS-01', blockedBy: 'decision A' },
+      { id: 'FS-02', blockedBy: 'none' },
+      { id: 'FS-03', blockedBy: 'none (hosting decided)' },
+      { id: 'FS-04', blockedBy: 'decision B' },
+    ],
     done: ['FS-01'],
   };
   const out = needsYou(state);
-  assert.deepEqual(out.map((i) => i.rule), [7]);
+  assert.deepEqual(
+    out.map((i) => i.rule),
+    [7],
+  );
   assert.match(out[0].text, /decision B/);
   assert.deepEqual(needsYou({ now: 0, issues: [], prs: [], comments: {}, plan: [], done: [] }), []);
 });
@@ -166,7 +230,10 @@ test('needsYou: rule 7 skips done rows and rows blocked by none; PRs linked to a
 test('planProgress: done, in progress (open title mentions id), not started, next', () => {
   const rows = rowsFor(4);
   const p = planProgress(rows, ['FS-01'], ['feat: FS-02 something']);
-  assert.equal(p.total, 4); assert.equal(p.done, 1); assert.equal(p.inProgress, 1); assert.equal(p.notStarted, 2);
+  assert.equal(p.total, 4);
+  assert.equal(p.done, 1);
+  assert.equal(p.inProgress, 1);
+  assert.equal(p.notStarted, 2);
   assert.equal(p.next.id, 'FS-02');
   assert.equal(p.rows.find((r) => r.id === 'FS-02').status, 'in progress');
 });

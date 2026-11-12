@@ -13,28 +13,36 @@
   function store(op, key, val) {
     try {
       if (op === 'get') return localStorage.getItem(key);
-      if (op === 'set') localStorage.setItem(key, val); else localStorage.removeItem(key);
-    } catch (e) {
+      if (op === 'set') localStorage.setItem(key, val);
+      else localStorage.removeItem(key);
+    } catch {
       if (op === 'get') return mem[key] || null;
-      if (op === 'set') mem[key] = val; else delete mem[key];
+      if (op === 'set') mem[key] = val;
+      else delete mem[key];
     }
     return null;
   }
 
   var etags = {};
-  var last = null;
+  // Last good result per panel key: { res, at, extra }. Kept per panel (spec section 9).
+  var lastGood = {};
+  var PANEL_KEYS = ['issues', 'prs', 'closed', 'commits', 'plan', 'runs'];
   var lastOkAt = null;
   var timer = null;
   var busy = false;
 
-  function $(id) { return document.getElementById(id); }
+  function $(id) {
+    return document.getElementById(id);
+  }
   function el(tag, cls, text) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
     if (text !== undefined && text !== null) n.textContent = String(text);
     return n;
   }
-  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function clear(n) {
+    while (n.firstChild) n.removeChild(n.firstChild);
+  }
   function hhmm(ms) {
     var d = new Date(ms);
     return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
@@ -42,7 +50,15 @@
 
   function link(cfg, type, number, text) {
     var a = el('a', null, text);
-    a.setAttribute('href', 'https://github.com/' + cfg.repo + '/' + (type === 'pr' ? 'pull' : 'issues') + '/' + Number(number));
+    a.setAttribute(
+      'href',
+      'https://github.com/' +
+        cfg.repo +
+        '/' +
+        (type === 'pr' ? 'pull' : 'issues') +
+        '/' +
+        Number(number),
+    );
     a.setAttribute('rel', 'noopener noreferrer');
     a.setAttribute('target', '_blank');
     return a;
@@ -56,14 +72,20 @@
     var res;
     try {
       res = await fetch(API + path, { headers: headers });
-    } catch (e) {
+    } catch {
       return { ok: false, kind: 'net' };
     }
     if (res.status === 304 && cached) return { ok: true, data: cached.data };
     if (res.status === 401) return { ok: false, kind: 'auth', status: 401 };
     if (res.status === 403 || res.status === 429) {
       var remaining = res.headers.get('x-ratelimit-remaining');
-      if (remaining === '0' || res.status === 429) return { ok: false, kind: 'rate', status: res.status, reset: Number(res.headers.get('x-ratelimit-reset')) * 1000 };
+      if (remaining === '0' || res.status === 429)
+        return {
+          ok: false,
+          kind: 'rate',
+          status: res.status,
+          reset: Number(res.headers.get('x-ratelimit-reset')) * 1000,
+        };
       return { ok: false, kind: 'perm', status: 403 };
     }
     if (!res.ok) return { ok: false, kind: 'net', status: res.status };
@@ -86,15 +108,29 @@
 
   function decodePlan(content) {
     var bin = atob(String(content).replace(/\s/g, ''));
-    var bytes = Uint8Array.from(bin, function (c) { return c.charCodeAt(0); });
+    var bytes = Uint8Array.from(bin, function (c) {
+      return c.charCodeAt(0);
+    });
     return new TextDecoder().decode(bytes);
   }
 
   function checksOf(runs) {
     var list = (runs && runs.check_runs) || [];
     if (!list.length) return 'no checks';
-    if (list.some(function (r) { return r.status !== 'completed'; })) return 'pending';
-    if (list.every(function (r) { return r.conclusion === 'success' || r.conclusion === 'skipped' || r.conclusion === 'neutral'; })) return 'passing';
+    if (
+      list.some(function (r) {
+        return r.status !== 'completed';
+      })
+    )
+      return 'pending';
+    if (
+      list.every(function (r) {
+        return (
+          r.conclusion === 'success' || r.conclusion === 'skipped' || r.conclusion === 'neutral'
+        );
+      })
+    )
+      return 'passing';
     return 'failing';
   }
 
@@ -103,56 +139,134 @@
     var out = { panels: {} };
     var issues = await get(cfg, base + '/issues?state=open&per_page=100');
     var prs = await get(cfg, base + '/pulls?state=open&per_page=100');
-    out.panels.issues = issues; out.panels.prs = prs;
-    var loopIssues = issues.ok ? issues.data.filter(function (i) { return !i.pull_request; }) : [];
+    out.panels.issues = issues;
+    out.panels.prs = prs;
+    var loopIssues = issues.ok
+      ? issues.data.filter(function (i) {
+          return !i.pull_request;
+        })
+      : [];
     out.issues = issues.ok ? issues.data : [];
     out.prs = prs.ok ? prs.data : [];
-    out.comments = {}; out.since = {}; out.checks = {};
-    await Promise.all(loopIssues.map(async function (i) {
-      var c = await get(cfg, base + '/issues/' + Number(i.number) + '/comments?per_page=100');
-      if (c.ok) out.comments[i.number] = c.data;
-      var names = i.labels.map(function (l) { return l.name; });
-      if (names.indexOf('code-working') !== -1) {
-        var ev = await get(cfg, base + '/issues/' + Number(i.number) + '/events?per_page=100');
-        if (ev.ok) {
-          var times = ev.data.filter(function (e) { return e.event === 'labeled' && e.label && e.label.name === 'code-working'; });
-          if (times.length) out.since[i.number] = Date.parse(times[times.length - 1].created_at);
+    out.comments = {};
+    out.since = {};
+    out.checks = {};
+    await Promise.all(
+      loopIssues.map(async function (i) {
+        var c = await get(cfg, base + '/issues/' + Number(i.number) + '/comments?per_page=100');
+        if (c.ok) out.comments[i.number] = c.data;
+        var names = i.labels.map(function (l) {
+          return l.name;
+        });
+        if (names.indexOf('code-working') !== -1) {
+          var ev = await get(cfg, base + '/issues/' + Number(i.number) + '/events?per_page=100');
+          if (ev.ok) {
+            var times = ev.data.filter(function (e) {
+              return e.event === 'labeled' && e.label && e.label.name === 'code-working';
+            });
+            if (times.length) out.since[i.number] = Date.parse(times[times.length - 1].created_at);
+          }
         }
-      }
-    }));
-    await Promise.all(out.prs.map(async function (p) {
-      var c = await get(cfg, base + '/commits/' + encodeURIComponent(p.head.sha) + '/check-runs');
-      out.checks[p.number] = c.ok ? checksOf(c.data) : (c.kind === 'perm' ? 'no permission' : 'unknown');
-    }));
+      }),
+    );
+    await Promise.all(
+      out.prs.map(async function (p) {
+        var c = await get(cfg, base + '/commits/' + encodeURIComponent(p.head.sha) + '/check-runs');
+        out.checks[p.number] = c.ok
+          ? checksOf(c.data)
+          : c.kind === 'perm'
+            ? 'no permission'
+            : 'unknown';
+      }),
+    );
     out.panels.closed = await getPages(cfg, base + '/pulls?state=closed&per_page=100', 3);
     out.panels.commits = await get(cfg, base + '/commits?sha=main&per_page=5');
     out.panels.plan = await get(cfg, base + '/contents/docs/PLAN.md');
     out.panels.runs = await get(cfg, base + '/actions/runs?per_page=5');
+    out.extra = {
+      issues: { comments: out.comments, since: out.since },
+      prs: { checks: out.checks },
+    };
     return out;
+  }
+
+  // Replaces a failed panel (offline, server error, rate limit) with its last good result, marked stale.
+  // Auth and permission failures are not hidden behind old data.
+  function applyLastGood(data, now) {
+    PANEL_KEYS.forEach(function (k) {
+      var r = data.panels[k];
+      if (r.ok) {
+        lastGood[k] = { res: r, at: now, extra: data.extra[k] };
+        return;
+      }
+      if (r.kind === 'auth' || r.kind === 'perm' || !lastGood[k]) return;
+      var g = lastGood[k];
+      data.panels[k] = { ok: true, data: g.res.data, stale: g.at, error: r };
+      if (g.extra)
+        Object.keys(g.extra).forEach(function (x) {
+          data[x] = g.extra[x];
+        });
+    });
+  }
+
+  function staleNote(r) {
+    if (!r || !r.stale) return null;
+    var why = r.error && r.error.kind === 'rate' ? panelError(r.error) + '. ' : '';
+    return el('p', 'note warn', why + 'Stale since ' + hhmm(r.stale));
+  }
+  function addStale(body, r) {
+    var n = staleNote(r);
+    if (n) body.appendChild(n);
+  }
+
+  function rateOf(panels) {
+    var hit = null;
+    Object.keys(panels).forEach(function (k) {
+      var r = panels[k].ok ? panels[k].error : panels[k];
+      if (r && r.kind === 'rate') hit = r;
+    });
+    return hit;
   }
 
   function panelError(r) {
     if (r.kind === 'perm') return 'No permission for this panel';
-    if (r.kind === 'rate') return 'Rate limit reached' + (r.reset ? '; resets at ' + hhmm(r.reset) : '');
+    if (r.kind === 'rate')
+      return 'Rate limit reached' + (r.reset ? '; resets at ' + hhmm(r.reset) : '');
     if (r.kind === 'auth') return 'Token rejected or expired';
-    return 'Could not load' + (lastOkAt ? '. Stale since ' + hhmm(lastOkAt) : '');
+    return 'Could not load';
   }
 
   function renderNeeds(cfg, data, now) {
-    var body = $('needs').querySelector('.body'); clear(body);
-    if (!data.panels.issues.ok || !data.panels.prs.ok) { body.appendChild(el('div', 'msg', panelError(!data.panels.issues.ok ? data.panels.issues : data.panels.prs))); return; }
+    var body = $('needs').querySelector('.body');
+    clear(body);
+    if (!data.panels.issues.ok || !data.panels.prs.ok) {
+      body.appendChild(
+        el('div', 'msg', panelError(!data.panels.issues.ok ? data.panels.issues : data.panels.prs)),
+      );
+      return;
+    }
+    addStale(body, data.panels.issues.stale ? data.panels.issues : data.panels.prs);
     var planRows = data.planRows || [];
     var items = core.needsYou({
       now: now,
-      issues: data.issues.map(function (i) { return Object.assign({}, i, { codeWorkingSince: data.since[i.number] }); }),
-      prs: data.prs, comments: data.comments, plan: planRows, done: data.done || []
+      issues: data.issues.map(function (i) {
+        return Object.assign({}, i, { codeWorkingSince: data.since[i.number] });
+      }),
+      prs: data.prs,
+      comments: data.comments,
+      plan: planRows,
+      done: data.done || [],
     });
-    if (!items.length) { body.appendChild(el('p', 'ok', 'Nothing needs you now.')); return; }
+    if (!items.length) {
+      body.appendChild(el('p', 'ok', 'Nothing needs you now.'));
+      return;
+    }
     var ul = el('ul');
     items.forEach(function (it) {
       var li = el('li', 'item');
       li.appendChild(el('span', 'pill', 'Rule ' + it.rule));
-      if (it.link) li.appendChild(link(cfg, it.link.type, it.link.number, it.text)); else li.appendChild(el('span', null, it.text));
+      if (it.link) li.appendChild(link(cfg, it.link.type, it.link.number, it.text));
+      else li.appendChild(el('span', null, it.text));
       ul.appendChild(li);
     });
     body.appendChild(ul);
@@ -160,12 +274,22 @@
 
   var TURN_ORDER = ['Owner', 'Lead', 'Code', 'none'];
   function renderLoop(cfg, data, now) {
-    var body = $('loop').querySelector('.body'); clear(body);
-    if (!data.panels.issues.ok) { body.appendChild(el('div', 'msg', panelError(data.panels.issues))); return; }
+    var body = $('loop').querySelector('.body');
+    clear(body);
+    if (!data.panels.issues.ok) {
+      body.appendChild(el('div', 'msg', panelError(data.panels.issues)));
+      return;
+    }
+    addStale(body, data.panels.issues);
     var groups = {};
-    data.issues.filter(function (i) { return !i.pull_request; }).forEach(function (i) {
-      var t = core.turnOf(i); (groups[t] = groups[t] || []).push(i);
-    });
+    data.issues
+      .filter(function (i) {
+        return !i.pull_request;
+      })
+      .forEach(function (i) {
+        var t = core.turnOf(i);
+        (groups[t] = groups[t] || []).push(i);
+      });
     var any = false;
     TURN_ORDER.forEach(function (t) {
       if (!groups[t]) return;
@@ -174,9 +298,22 @@
       var ul = el('ul');
       groups[t].forEach(function (i) {
         var li = el('li', 'item');
-        var isStale = core.stale(Object.assign({}, i, { codeWorkingSince: data.since[i.number] }), now);
+        var isStale = core.stale(
+          Object.assign({}, i, { codeWorkingSince: data.since[i.number] }),
+          now,
+        );
         li.appendChild(link(cfg, 'issue', i.number, '#' + Number(i.number) + ' ' + i.title));
-        li.appendChild(el('div', 'note', i.labels.map(function (l) { return l.name; }).join(', ') + (isStale ? '. STALE: no reply for over 90 minutes' : '')));
+        li.appendChild(
+          el(
+            'div',
+            'note',
+            i.labels
+              .map(function (l) {
+                return l.name;
+              })
+              .join(', ') + (isStale ? '. STALE: no reply for over 90 minutes' : ''),
+          ),
+        );
         ul.appendChild(li);
       });
       body.appendChild(ul);
@@ -184,32 +321,62 @@
     if (!any) body.appendChild(el('p', 'note', 'No open loop issues.'));
     body.appendChild(el('h3', null, 'Open pull requests'));
     if (!data.panels.prs.ok) body.appendChild(el('div', 'msg', panelError(data.panels.prs)));
-    else if (!data.prs.length) body.appendChild(el('p', 'note', 'None.'));
-    else {
+    else if (!data.prs.length) {
+      addStale(body, data.panels.prs);
+      body.appendChild(el('p', 'note', 'None.'));
+    } else {
+      addStale(body, data.panels.prs);
       var pl = el('ul');
       data.prs.forEach(function (p) {
         var li = el('li', 'item');
         li.appendChild(link(cfg, 'pr', p.number, 'PR #' + Number(p.number) + ' ' + p.title));
         var chk = data.checks[p.number] || 'unknown';
         var cls = chk === 'passing' ? 'ok' : chk === 'failing' ? 'bad' : 'warn';
-        var d = el('div', 'note'); d.appendChild(el('span', cls, 'Checks: ' + chk));
-        d.appendChild(el('span', null, '. Mergeable: ' + (p.mergeable === true ? 'yes' : p.mergeable === false ? 'no' : 'unknown') + (p.draft ? '. Draft' : '')));
-        li.appendChild(d); pl.appendChild(li);
+        var d = el('div', 'note');
+        d.appendChild(el('span', cls, 'Checks: ' + chk));
+        d.appendChild(
+          el(
+            'span',
+            null,
+            '. Mergeable: ' +
+              (p.mergeable === true ? 'yes' : p.mergeable === false ? 'no' : 'unknown') +
+              (p.draft ? '. Draft' : ''),
+          ),
+        );
+        li.appendChild(d);
+        pl.appendChild(li);
       });
       body.appendChild(pl);
     }
     body.appendChild(el('h3', null, 'Last Loop fire run'));
     if (!data.panels.runs.ok) body.appendChild(el('div', 'msg', panelError(data.panels.runs)));
     else {
-      var runs = (data.panels.runs.data.workflow_runs || []).filter(function (r) { return /loop fire/i.test(r.name || ''); });
-      body.appendChild(el('p', 'note', runs.length ? (runs[0].conclusion || runs[0].status) + ' at ' + hhmm(Date.parse(runs[0].created_at)) : 'No recent run.'));
+      addStale(body, data.panels.runs);
+      var runs = (data.panels.runs.data.workflow_runs || []).filter(function (r) {
+        return /loop fire/i.test(r.name || '');
+      });
+      body.appendChild(
+        el(
+          'p',
+          'note',
+          runs.length
+            ? (runs[0].conclusion || runs[0].status) + ' at ' + hhmm(Date.parse(runs[0].created_at))
+            : 'No recent run.',
+        ),
+      );
     }
     body.appendChild(el('h3', null, 'Last five merges on main'));
-    if (!data.panels.commits.ok) body.appendChild(el('div', 'msg', panelError(data.panels.commits)));
+    if (!data.panels.commits.ok)
+      body.appendChild(el('div', 'msg', panelError(data.panels.commits)));
     else {
+      addStale(body, data.panels.commits);
       var cl = el('ul');
       data.panels.commits.data.forEach(function (c) {
-        var li = el('li', null, String(c.sha).slice(0, 7) + ' ' + String(c.commit.message).split('\n')[0]);
+        var li = el(
+          'li',
+          null,
+          String(c.sha).slice(0, 7) + ' ' + String(c.commit.message).split('\n')[0],
+        );
         cl.appendChild(li);
       });
       body.appendChild(cl);
@@ -217,28 +384,60 @@
   }
 
   function bar(done, total) {
-    var b = el('div', 'bar'); b.setAttribute('role', 'progressbar');
-    b.setAttribute('aria-valuemin', '0'); b.setAttribute('aria-valuemax', String(total)); b.setAttribute('aria-valuenow', String(done));
-    var s = el('span'); s.style.width = (total ? Math.round(done * 100 / total) : 0) + '%'; b.appendChild(s);
+    var b = el('div', 'bar');
+    b.setAttribute('role', 'progressbar');
+    b.setAttribute('aria-valuemin', '0');
+    b.setAttribute('aria-valuemax', String(total));
+    b.setAttribute('aria-valuenow', String(done));
+    var s = el('span');
+    s.style.width = (total ? Math.round((done * 100) / total) : 0) + '%';
+    b.appendChild(s);
     return b;
   }
 
   function renderPlan(data) {
-    var body = $('plan').querySelector('.body'); clear(body);
-    if (!data.panels.plan.ok) { body.appendChild(el('div', 'msg', panelError(data.panels.plan))); return; }
-    if (!data.planRows.length) { body.appendChild(el('div', 'msg', 'The plan file has changed shape: no FS rows were found.')); return; }
+    var body = $('plan').querySelector('.body');
+    clear(body);
+    if (!data.panels.plan.ok) {
+      body.appendChild(el('div', 'msg', panelError(data.panels.plan)));
+      return;
+    }
+    addStale(body, data.panels.plan);
+    addStale(body, data.panels.closed);
+    if (!data.planRows.length) {
+      body.appendChild(el('div', 'msg', 'The plan file has changed shape: no FS rows were found.'));
+      return;
+    }
     var prog = data.progress;
-    body.appendChild(el('p', null, prog.done + ' of ' + prog.total + ' done, ' + prog.inProgress + ' in progress, ' + prog.notStarted + ' not started'));
+    body.appendChild(
+      el(
+        'p',
+        null,
+        prog.done +
+          ' of ' +
+          prog.total +
+          ' done, ' +
+          prog.inProgress +
+          ' in progress, ' +
+          prog.notStarted +
+          ' not started',
+      ),
+    );
     body.appendChild(bar(prog.done, prog.total));
     prog.phases.forEach(function (p) {
       body.appendChild(el('h3', null, p.phase + ': ' + p.done + ' of ' + p.total));
       body.appendChild(bar(p.done, p.total));
     });
-    if (prog.next) body.appendChild(el('p', null, 'Next: ' + prog.next.id + ' ' + prog.next.feature));
-    var blocked = prog.rows.filter(function (r) { return r.status !== 'done' && !/^none\b/i.test(r.blockedBy); });
+    if (prog.next)
+      body.appendChild(el('p', null, 'Next: ' + prog.next.id + ' ' + prog.next.feature));
+    var blocked = prog.rows.filter(function (r) {
+      return r.status !== 'done' && !/^none\b/i.test(r.blockedBy);
+    });
     body.appendChild(el('h3', null, 'Blocked (' + blocked.length + ')'));
     var ul = el('ul');
-    blocked.slice(0, 8).forEach(function (r) { ul.appendChild(el('li', null, r.id + ': ' + r.blockedBy)); });
+    blocked.slice(0, 8).forEach(function (r) {
+      ul.appendChild(el('li', null, r.id + ': ' + r.blockedBy));
+    });
     body.appendChild(ul);
   }
 
@@ -246,34 +445,70 @@
     $('setup').classList.remove('hidden');
     $('grid').classList.add('hidden');
     $('forget').classList.add('hidden');
-    $('setup-msg').textContent = message || 'Enter the repository and a read-only token. Both stay in this browser only.';
+    $('setup-msg').textContent =
+      message || 'Enter the repository and a read-only token. Both stay in this browser only.';
     $('repo').value = store('get', KEY_REPO) || '';
   }
 
   async function refresh() {
     if (busy) return;
     var cfg = { repo: store('get', KEY_REPO), token: store('get', KEY_TOKEN) };
-    if (!cfg.repo || !cfg.token || !REPO_RE.test(cfg.repo)) { showSetup(); return; }
+    if (!cfg.repo || !cfg.token || !REPO_RE.test(cfg.repo)) {
+      showSetup();
+      return;
+    }
     busy = true;
     try {
       var data = await load(cfg);
-      var panels = Object.keys(data.panels).map(function (k) { return data.panels[k]; });
-      if (panels.some(function (p) { return !p.ok && p.kind === 'auth'; })) { showSetup('Token rejected or expired'); return; }
-      var failedAll = panels.every(function (p) { return !p.ok; });
-      if (failedAll && last) data = last; else if (!failedAll) { last = data; lastOkAt = Date.now(); }
-      $('setup').classList.add('hidden'); $('grid').classList.remove('hidden'); $('forget').classList.remove('hidden');
+      var panels = Object.keys(data.panels).map(function (k) {
+        return data.panels[k];
+      });
+      if (
+        panels.some(function (p) {
+          return !p.ok && p.kind === 'auth';
+        })
+      ) {
+        showSetup('Token rejected or expired');
+        return;
+      }
+      var failedAll = panels.every(function (p) {
+        return !p.ok;
+      });
       var now = Date.now();
+      if (!failedAll) lastOkAt = now;
+      applyLastGood(data, now);
+      data.issues = data.panels.issues.ok ? data.panels.issues.data : [];
+      data.prs = data.panels.prs.ok ? data.panels.prs.data : [];
+      $('setup').classList.add('hidden');
+      $('grid').classList.remove('hidden');
+      $('forget').classList.remove('hidden');
       if (data.panels.plan.ok) {
         data.planRows = core.parsePlan(decodePlan(data.panels.plan.data.content));
       } else data.planRows = [];
       data.done = data.panels.closed.ok ? Array.from(core.fsDone(data.panels.closed.data)) : [];
-      var openTitles = data.issues.concat(data.prs).map(function (x) { return x.title; });
+      var openTitles = data.issues.concat(data.prs).map(function (x) {
+        return x.title;
+      });
       data.progress = core.planProgress(data.planRows, data.done, openTitles);
-      renderNeeds(cfg, data, now); renderLoop(cfg, data, now); renderPlan(data);
-      var head = data.panels.commits.ok && data.panels.commits.data[0] ? String(data.panels.commits.data[0].sha).slice(0, 7) : 'unknown';
-      $('meta').textContent = cfg.repo + ', main ' + head + ', refreshed ' + hhmm(now) + (failedAll ? '. Stale since ' + hhmm(lastOkAt || now) : '');
-    } catch (e) {
-      $('meta').textContent = 'Could not refresh' + (lastOkAt ? '. Stale since ' + hhmm(lastOkAt) : '');
+      renderNeeds(cfg, data, now);
+      renderLoop(cfg, data, now);
+      renderPlan(data);
+      var head =
+        data.panels.commits.ok && data.panels.commits.data[0]
+          ? String(data.panels.commits.data[0].sha).slice(0, 7)
+          : 'unknown';
+      var rate = rateOf(data.panels);
+      $('meta').textContent =
+        cfg.repo +
+        ', main ' +
+        head +
+        ', refreshed ' +
+        hhmm(now) +
+        (rate ? '. ' + panelError(rate) : '') +
+        (failedAll && lastOkAt ? '. Stale since ' + hhmm(lastOkAt) : '');
+    } catch {
+      $('meta').textContent =
+        'Could not refresh' + (lastOkAt ? '. Stale since ' + hhmm(lastOkAt) : '');
     } finally {
       busy = false;
     }
@@ -281,19 +516,40 @@
 
   function schedule() {
     if (timer) clearInterval(timer);
-    timer = setInterval(function () { if (!document.hidden) refresh(); }, REFRESH_MS);
+    timer = setInterval(function () {
+      if (!document.hidden) refresh();
+    }, REFRESH_MS);
   }
 
   $('save').addEventListener('click', function () {
-    var repo = $('repo').value.trim(); var token = $('token').value.trim();
-    if (!REPO_RE.test(repo)) { $('setup-msg').textContent = 'The repository must look like owner/name.'; return; }
-    if (!token) { $('setup-msg').textContent = 'Enter a token.'; return; }
-    store('set', KEY_REPO, repo); store('set', KEY_TOKEN, token); $('token').value = '';
-    etags = {}; refresh();
+    var repo = $('repo').value.trim();
+    var token = $('token').value.trim();
+    if (!REPO_RE.test(repo)) {
+      $('setup-msg').textContent = 'The repository must look like owner/name.';
+      return;
+    }
+    if (!token) {
+      $('setup-msg').textContent = 'Enter a token.';
+      return;
+    }
+    store('set', KEY_REPO, repo);
+    store('set', KEY_TOKEN, token);
+    $('token').value = '';
+    etags = {};
+    refresh();
   });
-  $('forget').addEventListener('click', function () { store('del', KEY_TOKEN); store('del', KEY_REPO); etags = {}; last = null; showSetup(); });
+  $('forget').addEventListener('click', function () {
+    store('del', KEY_TOKEN);
+    store('del', KEY_REPO);
+    etags = {};
+    lastGood = {};
+    lastOkAt = null;
+    showSetup();
+  });
   $('refresh').addEventListener('click', refresh);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) refresh();
+  });
   schedule();
   refresh();
 })();
