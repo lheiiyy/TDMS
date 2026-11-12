@@ -436,7 +436,10 @@
     body.appendChild(el('h3', null, 'Blocked (' + blocked.length + ')'));
     var ul = el('ul');
     blocked.slice(0, 8).forEach(function (r) {
-      ul.appendChild(el('li', null, r.id + ': ' + r.blockedBy));
+      var waits = core.waitsFor(r.blockedBy);
+      ul.appendChild(
+        el('li', null, waits ? r.id + ': Waits for ' + waits : r.id + ': ' + r.blockedBy),
+      );
     });
     body.appendChild(ul);
   }

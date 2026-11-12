@@ -45,33 +45,33 @@ tools/status-dashboard/
 
 Units and their contracts:
 
-| Unit | Does | Uses |
-| --- | --- | --- |
-| `core.parsePlan(markdown)` | FS rows: id, feature, blocked-by, size (any token, not only S, M or L), phase heading; must return all 41 rows | plain text |
-| `core.fsDone(prs)` | Set of FS ids with a merged PR to `main` whose title is `<type>: FS-nn ...` (the id right after the type prefix). A range such as `FS-01..FS-41` or an id elsewhere in a title or body never counts | PR list |
-| `core.turnOf(issue)` | Who acts next: Lead, Owner, Code, none | labels |
-| `core.needsYou(state)` | Ordered list of actions for Leo, each with text and link | issues, PRs, comments, plan |
-| `core.parseLoopHeader(body)` | `{from, type, pr, head, verdict}` from `<!-- loop:v1 ... -->` | comment text |
-| `core.riskOf(comments)` | `high`, `normal` or `low` from the latest Lead plan comment (`Risk:` line) | comments |
-| `core.stale(issue, now)` | `code-working` older than 90 minutes | labels event time, now |
-| `app.load(token, repo)` | Calls the API, returns raw state, handles ETag | `fetch` |
-| `app.render(view)` | Writes the page with `textContent` | DOM |
+| Unit                         | Does                                                                                                                                                                                                | Uses                        |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| `core.parsePlan(markdown)`   | FS rows: id, feature, blocked-by, size (any token, not only S, M or L), phase heading; must return all 41 rows                                                                                      | plain text                  |
+| `core.fsDone(prs)`           | Set of FS ids with a merged PR to `main` whose title is `<type>: FS-nn ...` (the id right after the type prefix). A range such as `FS-01..FS-41` or an id elsewhere in a title or body never counts | PR list                     |
+| `core.turnOf(issue)`         | Who acts next: Lead, Owner, Code, none                                                                                                                                                              | labels                      |
+| `core.needsYou(state)`       | Ordered list of actions for Leo, each with text and link                                                                                                                                            | issues, PRs, comments, plan |
+| `core.parseLoopHeader(body)` | `{from, type, pr, head, verdict}` from `<!-- loop:v1 ... -->`                                                                                                                                       | comment text                |
+| `core.riskOf(comments)`      | `high`, `normal` or `low` from the latest Lead plan comment (`Risk:` line)                                                                                                                          | comments                    |
+| `core.stale(issue, now)`     | `code-working` older than 90 minutes                                                                                                                                                                | labels event time, now      |
+| `app.load(token, repo)`      | Calls the API, returns raw state, handles ETag                                                                                                                                                      | `fetch`                     |
+| `app.render(view)`           | Writes the page with `textContent`                                                                                                                                                                  | DOM                         |
 
 ## 5. Data and API calls (read-only)
 
 All calls use `Authorization: Bearer <token>` and `Accept: application/vnd.github+json`. Conditional requests (`If-None-Match` with the stored ETag) keep a refresh from using the rate limit when nothing changed.
 
-| Need | Call |
-| --- | --- |
-| Open issues and PRs with labels | `GET /repos/{r}/issues?state=open&per_page=100` |
-| Open PR detail (mergeable state, head) | `GET /repos/{r}/pulls?state=open` |
-| CI on each open PR head | `GET /repos/{r}/commits/{sha}/check-runs` |
-| Latest loop comments and risk | `GET /repos/{r}/issues/{n}/comments?per_page=100` per open issue |
-| Label times (stale claim) | `GET /repos/{r}/issues/{n}/events` per issue with `code-working` |
-| Merged PRs (plan progress) | `GET /repos/{r}/pulls?state=closed&per_page=100`, up to 3 pages |
-| Recent merges and main hash | `GET /repos/{r}/commits?sha=main&per_page=5` |
-| The plan | `GET /repos/{r}/contents/docs/PLAN.md` (Base64) |
-| Loop health | `GET /repos/{r}/actions/runs?per_page=5` |
+| Need                                   | Call                                                             |
+| -------------------------------------- | ---------------------------------------------------------------- |
+| Open issues and PRs with labels        | `GET /repos/{r}/issues?state=open&per_page=100`                  |
+| Open PR detail (mergeable state, head) | `GET /repos/{r}/pulls?state=open`                                |
+| CI on each open PR head                | `GET /repos/{r}/commits/{sha}/check-runs`                        |
+| Latest loop comments and risk          | `GET /repos/{r}/issues/{n}/comments?per_page=100` per open issue |
+| Label times (stale claim)              | `GET /repos/{r}/issues/{n}/events` per issue with `code-working` |
+| Merged PRs (plan progress)             | `GET /repos/{r}/pulls?state=closed&per_page=100`, up to 3 pages  |
+| Recent merges and main hash            | `GET /repos/{r}/commits?sha=main&per_page=5`                     |
+| The plan                               | `GET /repos/{r}/contents/docs/PLAN.md` (Base64)                  |
+| Loop health                            | `GET /repos/{r}/actions/runs?per_page=5`                         |
 
 A typical refresh makes 8 to 15 calls. At one refresh a minute that is under 1,000 calls an hour against the 5,000 an authenticated token allows. Refresh pauses when the tab is hidden.
 
@@ -79,14 +79,14 @@ A typical refresh makes 8 to 15 calls. At one refresh a minute that is under 1,0
 
 **Whose turn** (from the labels in the github-loop skill):
 
-| Label | Turn |
-| --- | --- |
-| `to-code`, `to-review` | Lead |
-| `awaiting-approval` | Leo |
-| `code-working` | Code (stale after 90 minutes) |
-| `reviewed` | Code, unless `needs-leo` is also set |
-| `needs-leo` | Leo |
-| `done` | none |
+| Label                  | Turn                                 |
+| ---------------------- | ------------------------------------ |
+| `to-code`, `to-review` | Lead                                 |
+| `awaiting-approval`    | Leo                                  |
+| `code-working`         | Code (stale after 90 minutes)        |
+| `reviewed`             | Code, unless `needs-leo` is also set |
+| `needs-leo`            | Leo                                  |
+| `done`                 | none                                 |
 
 **Needs you now** (ordered; each item has a link to the issue or PR):
 
@@ -96,9 +96,9 @@ A typical refresh makes 8 to 15 calls. At one refresh a minute that is under 1,0
 4. `needs-leo` without an open PR: "Answer #N with `CONTINUE:` or `REVISE:`" with the first line of the latest agent question.
 5. Open PR with no loop issue: "Review PR #M".
 6. Stale `code-working`: "No reply for N minutes; fire the Code task".
-7. The next three FS rows that are not done and whose "Blocked by" is not `none`: "Decision needed: <blocked-by text>".
+7. The next three FS rows that are not done and whose "Blocked by" names something other than FS ids (a real decision, such as "schema OK" or "CD-01"): "Decision needed: <blocked-by text>". A row blocked only by FS ids is not listed here; the Plan section shows it as "Waits for FS-06".
 
-**Plan progress.** FS rows come from the tables in `docs/PLAN.md`; a row is *done* when `fsDone` contains its id, *in progress* when an open issue or PR title mentions it, otherwise *not started*. The page shows overall and per-phase counts and bars, plus the first not-done row as "Next". `FS-00` and `FS-00b` are ignored.
+**Plan progress.** FS rows come from the tables in `docs/PLAN.md`; a row is _done_ when `fsDone` contains its id, _in progress_ when an open issue or PR title mentions it, otherwise _not started_. The page shows overall and per-phase counts and bars, plus the first not-done row as "Next". `FS-00` and `FS-00b` are ignored.
 
 ## 7. Interface
 

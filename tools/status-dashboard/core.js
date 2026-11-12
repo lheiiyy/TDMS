@@ -129,6 +129,25 @@
   }
 
   // Ordered actions for the owner (spec section 6). Each item: { rule, text, link: { type, number } | null }.
+  // A real decision is a Blocked by text that names something other than FS ids.
+  function isDecision(blockedBy) {
+    var t = String(blockedBy || '').trim();
+    if (!t || /^none\b/i.test(t)) return false;
+    return (
+      t
+        .replace(/\bFS-\d+[a-z]?\b/gi, '')
+        .replace(/\band\b/gi, '')
+        .replace(/[\s,;&+/()]+/g, '').length > 0
+    );
+  }
+
+  // Blocked by lists only FS ids (and no decision): the row just waits for them.
+  function waitsFor(blockedBy) {
+    var t = String(blockedBy || '').trim();
+    if (!t || /^none\b/i.test(t) || isDecision(t)) return null;
+    return t.match(/\bFS-\d+[a-z]?\b/gi).join(', ');
+  }
+
   function needsYou(state) {
     var issues = (state.issues || []).filter(function (i) {
       return !i.pull_request;
@@ -233,7 +252,7 @@
     var done = new Set(state.done || []);
     (state.plan || [])
       .filter(function (r) {
-        return !done.has(r.id) && !/^none\b/i.test(String(r.blockedBy || '').trim());
+        return !done.has(r.id) && isDecision(r.blockedBy);
       })
       .slice(0, 3)
       .forEach(function (r) {
@@ -295,6 +314,8 @@
     parsePlan: parsePlan,
     fsDone: fsDone,
     turnOf: turnOf,
+    isDecision: isDecision,
+    waitsFor: waitsFor,
     needsYou: needsYou,
     parseLoopHeader: parseLoopHeader,
     riskOf: riskOf,

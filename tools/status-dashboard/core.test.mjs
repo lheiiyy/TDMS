@@ -269,3 +269,35 @@ test('guard: index.html CSP limits connect-src to api.github.com and fetch lives
   assert.equal(/\bfetch\b/.test(html), false);
   assert.equal(/\binnerHTML\b/.test(html), false);
 });
+
+test('rule 7: a real decision is listed in Needs you now', () => {
+  const state = {
+    now: 0,
+    issues: [],
+    prs: [],
+    comments: {},
+    plan: [{ id: 'FS-09', blockedBy: 'schema OK' }],
+    done: [],
+  };
+  const out = needsYou(state);
+  assert.equal(out.length, 1);
+  assert.match(out[0].text, /Decision needed: schema OK \(FS-09\)/);
+});
+
+test('rule 7: FS-only blockers are left out and shown as Waits for', () => {
+  const state = {
+    now: 0,
+    issues: [],
+    prs: [],
+    comments: {},
+    plan: [
+      { id: 'FS-07', blockedBy: 'FS-06' },
+      { id: 'FS-08', blockedBy: 'FS-06, FS-07' },
+    ],
+    done: [],
+  };
+  assert.equal(needsYou(state).length, 0);
+  assert.equal(core.waitsFor('FS-06'), 'FS-06');
+  assert.equal(core.waitsFor('FS-06, FS-07'), 'FS-06, FS-07');
+  assert.equal(core.waitsFor('schema OK'), null);
+});
