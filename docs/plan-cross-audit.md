@@ -46,4 +46,4 @@ Owner checklist:
 
 Plan written 2026-11-12 by the Lead. Assumption: the Opus audit in rule 4 is a manual step by Leo; no script enforces it or the two report lines.
 
-AWAITING APPROVAL
+APPROVED by lheiiyy on 2026-11-12
