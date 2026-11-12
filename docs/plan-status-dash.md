@@ -51,4 +51,6 @@ Owner checklist: reply `APPROVED`; later, after merge, decide hosting and create
 
 Plan written 2026-11-12 by the Lead.
 
-AWAITING APPROVAL
+APPROVED by lheiiyy on 2026-11-12.
+
+Built 2026-11-12 (Code), tasks 1 to 5 done, one commit each. Tests: `node --test tools/status-dashboard/core.test.mjs` 16 pass, 0 fail; `npm test` exit 0 (legacy, deps check, tools, loop, status, workspaces). Mocked-response check (390, 768, 1024 px, light and dark, token missing, wrong, rate-limited): no horizontal scroll, no console errors except the mocked 401 and 403; screenshots in `tools/status-dashboard/screenshots/`. Decision: `riskOf` returns `high` when no Lead plan or Risk line is found, so the owner is told to tap Merge. Open: hosting and the token (Leo, after merge); live check against GitHub is Leo's.
