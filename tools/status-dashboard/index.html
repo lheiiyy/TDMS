@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+<title>TDMS Status</title>
+<style>
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --text: #1b1f24; --muted: #5b6470; --line: #d8dde3;
+  --accent: #0b5cad; --ok: #1a7f37; --warn: #9a6700; --bad: #cf222e; --track: #e3e7ec;
+  --gutter: 16px; --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1318; --surface: #181d24; --text: #e8ecf1; --muted: #9aa5b1; --line: #2c343e;
+    --accent: #6cb2ff; --ok: #56d364; --warn: #e3b341; --bad: #ff7b72; --track: #2c343e;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+header, main { padding: 0 var(--gutter); max-width: 1100px; margin: 0 auto; }
+header { padding-top: 16px; padding-bottom: 8px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+h1 { font-size: 1.25rem; margin: 0; }
+h2 { font-size: 1.05rem; margin: 0 0 8px; }
+h3 { font-size: .95rem; margin: 12px 0 6px; color: var(--muted); }
+.meta { color: var(--muted); font-size: .875rem; overflow-wrap: anywhere; }
+.grid { display: grid; gap: 16px; grid-template-columns: 1fr; padding-bottom: 32px; }
+@media (min-width: 768px) and (orientation: landscape) { .grid { grid-template-columns: 1fr 1fr; } .full { grid-column: 1 / -1; } }
+section.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px var(--gutter); min-width: 0; }
+button { min-height: 44px; min-width: 44px; padding: 0 16px; font: inherit; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); cursor: pointer; }
+button.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+input { width: 100%; min-height: 44px; padding: 0 12px; font: inherit; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+label { display: block; margin: 10px 0 4px; font-size: .9rem; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { padding: 10px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+li:first-child { border-top: 0; }
+a { color: var(--accent); }
+.item a { display: inline-block; min-height: 44px; line-height: 44px; }
+.pill { display: inline-block; padding: 0 8px; border-radius: 99px; border: 1px solid var(--line); font-size: .8rem; margin-right: 6px; }
+.ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+.bar { height: 10px; background: var(--track); border-radius: 99px; overflow: hidden; }
+.bar > span { display: block; height: 100%; background: var(--ok); }
+.note { color: var(--muted); font-size: .9rem; }
+.msg { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); margin: 8px 0; }
+.hidden { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>TDMS status</h1>
+    <div class="meta" id="meta">Not loaded yet</div>
+  </div>
+  <div>
+    <button id="refresh" type="button">Refresh</button>
+    <button id="forget" type="button" class="hidden">Forget token</button>
+  </div>
+</header>
+<main>
+  <section class="card hidden" id="setup" aria-label="Setup">
+    <h2>Setup</h2>
+    <p class="note" id="setup-msg">Enter the repository and a read-only token. Both stay in this browser only.</p>
+    <p class="note">Create a fine-grained personal access token limited to this one repository, read-only: Metadata, Contents, Issues, Pull requests, Actions and Checks. Set the expiry to 90 days.</p>
+    <label for="repo">Repository (owner/name)</label>
+    <input id="repo" type="text" autocomplete="off" autocapitalize="none" spellcheck="false">
+    <label for="token">Token</label>
+    <input id="token" type="password" autocomplete="off" spellcheck="false">
+    <p><button id="save" type="button" class="primary">Save</button></p>
+  </section>
+  <div class="grid" id="grid">
+    <section class="card full" id="needs" aria-label="Needs you now"><h2>Needs you now</h2><div class="body">Loading</div></section>
+    <section class="card" id="loop" aria-label="Loop"><h2>Loop</h2><div class="body">Loading</div></section>
+    <section class="card" id="plan" aria-label="Plan"><h2>Plan</h2><div class="body">Loading</div></section>
+  </div>
+</main>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
