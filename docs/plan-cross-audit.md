@@ -47,3 +47,5 @@ Owner checklist:
 Plan written 2026-11-12 by the Lead. Assumption: the Opus audit in rule 4 is a manual step by Leo; no script enforces it or the two report lines.
 
 APPROVED by lheiiyy on 2026-11-12
+
+Build 2026-11-12: T1 to T4 done (CLAUDE.md, DECISIONS D083, PROJECT-STATE, CHANGELOG v0.49). `npm test` exit 0. Diff touches only the five files in scope. Opus proxy audit (rule 4) is still Leo's manual step.
