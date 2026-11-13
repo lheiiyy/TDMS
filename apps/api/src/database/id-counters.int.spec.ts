@@ -64,9 +64,9 @@ describe('id_counters and IdService (integration, real PostgreSQL)', () => {
   });
 
   it('refuses the root client (a number must belong to a business transaction)', async () => {
-    await expect(
-      new IdCounterRepository().next(db.prisma as never, 'PER', 0),
-    ).rejects.toThrow(/transaction client/);
+    await expect(new IdCounterRepository().next(db.prisma as never, 'PER', 0)).rejects.toThrow(
+      /transaction client/,
+    );
   });
 
   it('the database rejects a decrease, a key change, a delete and a truncate', async () => {
@@ -84,10 +84,18 @@ describe('id_counters and IdService (integration, real PostgreSQL)', () => {
   });
 
   it('rejects a prefix outside the FS-07 registry, a wrong year and a zero counter', async () => {
-    await expect(q(`insert into id_counters values ('ZZZ', 0, 1)`)).rejects.toThrow(/prefix_year_rule/);
-    await expect(q(`insert into id_counters values ('PER', 2026, 1)`)).rejects.toThrow(/prefix_year_rule/);
-    await expect(q(`insert into id_counters values ('BAT', 0, 1)`)).rejects.toThrow(/prefix_year_rule/);
-    await expect(q(`insert into id_counters values ('HOL', 0, 0)`)).rejects.toThrow(/last_value_positive/);
+    await expect(q(`insert into id_counters values ('ZZZ', 0, 1)`)).rejects.toThrow(
+      /prefix_year_rule/,
+    );
+    await expect(q(`insert into id_counters values ('PER', 2026, 1)`)).rejects.toThrow(
+      /prefix_year_rule/,
+    );
+    await expect(q(`insert into id_counters values ('BAT', 0, 1)`)).rejects.toThrow(
+      /prefix_year_rule/,
+    );
+    await expect(q(`insert into id_counters values ('HOL', 0, 0)`)).rejects.toThrow(
+      /last_value_positive/,
+    );
   });
 
   it('every registry prefix is accepted with the year its mode needs', async () => {
