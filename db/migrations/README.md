@@ -2,7 +2,13 @@
 
 The SQL files here are the single schema source (PLAN section 3). Prisma is only the query client: `apps/api/prisma/schema.prisma` is generated from a migrated database with `npm run db:pull -w apps/api` and is never used to change the schema.
 
-FS-03 shipped the tool; the tables arrive from FS-08 on, each slice with Leo's schema OK. `0001_audit_and_error_log` (FS-08 PR 1) creates `audit_log` (append-only, enforced by a trigger) and `error_log`; `0002_history_tables` (FS-08 PR 2) creates `status_history` and `record_history`, append-only the same way; `0003_settings_lookups_holidays` (PR 3) creates `settings` (insert-only), `lookups` and `holidays`; `0004_files_jobs` (PR 4) creates `files` (MUT), `jobs` and `job_schedule`.
+FS-03 shipped the tool; the tables arrive from FS-08 on, each slice with Leo's schema OK. `0001_audit_and_error_log` (FS-08 PR 1) creates `audit_log` (append-only, enforced by a trigger) and `error_log`; `0002_history_tables` (FS-08 PR 2) creates `status_history` and `record_history`, append-only the same way; `0003_settings_lookups_holidays` (PR 3) creates `settings` (insert-only), `lookups` and `holidays`; `0004_files_jobs` (PR 4) creates `files` (MUT), `jobs` and `job_schedule`; `0005_id_counters` (FS-09 PR 1) creates `id_counters` (SYS), the ID allocator's counters.
+
+## Notes on `0005_id_counters`
+
+- Primary key `(prefix, year)`; `year` is 0 for a prefix with no year part. A CHECK ties each prefix to the FS-07 registry (`packages/shared/src/ids.ts`): no-year prefixes need year 0, the others a year of 1 to 9999. If the registry gains a prefix, a new migration must extend the CHECK.
+- A trigger rejects a lower `last_value`, a change of the key, any DELETE and any TRUNCATE. Raising `last_value` is allowed: that is the allocation (`insert ... on conflict do update ... returning`).
+- No `id` column and no `row_version`: the table is internal to `IdService` and is a named exception in the schema lint.
 
 ## Notes on `0004_files_jobs`
 

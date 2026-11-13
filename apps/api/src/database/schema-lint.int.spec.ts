@@ -8,6 +8,10 @@ import { setUpTestDatabase, type TestDatabase } from '../test-support/test-datab
 
 /** Named exceptions (Leo, issue #59): identity ids, not registry IDs. */
 const IDENTITY_TABLES = ['error_log', 'jobs', 'job_schedule'];
+/** Named exception (FS-09, DATA-MODEL ENT-002): no id column; the key is (prefix, year) and the table is SYS. */
+const KEYED_TABLES = ['id_counters'];
+/** Counter table: UPDATE may only raise last_value; DELETE and TRUNCATE are rejected (migration 0005). */
+const COUNTER_TABLES = ['id_counters'];
 /** Tables that carry row_version: the MUT profile (DATA-MODEL §1.1) plus `jobs`, which is APP-like (plan FS-08) but versioned. */
 const MUT_TABLES = ['files', 'holidays', 'job_schedule', 'jobs', 'lookups'];
 /** Append-only tables: UPDATE, DELETE and TRUNCATE are rejected by a trigger. */
@@ -53,6 +57,15 @@ describe('schema lint (integration, real PostgreSQL)', () => {
     const all = await tables();
     expect(all.length).toBeGreaterThan(0);
     for (const t of all) {
+      if (KEYED_TABLES.includes(t)) {
+        const pk = await q<{ cols: string }>(
+          `select string_agg(a.attname, ',' order by a.attnum) as cols from pg_constraint c
+           join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any (c.conkey)
+           where c.conrelid = 'public.${t}'::regclass and c.contype = 'p'`,
+        );
+        expect({ t, pk: pk[0]!.cols }).toEqual({ t, pk: 'prefix,year' });
+        continue;
+      }
       const idCol = await q<{ data_type: string; is_identity: string }>(
         `select data_type, is_identity from information_schema.columns
          where table_schema = 'public' and table_name = '${t}' and column_name = 'id'`,
@@ -171,7 +184,19 @@ describe('schema lint (integration, real PostgreSQL)', () => {
       `select distinct tgrelid::regclass::text as t from pg_trigger
        where not tgisinternal and tgrelid::regclass::text in (${(await tables()).map((x) => `'${x}'`).join(',')}) order by 1`,
     );
-    expect(locked.map((r) => r.t)).toEqual([...APPEND_ONLY_TABLES].sort());
+    expect(locked.map((r) => r.t)).toEqual([...APPEND_ONLY_TABLES, ...COUNTER_TABLES].sort());
+  });
+
+  it('every counter table has its decrease and delete lock and its truncate lock', async () => {
+    for (const t of COUNTER_TABLES) {
+      const trg = await q<{ tgname: string }>(
+        `select tgname from pg_trigger where tgrelid = 'public.${t}'::regclass and not tgisinternal`,
+      );
+      expect({ t, names: trg.map((r) => r.tgname).sort() }).toEqual({
+        t,
+        names: [`${t}_no_decrease_delete`, `${t}_no_truncate`],
+      });
+    }
   });
 
   it('lists the pending-FK columns: each exists, has no foreign key yet, and none is forgotten', async () => {

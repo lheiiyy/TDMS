@@ -85,4 +85,10 @@ Files in scope: db/migrations/, apps/api/src/, apps/api/prisma/, packages/shared
 
 Checklist for Leo: (1) reply `APPROVED` to give the slice and the `id_counters` schema OK, or `REVISE: <notes>`; (2) tap Merge on each PR yourself; (3) at the end set the tag `schema-core`.
 
-AWAITING APPROVAL
+APPROVED by Leo on 2026-11-13
+
+## Status
+
+- PR 1 (id_counters and allocator): built on `claude/fs-09`; in review. PR 2 to 4 not started (each waits for the previous merge).
+- Decision: `apps/api/prisma/schema.prisma` has no models (the file is generator and datasource only; models come from `db:pull`), so there is nothing to regenerate; the allocator uses raw SQL in the repository.
+- Test results (PR 1, local Postgres 16): `npm test` pass; `npm run test:db` pass for the api suites (105 tests); lint, typecheck, lint:layers pass; migrate up, second up (no-op), down, up pass.
