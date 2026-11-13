@@ -1,0 +1,200 @@
+import 'reflect-metadata';
+import { ids } from '@tdms/shared';
+import { setUpTestDatabase, type TestDatabase } from '../test-support/test-database.js';
+
+// FS-08 PR 5: schema lint over the migrated database (db/migrations). It checks ID formats against the
+// FS-07 registry, foreign keys, row_version on MUT tables and the append-only locks, and lists the
+// columns that wait for a foreign key to users (FS-14).
+
+/** Named exceptions (Leo, issue #59): identity ids, not registry IDs. */
+const IDENTITY_TABLES = ['error_log', 'jobs', 'job_schedule'];
+/** Tables that carry row_version: the MUT profile (DATA-MODEL §1.1) plus `jobs`, which is APP-like (plan FS-08) but versioned. */
+const MUT_TABLES = ['files', 'holidays', 'job_schedule', 'jobs', 'lookups'];
+/** Append-only tables: UPDATE, DELETE and TRUNCATE are rejected by a trigger. */
+const APPEND_ONLY_TABLES = ['audit_log', 'record_history', 'settings', 'status_history'];
+/** Columns that hold a user id and get a foreign key when users exists (FS-14). */
+const PENDING_FK = [
+  'audit_log.user_id',
+  'error_log.user_id',
+  'files.created_by',
+  'files.updated_by',
+  'files.uploaded_by',
+  'holidays.created_by',
+  'holidays.updated_by',
+  'job_schedule.created_by',
+  'job_schedule.updated_by',
+  'lookups.created_by',
+  'lookups.updated_by',
+  'record_history.user_id',
+  'settings.set_by',
+  'status_history.user_id',
+];
+
+describe('schema lint (integration, real PostgreSQL)', () => {
+  let db: TestDatabase;
+  const q = <T>(sql: string) => db.prisma.$queryRawUnsafe<T[]>(sql);
+
+  beforeAll(async () => {
+    db = await setUpTestDatabase();
+  });
+  afterAll(async () => {
+    await db.drop();
+  });
+
+  const tables = async (): Promise<string[]> =>
+    (
+      await q<{ table_name: string }>(
+        `select table_name from information_schema.tables
+         where table_schema = 'public' and table_type = 'BASE TABLE' and table_name <> '_meta' order by 1`,
+      )
+    ).map((r) => r.table_name);
+
+  it('every table has an id key: a registry ID with its exact format, or a named identity exception', async () => {
+    const all = await tables();
+    expect(all.length).toBeGreaterThan(0);
+    for (const t of all) {
+      const idCol = await q<{ data_type: string; is_identity: string }>(
+        `select data_type, is_identity from information_schema.columns
+         where table_schema = 'public' and table_name = '${t}' and column_name = 'id'`,
+      );
+      expect({ t, has: idCol.length }).toEqual({ t, has: 1 });
+      if (IDENTITY_TABLES.includes(t)) {
+        expect({ t, type: idCol[0]!.data_type, identity: idCol[0]!.is_identity }).toEqual({
+          t,
+          type: 'bigint',
+          identity: 'YES',
+        });
+        continue;
+      }
+      const checks = await q<{ def: string }>(
+        `select pg_get_constraintdef(c.oid) as def from pg_constraint c
+         where c.conrelid = 'public.${t}'::regclass and c.contype = 'c' and c.conname = '${t}_id_format'`,
+      );
+      expect({ t, checks: checks.length }).toEqual({ t, checks: 1 });
+      const m = /'\^([A-Z]+)-\[0-9\]\{(\d+)\}\$'/.exec(checks[0]!.def);
+      expect({ t, parsed: m !== null }).toEqual({ t, parsed: true });
+      const f = ids.find(m![1]!);
+      expect({ t, inRegistry: f !== undefined }).toEqual({ t, inRegistry: true });
+      expect({ t, year: f!.year, width: Number(m![2]) }).toEqual({
+        t,
+        year: 'none',
+        width: f!.width,
+      });
+    }
+  });
+
+  it('identity exceptions are only the named tables and each of them exists', async () => {
+    const all = await tables();
+    for (const t of IDENTITY_TABLES) expect(all).toContain(t);
+    const identity = await q<{ table_name: string }>(
+      `select table_name from information_schema.columns
+       where table_schema = 'public' and column_name = 'id' and is_identity = 'YES' order by 1`,
+    );
+    expect(identity.map((r) => r.table_name)).toEqual([...IDENTITY_TABLES].sort());
+  });
+
+  it('every foreign key points to an existing table and column', async () => {
+    const fks = await q<{ child: string; parent: string; ok: boolean }>(
+      `select c.conrelid::regclass::text as child, c.confrelid::regclass::text as parent,
+              (select count(*) from pg_attribute a where a.attrelid = c.confrelid
+                 and a.attnum = any (c.confkey) and not a.attisdropped) = cardinality(c.confkey) as ok
+       from pg_constraint c where c.contype = 'f' and c.connamespace = 'public'::regnamespace`,
+    );
+    const all = await tables();
+    for (const fk of fks) {
+      expect(all).toContain(fk.parent);
+      expect(fk.ok).toBe(true);
+    }
+  });
+
+  it('every MUT table has row_version (integer, not null, default 1, CHECK >= 1)', async () => {
+    const all = await tables();
+    for (const t of MUT_TABLES) {
+      expect(all).toContain(t);
+      const col = await q<{ data_type: string; is_nullable: string; column_default: string }>(
+        `select data_type, is_nullable, column_default from information_schema.columns
+         where table_schema = 'public' and table_name = '${t}' and column_name = 'row_version'`,
+      );
+      expect({ t, col }).toEqual({
+        t,
+        col: [{ data_type: 'integer', is_nullable: 'NO', column_default: '1' }],
+      });
+      const chk = await q<{ def: string }>(
+        `select pg_get_constraintdef(c.oid) as def from pg_constraint c
+         where c.conrelid = 'public.${t}'::regclass and c.contype = 'c' and c.conname = '${t}_row_version_positive'`,
+      );
+      expect({ t, def: chk.map((r) => r.def) }).toEqual({ t, def: ['CHECK ((row_version >= 1))'] });
+    }
+  });
+
+  it('no table outside the MUT list carries row_version', async () => {
+    const withRv = await q<{ table_name: string }>(
+      `select table_name from information_schema.columns
+       where table_schema = 'public' and column_name = 'row_version' order by 1`,
+    );
+    expect(withRv.map((r) => r.table_name)).toEqual([...MUT_TABLES].sort());
+  });
+
+  it('every append-only table has both locks (row UPDATE/DELETE and TRUNCATE)', async () => {
+    for (const t of APPEND_ONLY_TABLES) {
+      const trg = await q<{ tgname: string; tgtype: number }>(
+        `select tgname, tgtype from pg_trigger where tgrelid = 'public.${t}'::regclass and not tgisinternal`,
+      );
+      const names = trg.map((r) => r.tgname).sort();
+      expect({ t, names }).toEqual({ t, names: [`${t}_no_truncate`, `${t}_no_update_delete`] });
+      // tgtype bits: 1 row, 2 before, 4 insert, 8 delete, 16 update, 32 truncate
+      const rowLock = trg.find((r) => r.tgname === `${t}_no_update_delete`)!.tgtype;
+      expect({
+        t,
+        row: (rowLock & 1) === 1,
+        before: (rowLock & 2) === 2,
+        del: (rowLock & 8) === 8,
+        upd: (rowLock & 16) === 16,
+      }).toEqual({
+        t,
+        row: true,
+        before: true,
+        del: true,
+        upd: true,
+      });
+      const truncLock = trg.find((r) => r.tgname === `${t}_no_truncate`)!.tgtype;
+      expect({ t, truncate: (truncLock & 32) === 32, before: (truncLock & 2) === 2 }).toEqual({
+        t,
+        truncate: true,
+        before: true,
+      });
+    }
+  });
+
+  it('only the append-only tables are locked', async () => {
+    const locked = await q<{ t: string }>(
+      `select distinct tgrelid::regclass::text as t from pg_trigger
+       where not tgisinternal and tgrelid::regclass::text in (${(await tables()).map((x) => `'${x}'`).join(',')}) order by 1`,
+    );
+    expect(locked.map((r) => r.t)).toEqual([...APPEND_ONLY_TABLES].sort());
+  });
+
+  it('lists the pending-FK columns: each exists, has no foreign key yet, and none is forgotten', async () => {
+    for (const ref of PENDING_FK) {
+      const [t, c] = ref.split('.');
+      const col = await q<{ n: number }>(
+        `select count(*)::int as n from information_schema.columns
+         where table_schema = 'public' and table_name = '${t}' and column_name = '${c}'`,
+      );
+      expect({ ref, n: col[0]!.n }).toEqual({ ref, n: 1 });
+      const fk = await q<{ n: number }>(
+        `select count(*)::int as n from pg_constraint k
+         join pg_attribute a on a.attrelid = k.conrelid and a.attnum = any (k.conkey)
+         where k.contype = 'f' and k.conrelid = 'public.${t}'::regclass and a.attname = '${c}'`,
+      );
+      expect({ ref, fk: fk[0]!.n }).toEqual({ ref, fk: 0 });
+    }
+    // Any user-reference column not on the list means a table was added without the lint knowing.
+    const found = await q<{ r: string }>(
+      `select table_name || '.' || column_name as r from information_schema.columns
+       where table_schema = 'public' and table_name <> '_meta'
+         and (column_name = 'user_id' or column_name like '%\\_by') order by 1`,
+    );
+    expect(found.map((x) => x.r)).toEqual([...PENDING_FK].sort());
+  });
+});

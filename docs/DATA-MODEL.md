@@ -55,6 +55,17 @@ Marks: unmarked = stated in an approved source or a direct consequence of it · 
 
 **Named exceptions (Leo, issue #59):** `error_log`, `jobs` and `job_schedule` are internal log and queue tables that users never see. Their `id` is a database identity (`bigint generated always as identity`), not a registry ID, so they have no prefix.
 
+**Widths decided on issue #55 (FS-07, copied here by FS-08).** The widths above that §2 states stay as written. Every other prefix, including each † prefix, has the width in this table; the code registry (`packages/shared/src/ids.ts`) is the same list and the schema lint test (FS-08) checks each table's `id` CHECK against it. A counter that does not fit its width is a VALIDATION error, never a silent wrap.
+
+| Format | Width | Prefixes |
+| --- | --- | --- |
+| `XXX-yyyy-0000` | 4 digits | `UNF-`, `MEM-` |
+| `XXX-0000` | 4 digits | `BRD-`, `REG-`, `POS-`, `STN-`, `PRG-`, `LKP-`, `CMP-` |
+| `XXX-000000` | 6 digits | `AIL-`, `APR-`, `ASG-`, `CCA-`, `CFB-`, `CFP-`, `COF-`, `CSR-`, `EML-`, `ETI-`, `ETK-`, `FAQ-`, `HOL-`, `IMP-`, `IMR-`, `KRA-`, `KTG-`, `LMQ-`, `MCL-`, `MSN-`, `MTP-`, `NTF-`, `PAL-`, `PLN-`, `RAQ-`, `RCB-`, `RCT-`, `RES-`, `RPM-`, `SAT-`, `SCM-`, `SET-`, `SFA-`, `SPB-`, `SPL-`, `TAT-`, `TDU-`, `TLO-`, `TLX-`, `UBR-`, `ULC-`, `VFT-`, `VOF-` |
+| `XXX-00000000` | 8 digits | `HIS-` |
+
+**Volume check (FS-08).** `AUD-000000` holds 999,999 IDs over the lifetime of the system, not 999,999 live rows: the number comes from a counter in `id_counters` that only goes up, is never reset and is never reused, so the yearly archive does not extend the limit. Planning figure: about 50,000 audit rows a year (the ENT-117 archive figure), which lasts about 20 years. At 200,000 rows a year it would last about 5 years. Leo decided to keep 6 digits (issue #59); the width is to be re-checked with real volumes before the personal-data gate (FS-33), where widening is a small migration. `DLG-0000` holds 9,999 delegations; delegations are created by hand for leave cover, so 4 digits are enough for the lifetime of the system. Neither width changes now.
+
 Year digits derive from the record date, never hard-coded (§8). Counters live in `id_counters` (SYS), allocated under lock.
 
 ## 3. History and audit architecture
