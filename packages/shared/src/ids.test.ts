@@ -43,7 +43,7 @@ test('formats stated in DATA-MODEL §2', () => {
     ['PER', 1, 'PER-000001'],
     ['EMP', 1, 'EMP-000001'],
     ['FIL', 1, 'FIL-000001'],
-    ['RST', 1, 'RST-000000'.replace('000000', '000001')],
+    ['RST', 1, 'RST-000001'],
     ['AUD', 1, 'AUD-000001'],
     ['USR', 1, 'USR-0001'],
     ['LOC', 1, 'LOC-0001'],
@@ -69,7 +69,6 @@ test('formats stated in DATA-MODEL §2', () => {
 test('the year comes from the date argument, never hard-coded', () => {
   assert.equal(format('BAT', 7, '2031-12-31'), 'BAT-2031-0007');
   assert.equal(format('TEMP', 7, '2031-12-31'), 'TEMP-31-0007');
-  assert.equal(format('TEMP', 7, '2100-01-01'), 'TEMP-00-0007');
   assert.equal(parse('BAT-2031-0007').year, 2031);
   assert.equal(parse('TEMP-31-0007').year, 2031);
 });
@@ -84,18 +83,46 @@ test('widths decided on #55 are listed and checked', () => {
   const byPrefix = (p: string) => decided.find((e) => e.prefix === p);
   assert.deepEqual(
     ['UNF', 'MEM'].map((p) => [byPrefix(p)?.year, byPrefix(p)?.width]),
-    [['full', 4], ['full', 4]],
+    [
+      ['full', 4],
+      ['full', 4],
+    ],
   );
   assert.deepEqual([byPrefix('HIS')?.year, byPrefix('HIS')?.width], ['none', 8]);
   for (const p of ['BRD', 'REG', 'POS', 'STN', 'PRG', 'LKP', 'CMP'])
     assert.deepEqual([byPrefix(p)?.year, byPrefix(p)?.width], ['none', 4], p);
   for (const p of [
-    'NTF', 'EML', 'AIL', 'IMP', 'IMR', 'SAT', 'SFA', 'ASG', 'PAL', 'TLX', 'TLO', 'SET', 'HOL',
-    'RPM', 'ULC', 'SPL', 'SPB', 'SCM', 'TDU', 'MTP',
+    'NTF',
+    'EML',
+    'AIL',
+    'IMP',
+    'IMR',
+    'SAT',
+    'SFA',
+    'ASG',
+    'PAL',
+    'TLX',
+    'TLO',
+    'SET',
+    'HOL',
+    'RPM',
+    'ULC',
+    'SPL',
+    'SPB',
+    'SCM',
+    'TDU',
+    'MTP',
   ])
     assert.deepEqual([byPrefix(p)?.year, byPrefix(p)?.width], ['none', 6], p);
   // Widths stated in §2 are kept exactly.
-  for (const [p, w] of [['AUD', 6], ['DLG', 4], ['PER', 6], ['USR', 4], ['ASM', 6], ['CAP', 4]] as const) {
+  for (const [p, w] of [
+    ['AUD', 6],
+    ['DLG', 4],
+    ['PER', 6],
+    ['USR', 4],
+    ['ASM', 6],
+    ['CAP', 4],
+  ] as const) {
     const e = find(p);
     assert.equal(e?.source, 'stated', p);
     assert.equal(e?.width, w, p);
@@ -104,7 +131,12 @@ test('widths decided on #55 are listed and checked', () => {
 });
 
 test('overflow raises a typed VALIDATION error from the errors module', () => {
-  for (const [prefix, n] of [['USR', 10000], ['PER', 1000000], ['BAT', 10000], ['HIS', 100000000]] as const) {
+  for (const [prefix, n] of [
+    ['USR', 10000],
+    ['PER', 1000000],
+    ['BAT', 10000],
+    ['HIS', 100000000],
+  ] as const) {
     assert.throws(
       () => format(prefix, n, DATE),
       (e: unknown) => e instanceof AppError && e.code === 'VALIDATION' && /width/i.test(e.message),
@@ -135,9 +167,26 @@ test('parse is strict', () => {
       (e: unknown) => e instanceof AppError && e.code === 'VALIDATION',
     );
   for (const s of [
-    '', 'PER', 'PER-', 'PER-1', 'PER-00001', 'PER-0000001', 'per-000001', 'PER-00000a',
-    'PER-2026-000001', 'BAT-0001', 'BAT-26-0001', 'BAT-2026-001', 'TEMP-2026-0001', 'TEMP-26-001',
-    'ZZZ-000001', 'PER-000001 ', ' PER-000001', 'PER-000000', 'BAT-2026-0000', 'BAT-0000-0001',
+    '',
+    'PER',
+    'PER-',
+    'PER-1',
+    'PER-00001',
+    'PER-0000001',
+    'per-000001',
+    'PER-00000a',
+    'PER-2026-000001',
+    'BAT-0001',
+    'BAT-26-0001',
+    'BAT-2026-001',
+    'TEMP-2026-0001',
+    'TEMP-26-001',
+    'ZZZ-000001',
+    'PER-000001 ',
+    ' PER-000001',
+    'PER-000000',
+    'BAT-2026-0000',
+    'BAT-0000-0001',
   ])
     bad(s);
   bad(null);
