@@ -3,7 +3,11 @@
 // The Handover vectors are the Juan Luna trainee. Node's own Date is used here only as an oracle, never inside src/rules.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as D from './dates.js';
+import * as Dates from './dates.js';
+
+// The vectors deliberately pass wrong types to prove the kernel refuses them, so the module is used through a loose view.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const D = Dates as unknown as Record<string, (...args: any[]) => any>;
 
 const MON_FRI = [1, 2, 3, 4, 5];
 
