@@ -168,7 +168,7 @@ date, name, scope. Used for working-day counts (D036). Owner SettingsService. Hi
 **Schema note (FS-08 PR 3, migration `0003`):** `scope` is nullable (no values are defined here; a row without a scope is a nationwide holiday) and may not be an empty string. CFG-020 "unique per date and scope" is `unique nulls not distinct (date, scope)` (PostgreSQL 15 and later), so the same date twice without a scope is a duplicate as well.
 
 ### ENT-002 id_counters — SYS
-prefix, year, last_value. Owner IdService under lock. No history, never deleted.
+prefix, year, last_value, updated_at. Primary key (prefix, year); year 0 means the prefix has no year part. last_value is the last number issued and only goes up (the database rejects a decrease, a delete and a truncate). No row_version, no audit columns. Owner IdService; one atomic upsert per allocation. No history, never deleted. (FS-09, migration 0005.)
 
 ### ENT-005 files — `FIL-` — MUT
 drive_file_id (private), owner_record_type/id, kind, mime, size, sha256†, uploaded_by. Opened only through TDMS after a role check (D027). History A. Owner FileService. Deactivate D; Delete B (moved to recycle with file kept until purge).

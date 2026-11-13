@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { AuditWriter } from './audit.writer.js';
 import { ErrorLogWriter } from './error-log.writer.js';
 import { HistoryWriter } from './history.writer.js';
+import { IdCounterRepository } from './id-counter.repository.js';
+import { IdService } from './id.service.js';
 import { PrismaService } from './prisma.service.js';
 
 @Module({
@@ -10,7 +12,9 @@ import { PrismaService } from './prisma.service.js';
     AuditWriter,
     ErrorLogWriter,
     HistoryWriter,
+    IdCounterRepository,
+    IdService,
   ],
-  exports: [PrismaService, AuditWriter, ErrorLogWriter, HistoryWriter],
+  exports: [PrismaService, AuditWriter, ErrorLogWriter, HistoryWriter, IdService],
 })
 export class DatabaseModule {}
