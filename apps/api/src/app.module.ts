@@ -1,6 +1,19 @@
 import { Module } from '@nestjs/common';
+import { APP_FILTER } from '@nestjs/core';
 import { DatabaseModule } from './database/database.module.js';
+import { ReadinessRepository } from './database/readiness.repository.js';
 import { HealthController } from './health.controller.js';
+import { AllExceptionsFilter } from './observability/all-exceptions.filter.js';
+import { ReadinessService } from './readiness.service.js';
+import { ReadyController } from './ready.controller.js';
 
-@Module({ imports: [DatabaseModule], controllers: [HealthController] })
+@Module({
+  imports: [DatabaseModule],
+  controllers: [HealthController, ReadyController],
+  providers: [
+    ReadinessRepository,
+    ReadinessService,
+    { provide: APP_FILTER, useClass: AllExceptionsFilter },
+  ],
+})
 export class AppModule {}
