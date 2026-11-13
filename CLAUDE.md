@@ -72,6 +72,12 @@ On a missing or conflicting rule, unclear data owner, undefined permission or sc
 
 Issues made with the Autopilot form run through the github-loop skill (`.claude/skills/github-loop/`, settings `.github/github-loop.json`): Lead plans, Leo replies `APPROVED`, Code builds on a `claude/` branch, Lead reviews. Every rule above still holds: Leo's OK per slice, no push to `main`, merge commit only, and a merge only after Leo comments `OK i-merge #N` naming the PR (D073). A change to authentication, permissions, migrations, scoring, `config/` or an authority document is Risk: high and Opus-reviewed. Commits cite the task ID (`TDMS-`, `FS-` or `LOOP-`).
 
+Cross-audit (D083): the Lead and Code check each other on every slice.
+1. Code checks the Lead's plan before building: compare the approved plan with the issue request item by item. If the plan misses, adds or contradicts an item, do not build; post a CONTINUE question naming the item. Every phase 2 result carries one line `Plan check: N of N request items covered`.
+2. The Lead checks Code's result in every verdict: run the PR's tests fresh; confirm CI is green on the exact head (no `VERDICT: APPROVED` while a check is pending or failing: wait or request changes); list each request item and the file where it is done. The verdict carries one line `Request check: N of N items done`.
+3. Code checks the Lead's verdict before merging: the verdict must name the exact head and carry the `Request check` line with N of N. If not, post a CONTINUE question to the Lead instead of merging.
+4. Risk: high: before Leo's own Merge tap, Leo's Claude proxy session (Opus) does an independent audit of the PR and posts `PASS` or `FIX` on the issue.
+
 ## Definition of done and commits
 
 Implementation complete · relevant tests pass (`npm test`, and `npm run test:db` when the database is touched) · server-side authorization verified · validation and errors handled · docs updated · no unrelated files changed · `docs/PROJECT-STATE.md` and `docs/CHANGELOG.md` updated. One commit per slice milestone listed in the approved plan, citing the task ID and RULE/PERM ids; feature branches only.
