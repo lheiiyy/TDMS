@@ -69,6 +69,8 @@ Model plan: build PR 1, PR 2 and PR 5 opus (locks, triggers, same-transaction wr
 ## Approved deviations
 
 - `tools/migrate.int.test.mjs` is changed in PR 1 (outside the files in scope): the test used `db/migrations` as its empty folder, which now holds `0001`, so it uses an empty temporary folder and also checks the real migrations up, re-run and down. Leo's proxy OK, issue #59, 2026-11-13.
+- `tools/migrate.int.test.mjs` is changed again in PR 3 (outside the files in scope, same reason as PR 1): the real-migrations test lists `0003_settings_lookups_holidays` and the three new tables `holidays`, `lookups` and `settings`, otherwise it fails. Test data only, no change to the runner. Flagged for Leo, issue #59, 2026-11-13.
+- PR 3 adds three constraints that the task text does not name but DATA-MODEL and CONFIGURATION require: `holidays_date_scope_unique` (`unique nulls not distinct (date, scope)`, CFG-020 "unique per date and scope"), the supersedes-chain keys on `settings` (`settings_supersedes_id_unique`, `settings_id_key_unique`, composite foreign key `settings_supersedes_same_key`, ENT-001 "a change inserts a new version") and `row_version >= 1` plus a non-empty `holidays.scope` CHECK (profile MUT, §1.1). Lead review of PR 3, issue #59, 2026-11-13.
 
 Risk: high
 CI required: yes
