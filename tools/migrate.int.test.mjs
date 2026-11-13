@@ -12,7 +12,7 @@ import { createTestDatabase, requireAdminUrl } from './lib/test-database.mjs';
 
 const adminUrl = requireAdminUrl(process.env.TEST_DATABASE_URL);
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'migrations');
-const EMPTY_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'db', 'migrations');
+const REAL_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'db', 'migrations');
 
 async function query(url, sql, params) {
   const client = new pg.Client({ connectionString: url });
@@ -32,21 +32,51 @@ const userTables = async (url) =>
     )
   ).rows.map((r) => r.table_name);
 
-// A fresh empty database for each test, created without running the fixtures.
+// A fresh empty database for each test: created from an empty folder, so no migration runs.
 async function withEmptyDatabase(fn) {
-  const db = await createTestDatabase({ adminUrl, migrationsDir: EMPTY_DIR });
+  const emptyDir = await mkdtemp(join(tmpdir(), 'tdms-mig-empty-'));
   try {
-    await fn(db.url);
+    const db = await createTestDatabase({ adminUrl, migrationsDir: emptyDir });
+    try {
+      await fn(db.url);
+    } finally {
+      await db.drop();
+    }
   } finally {
-    await db.drop();
+    await rm(emptyDir, { recursive: true, force: true });
   }
 }
 
-test('the real db/migrations folder (empty) runs clean', async () => {
+const publicFunctions = async (url) =>
+  (
+    await query(
+      url,
+      "select count(*)::int as n from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'",
+    )
+  ).rows[0].n;
+
+test('the real db/migrations: up from empty, a second up is a no-op, down returns to empty', async () => {
   await withEmptyDatabase(async (url) => {
-    const result = await runMigrations({ url, command: 'up' });
-    assert.deepEqual(result.ran, []);
+    const first = await runMigrations({ url, dir: REAL_DIR, command: 'up' });
+    assert.deepEqual(first.ran, ['0001_audit_and_error_log']);
+    assert.deepEqual(await userTables(url), ['_meta', 'audit_log', 'error_log']);
+
+    const again = await runMigrations({ url, dir: REAL_DIR, command: 'up' });
+    assert.deepEqual(again.ran, []);
+    assert.deepEqual(
+      again.applied.map((a) => a.version),
+      ['0001'],
+    );
+
+    const down = await runMigrations({
+      url,
+      dir: REAL_DIR,
+      command: 'down',
+      steps: first.ran.length,
+    });
+    assert.deepEqual(down.applied, []);
     assert.deepEqual(await userTables(url), ['_meta']);
+    assert.equal(await publicFunctions(url), 0);
   });
 });
 
@@ -81,11 +111,7 @@ test('down returns an empty database to its starting point, and up works again',
       "select count(*)::int as n from information_schema.sequences where sequence_schema = 'public'",
     );
     assert.equal(sequences.rows[0].n, 0);
-    const functions = await query(
-      url,
-      "select count(*)::int as n from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'",
-    );
-    assert.equal(functions.rows[0].n, 0);
+    assert.equal(await publicFunctions(url), 0);
 
     const again = await runMigrations({ url, dir: FIXTURES, command: 'up' });
     assert.deepEqual(again.ran, ['0001_brands', '0002_audit_log']);
