@@ -8,8 +8,14 @@ import type { Transaction } from './transaction.js';
 import { UnitOfWork, UnitOfWorkInterceptor } from './unit-of-work.js';
 
 class ProbeRepository extends BaseRepository {
-  edit(tx: Transaction, id: string, version: number, changes: Record<string, unknown>) {
-    return this.updateVersioned(tx, 'probe_doc', id, version, changes);
+  edit(
+    tx: Transaction,
+    id: string,
+    version: number,
+    changes: Record<string, unknown>,
+    readable: readonly string[] = ['id', 'name', 'row_version'],
+  ) {
+    return this.updateVersioned(tx, 'probe_doc', id, version, changes, readable);
   }
 }
 
@@ -28,7 +34,7 @@ describe('UnitOfWork and BaseRepository.updateVersioned (integration, real Postg
     db = await setUpTestDatabase();
     uow = new UnitOfWork(db.prisma);
     await db.prisma.$executeRawUnsafe(
-      `create table probe_doc (id text primary key, name text not null, row_version integer not null default 1)`,
+      `create table probe_doc (id text primary key, name text not null, row_version integer not null default 1, hidden_note text not null default 'private')`,
     );
     await db.prisma.$executeRawUnsafe(`insert into probe_doc (id, name) values ('D1', 'first')`);
   });
@@ -101,6 +107,33 @@ describe('UnitOfWork and BaseRepository.updateVersioned (integration, real Postg
       `select name, row_version from probe_doc where id = 'D1'`,
     );
     expect(rows[0]).toEqual({ name: 'third', row_version: 3 });
+  });
+
+  it('a column outside readableColumns is absent from the 409 current and from the returned row', async () => {
+    const cols = ['id', 'name', 'row_version'];
+    const cur = (
+      await db.prisma.$queryRawUnsafe<{ row_version: number }[]>(
+        `select row_version from probe_doc where id = 'D1'`,
+      )
+    )[0]!.row_version;
+    const err = await uow
+      .run((tx) => repo.edit(tx, 'D1', cur - 1, { name: 'stale' }, cols))
+      .catch((e) => e);
+    expect(err.code).toBe('CONFLICT');
+    expect(err.details.current).not.toHaveProperty('hidden_note');
+    expect(Object.keys(err.details.current).sort()).toEqual(['id', 'name', 'row_version']);
+    const ok = await uow.run((tx) => repo.edit(tx, 'D1', cur, { name: 'visible' }, cols));
+    expect(ok).not.toHaveProperty('hidden_note');
+    expect(Object.keys(ok).sort()).toEqual(['id', 'name', 'row_version']);
+    await expect(uow.run((tx) => repo.edit(tx, 'D1', cur + 1, { name: 'x' }, []))).rejects.toThrow(
+      /readable columns/,
+    );
+    await expect(
+      uow.run((tx) => repo.edit(tx, 'D1', cur + 1, { name: 'x' }, ['*'])),
+    ).rejects.toThrow(/Invalid readable column name/);
+    await db.prisma.$executeRawUnsafe(
+      `update probe_doc set name = 'third', row_version = 3 where id = 'D1'`,
+    );
   });
 
   it('two writers with the same version: exactly one wins, the other gets CONFLICT', async () => {
