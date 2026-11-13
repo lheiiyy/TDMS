@@ -2,7 +2,14 @@
 
 The SQL files here are the single schema source (PLAN section 3). Prisma is only the query client: `apps/api/prisma/schema.prisma` is generated from a migrated database with `npm run db:pull -w apps/api` and is never used to change the schema.
 
-FS-03 shipped the tool; the tables arrive from FS-08 on, each slice with Leo's schema OK. `0001_audit_and_error_log` (FS-08 PR 1) creates `audit_log` (append-only, enforced by a trigger) and `error_log`; `0002_history_tables` (FS-08 PR 2) creates `status_history` and `record_history`, append-only the same way; `0003_settings_lookups_holidays` (PR 3) creates `settings` (insert-only), `lookups` and `holidays`.
+FS-03 shipped the tool; the tables arrive from FS-08 on, each slice with Leo's schema OK. `0001_audit_and_error_log` (FS-08 PR 1) creates `audit_log` (append-only, enforced by a trigger) and `error_log`; `0002_history_tables` (FS-08 PR 2) creates `status_history` and `record_history`, append-only the same way; `0003_settings_lookups_holidays` (PR 3) creates `settings` (insert-only), `lookups` and `holidays`; `0004_files_jobs` (PR 4) creates `files` (MUT), `jobs` and `job_schedule`.
+
+## Notes on `0004_files_jobs`
+
+- `jobs.id` and `job_schedule.id` are `bigint generated always as identity`, not FS-07 registry IDs: they are internal queue rows that users never see, the same named exception as `error_log` (Leo, issue #59). `files.id` keeps the registry format `FIL-000000`. The PR 5 schema lint lists `error_log`, `jobs` and `job_schedule` as named exceptions.
+- `jobs` and `job_schedule` have no field list in DATA-MODEL; the columns are the ones Leo confirmed in plan decision 1 of `docs/plan-fs-08.md`. `job_schedule` has one row per `job_type`.
+- `jobs_open_dedupe_unique` is a partial unique index: at most one Pending or Running job per `(type, dedupe_key)`; a Done or Failed job no longer blocks the key, and a job with no `dedupe_key` is never deduplicated.
+- `files.drive_file_id` is the private FileStore key (not null, unique); `files.sha256` is optional (a dagger field) and, when set, is 64 lower-case hex characters. These NOT NULL, UNIQUE and format rules are Code's reading of ENT-005, flagged for Leo in the plan.
 
 ## Notes on `0003_settings_lookups_holidays`
 
