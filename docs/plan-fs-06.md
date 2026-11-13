@@ -42,6 +42,6 @@ Readiness: repository, labels, CI, Node 22 and merge commits READY; database, ho
 
 ## Status
 
-Plan written 2026-11-13 by the Lead.
+Plan written 2026-11-13 by the Lead. Built 2026-11-13: tasks 3 and 5 share one commit (errors and envelope used to import each other; the shared constants now live in `codes.ts`); tests 64 pass in `packages/shared`.
 
-AWAITING APPROVAL
+APPROVED by lheiiyy on 2026-11-13

@@ -1,7 +1,7 @@
 // Error model (FS-06, port of archive/apps-script/src/core/errors.js; ARCHITECTURE §15, API-CONTRACT §4). Services throw an AppError; the controller turns it into a failure envelope.
 // Only a real AppError is trusted. Any other thrown value, including a plain Error that carries a `.code` (for example the date kernel
 // INVALID_DATE), becomes SERVER with the fixed generic message, so no internal text reaches the browser.
-import { DEFAULT_MESSAGES, ERROR_CODES } from './envelope.js';
+import { DEFAULT_MESSAGES, ERROR_CODES } from './codes.js';
 
 /** Which detail belongs to which code; anything else is dropped. */
 const DETAILS_FOR: Readonly<Record<string, readonly string[]>> = Object.freeze({
