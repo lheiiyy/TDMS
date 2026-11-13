@@ -253,6 +253,15 @@ export function msToTimestamp(ms: number): string {
   const mi = Math.floor((rest % 3600000) / 60000);
   const se = Math.floor((rest % 60000) / 1000);
   return (
-    fromDays(day) + 'T' + pad(h, 2) + ':' + pad(mi, 2) + ':' + pad(se, 2) + '.' + pad(rest % 1000, 3) + 'Z'
+    fromDays(day) +
+    'T' +
+    pad(h, 2) +
+    ':' +
+    pad(mi, 2) +
+    ':' +
+    pad(se, 2) +
+    '.' +
+    pad(rest % 1000, 3) +
+    'Z'
   );
 }

@@ -1,4 +1,3 @@
-
 // Date kernel (slice 1-001, TEST family PLAT). Pure civil-date arithmetic: yyyy-mm-dd strings in, strings out.
 // The Handover vectors are the Juan Luna trainee. Node's own Date is used here only as an oracle, never inside src/rules.
 import test from 'node:test';
@@ -16,9 +15,29 @@ function throwsCode(fn: () => unknown, code: string) {
 }
 
 test('validation: accepts real calendar dates and refuses everything else', () => {
-  for (const ok of ['2026-10-05', '2024-02-29', '2000-02-29', '1999-12-31', '2026-01-01']) assert.equal(D.isValidDate(ok), true, ok);
-  for (const bad of ['2026-02-30', '2025-02-29', '1900-02-29', '2026-13-01', '2026-00-10', '2026-10-00', '2026-10-32', '2026-1-05', '26-10-05',
-    '2026/10/05', ' 2026-10-05', '2026-10-05 ', '2026-10-05T00:00:00Z', '', 'today', null, undefined, 20261005, new Object()]) {
+  for (const ok of ['2026-10-05', '2024-02-29', '2000-02-29', '1999-12-31', '2026-01-01'])
+    assert.equal(D.isValidDate(ok), true, ok);
+  for (const bad of [
+    '2026-02-30',
+    '2025-02-29',
+    '1900-02-29',
+    '2026-13-01',
+    '2026-00-10',
+    '2026-10-00',
+    '2026-10-32',
+    '2026-1-05',
+    '26-10-05',
+    '2026/10/05',
+    ' 2026-10-05',
+    '2026-10-05 ',
+    '2026-10-05T00:00:00Z',
+    '',
+    'today',
+    null,
+    undefined,
+    20261005,
+    new Object(),
+  ]) {
     assert.equal(D.isValidDate(bad), false, String(bad));
   }
 });
@@ -105,9 +124,22 @@ test('working days: the weekday list is an input and holidays are excluded', () 
   assert.equal(D.isWorkingDay('2026-10-05', { workingWeekdays: MON_FRI, isHoliday: none }), true);
   assert.equal(D.isWorkingDay('2026-10-10', { workingWeekdays: MON_FRI, isHoliday: none }), false);
   assert.equal(D.isWorkingDay('2026-10-11', { workingWeekdays: MON_FRI, isHoliday: none }), false);
-  assert.equal(D.isWorkingDay('2026-10-10', { workingWeekdays: [1, 2, 3, 4, 5, 6], isHoliday: none }), true);
-  assert.equal(D.isWorkingDay('2026-10-05', { workingWeekdays: MON_FRI, isHoliday: (d: string) => d === '2026-10-05' }), false);
-  assert.equal(D.isWorkingDay('2026-10-05', { workingWeekdays: MON_FRI }), true, 'no holiday provider means no holidays');
+  assert.equal(
+    D.isWorkingDay('2026-10-10', { workingWeekdays: [1, 2, 3, 4, 5, 6], isHoliday: none }),
+    true,
+  );
+  assert.equal(
+    D.isWorkingDay('2026-10-05', {
+      workingWeekdays: MON_FRI,
+      isHoliday: (d: string) => d === '2026-10-05',
+    }),
+    false,
+  );
+  assert.equal(
+    D.isWorkingDay('2026-10-05', { workingWeekdays: MON_FRI }),
+    true,
+    'no holiday provider means no holidays',
+  );
 });
 
 test('addWorkingDays: zero returns the date, Friday + 1 is Monday, weekends skipped', () => {
@@ -130,8 +162,14 @@ test('addWorkingDays: holidays are skipped, including back-to-back and on a week
 });
 
 test('addWorkingDays: a six-day week and a single-day week follow the list', () => {
-  assert.equal(D.addWorkingDays('2026-10-09', 1, { workingWeekdays: [1, 2, 3, 4, 5, 6] }), '2026-10-10');
-  assert.equal(D.addWorkingDays('2026-10-09', 2, { workingWeekdays: [1, 2, 3, 4, 5, 6] }), '2026-10-12');
+  assert.equal(
+    D.addWorkingDays('2026-10-09', 1, { workingWeekdays: [1, 2, 3, 4, 5, 6] }),
+    '2026-10-10',
+  );
+  assert.equal(
+    D.addWorkingDays('2026-10-09', 2, { workingWeekdays: [1, 2, 3, 4, 5, 6] }),
+    '2026-10-12',
+  );
   assert.equal(D.addWorkingDays('2026-10-05', 2, { workingWeekdays: [1] }), '2026-10-19');
 });
 
@@ -139,13 +177,28 @@ test('working days refuse a bad weekday list, a bad count and a calendar with no
   throwsCode(() => D.addWorkingDays('2026-10-05', 1, {}), 'INVALID_ARGUMENT');
   throwsCode(() => D.addWorkingDays('2026-10-05', 1), 'INVALID_ARGUMENT');
   for (const bad of [[], [0], [8], [1, 1], ['1'], [1.5], 'MTWTF', null]) {
-    throwsCode(() => D.addWorkingDays('2026-10-05', 1, { workingWeekdays: bad }), 'INVALID_ARGUMENT');
+    throwsCode(
+      () => D.addWorkingDays('2026-10-05', 1, { workingWeekdays: bad }),
+      'INVALID_ARGUMENT',
+    );
     throwsCode(() => D.isWorkingDay('2026-10-05', { workingWeekdays: bad }), 'INVALID_ARGUMENT');
   }
-  throwsCode(() => D.addWorkingDays('2026-10-05', -1, { workingWeekdays: MON_FRI }), 'INVALID_ARGUMENT');
-  throwsCode(() => D.addWorkingDays('2026-10-05', 1.5, { workingWeekdays: MON_FRI }), 'INVALID_ARGUMENT');
-  throwsCode(() => D.addWorkingDays('2026-10-05', 1, { workingWeekdays: MON_FRI, isHoliday: 'x' }), 'INVALID_ARGUMENT');
-  throwsCode(() => D.addWorkingDays('2026-10-05', 1, { workingWeekdays: MON_FRI, isHoliday: () => true }), 'NO_WORKING_DAY');
+  throwsCode(
+    () => D.addWorkingDays('2026-10-05', -1, { workingWeekdays: MON_FRI }),
+    'INVALID_ARGUMENT',
+  );
+  throwsCode(
+    () => D.addWorkingDays('2026-10-05', 1.5, { workingWeekdays: MON_FRI }),
+    'INVALID_ARGUMENT',
+  );
+  throwsCode(
+    () => D.addWorkingDays('2026-10-05', 1, { workingWeekdays: MON_FRI, isHoliday: 'x' }),
+    'INVALID_ARGUMENT',
+  );
+  throwsCode(
+    () => D.addWorkingDays('2026-10-05', 1, { workingWeekdays: MON_FRI, isHoliday: () => true }),
+    'NO_WORKING_DAY',
+  );
 });
 
 test('businessDate: reads today from the Clock port and refuses an invalid answer', () => {
@@ -158,8 +211,19 @@ test('businessDate: reads today from the Clock port and refuses an invalid answe
 test('timestamps: strict ISO-8601 UTC, parsed and formatted without Date', () => {
   assert.equal(D.isValidTimestamp('2026-10-17T03:25:10.964Z'), true);
   assert.equal(D.isValidTimestamp('2024-02-29T23:59:59.999Z'), true);
-  for (const bad of ['2026-10-17T03:25:10Z', '2026-10-17T03:25:10.964+08:00', '2026-10-17 03:25:10.964Z', '2026-10-17T24:00:00.000Z',
-    '2026-10-17T03:60:00.000Z', '2026-10-17T03:00:60.000Z', '2026-02-30T03:00:00.000Z', '2026-10-17', '', null, 5]) {
+  for (const bad of [
+    '2026-10-17T03:25:10Z',
+    '2026-10-17T03:25:10.964+08:00',
+    '2026-10-17 03:25:10.964Z',
+    '2026-10-17T24:00:00.000Z',
+    '2026-10-17T03:60:00.000Z',
+    '2026-10-17T03:00:60.000Z',
+    '2026-02-30T03:00:00.000Z',
+    '2026-10-17',
+    '',
+    null,
+    5,
+  ]) {
     assert.equal(D.isValidTimestamp(bad), false, String(bad));
   }
   assert.equal(D.timestampToMs('1970-01-01T00:00:00.000Z'), 0);
@@ -183,9 +247,15 @@ test('oracle: every day from 1900 to 2100 agrees with the platform Date (weekday
     assert.equal(D.weekday(iso), expectedWeekday, iso);
     const plus = new Date(ms + (i + 45) * 86400000).toISOString().slice(0, 10);
     assert.equal(D.addDays(iso, 45), plus, iso);
-    const eom = new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
+    const eom = new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 0))
+      .toISOString()
+      .slice(0, 10);
     assert.equal(D.endOfMonth(iso), eom, iso);
-    assert.equal(D.msToTimestamp(D.timestampToMs(iso + 'T12:34:56.789Z')), iso + 'T12:34:56.789Z', iso);
+    assert.equal(
+      D.msToTimestamp(D.timestampToMs(iso + 'T12:34:56.789Z')),
+      iso + 'T12:34:56.789Z',
+      iso,
+    );
     assert.equal(D.timestampToMs(iso + 'T12:34:56.789Z'), at.getTime() + 45296789, iso);
   }
 });
