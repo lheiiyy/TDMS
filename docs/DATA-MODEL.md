@@ -53,6 +53,8 @@ Marks: unmarked = stated in an approved source or a direct consequence of it · 
 | History row | `HIS-` + sequence | Component | `CMP-` |
 | All others | prefix **†** per entity below | | |
 
+**Named exceptions (Leo, issue #59):** `error_log`, `jobs` and `job_schedule` are internal log and queue tables that users never see. Their `id` is a database identity (`bigint generated always as identity`), not a registry ID, so they have no prefix.
+
 Year digits derive from the record date, never hard-coded (§8). Counters live in `id_counters` (SYS), allocated under lock.
 
 ## 3. History and audit architecture
