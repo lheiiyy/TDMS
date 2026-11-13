@@ -48,4 +48,6 @@ Owner checklist: (1) reply `APPROVED` or `REVISE: <notes>`; (2) after Code's res
 
 Plan written 2026-11-13 by the Lead; revised 2026-11-13 (round 1) for the D083 line check. Assumption: D084 is the next free number (D083 is the last row; the table says "continue from D084").
 
-AWAITING APPROVAL
+Built 2026-11-13 by Code (T1 to T4, one commit each). Results: `npm test` exit 0; JSON valid and `config.load` returns `merge_phrase` None; `git diff` of the JSON is one line. Deviation: CLAUDE.md changed 4 lines, not 3, because the "Inside a slice" bullet (line 27) also stated the D073 phrase rule and would contradict D084.
+
+APPROVED by Leo on 2026-11-13
