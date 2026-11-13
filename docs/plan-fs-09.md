@@ -89,6 +89,7 @@ APPROVED by Leo on 2026-11-13
 
 ## Status
 
-- PR 1 (id_counters and allocator): built on `claude/fs-09`; in review. PR 2 to 4 not started (each waits for the previous merge).
+- PR 1 (id_counters and allocator): merged (#67, 01a8b3b).
+- PR 2 (unit of work, row_version conflict): built on `claude/fs-09-uow`; in review. `npm test` 87/87, `npm run test:db` 113/113, lint, typecheck, lint:layers pass. The 409 reply is done in the all-exceptions filter (no AppError-to-HTTP mapping existed); only CONFLICT is mapped, other codes join with their slices. PR 2 to 4 not started (each waits for the previous merge).
 - Decision: `apps/api/prisma/schema.prisma` has no models (the file is generator and datasource only; models come from `db:pull`), so there is nothing to regenerate; the allocator uses raw SQL in the repository.
 - Test results (PR 1, local Postgres 16): `npm test` pass; `npm run test:db` pass for the api suites (105 tests); lint, typecheck, lint:layers pass; migrate up, second up (no-op), down, up pass.

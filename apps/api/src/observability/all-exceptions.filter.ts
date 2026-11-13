@@ -1,5 +1,6 @@
 import { Catch, HttpException, type ArgumentsHost } from '@nestjs/common';
 import { BaseExceptionFilter } from '@nestjs/core';
+import { envelope, errors } from '@tdms/shared';
 import { ErrorLogWriter, type ErrorLogEntry } from '../database/error-log.writer.js';
 import { buildErrorLogEntry, errorClassOf, routeOf } from './error-log-entry.js';
 import { JsonLogger } from './json-logger.js';
@@ -35,7 +36,12 @@ export class AllExceptionsFilter extends BaseExceptionFilter {
 
   override catch(exception: unknown, host: ArgumentsHost): void {
     const req = host.switchToHttp().getRequest<HttpRequestLike>();
-    const status = exception instanceof HttpException ? exception.getStatus() : 500;
+    const isConflict = exception instanceof errors.AppError && exception.code === 'CONFLICT';
+    const status = isConflict
+      ? 409
+      : exception instanceof HttpException
+        ? exception.getStatus()
+        : 500;
     const requestId = currentRequestId();
     const url = req.originalUrl ?? req.url ?? '';
     log.write(status >= 500 ? 'error' : 'warn', {
@@ -46,8 +52,9 @@ export class AllExceptionsFilter extends BaseExceptionFilter {
       status,
       errorClass: errorClassOf(exception),
     });
+    if (isConflict) this.replyConflict(exception, host, requestId);
     if (!recordsErrorLog(status)) {
-      super.catch(exception, host);
+      if (!isConflict) super.catch(exception, host);
       return;
     }
     const entry = buildErrorLogEntry({
@@ -59,8 +66,24 @@ export class AllExceptionsFilter extends BaseExceptionFilter {
       durationMs: currentRequestDurationMs(),
       environment: process.env.NODE_ENV || 'development',
     });
-    super.catch(exception, host);
+    if (!isConflict) super.catch(exception, host);
     this.record(entry);
+  }
+
+  /** A stale write (row_version) answers 409 with the failure envelope and the current record (FS-09). */
+  private replyConflict(exception: unknown, host: ArgumentsHost, requestId: string | undefined) {
+    const now = new Date().toISOString();
+    const body = envelope.fromError(exception, {
+      requestId: requestId ?? 'unknown',
+      serverTime: now,
+      serverDate: now.slice(0, 10),
+      build: process.env.BUILD_ID ?? 'dev',
+    });
+    host
+      .switchToHttp()
+      .getResponse<{ status(n: number): { json(b: unknown): void } }>()
+      .status(409)
+      .json(body);
   }
 
   private record(entry: ErrorLogEntry): void {
