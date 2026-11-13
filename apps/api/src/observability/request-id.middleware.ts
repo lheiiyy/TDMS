@@ -38,5 +38,5 @@ export function requestIdMiddleware(
       durationMs: Math.round(durationMs * 10) / 10,
     });
   });
-  runWithRequestId(requestId, next);
+  runWithRequestId(requestId, next, started);
 }
