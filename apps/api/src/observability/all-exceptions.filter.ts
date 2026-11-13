@@ -27,7 +27,8 @@ export class AllExceptionsFilter extends BaseExceptionFilter {
       method: req.method,
       path: (req.originalUrl ?? req.url ?? '').split('?')[0],
       status,
-      errorClass: (exception as { constructor?: { name?: string } })?.constructor?.name ?? 'Unknown',
+      errorClass:
+        (exception as { constructor?: { name?: string } })?.constructor?.name ?? 'Unknown',
     });
     super.catch(exception, host);
   }

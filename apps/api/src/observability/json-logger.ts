@@ -23,9 +23,9 @@ export class JsonLogger implements LoggerService {
     const safe = redact(fields) as Record<string, unknown>;
     const requestId = (fields.requestId as string | undefined) ?? currentRequestId();
     const line: Record<string, unknown> = {
+      ...safe,
       ts: new Date().toISOString(),
       level: LEVEL_NAME[level],
-      ...safe,
     };
     if (requestId !== undefined) line.requestId = requestId;
     process.stdout.write(`${JSON.stringify(line)}\n`);
@@ -39,12 +39,15 @@ export class JsonLogger implements LoggerService {
       fields.msg = 'error';
       fields.errorClass = message.constructor.name;
     } else {
+      // Callers must pass constant messages: a plain string msg is NOT redacted (only keys are).
       fields.msg = String(message);
     }
     for (const p of params) {
       if (p !== null && typeof p === 'object' && !Array.isArray(p)) Object.assign(fields, p);
     }
-    const context = [...params].reverse().find((p): p is string => typeof p === 'string' && !p.includes('\n'));
+    const context = [...params]
+      .reverse()
+      .find((p): p is string => typeof p === 'string' && !p.includes('\n'));
     if (context !== undefined && fields.context === undefined) fields.context = context;
     if (fields.msg === undefined) fields.msg = 'log';
     this.write(level, fields);

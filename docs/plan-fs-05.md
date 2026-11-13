@@ -75,4 +75,4 @@ APPROVED by Leo on 2026-11-13 (issue #57; proxy note applied: the error class is
 
 - Built on `claude/fs-05` (tasks T1 to T5, one commit each, plus a layer fix). Status: ready for review.
 - Decision made while building: `/ready` goes controller, `ReadinessService` (timeout, logging), `ReadinessRepository` (`select 1`), because `lint:layers` forbids a controller reaching a repository. Both new files are inside `apps/api/`.
-- Tests: `npm test` exit 0 (api 48 tests, shared 75); `npm run test:db` exit 0 against a local Postgres 16 (5 tests, including `readiness.int.spec.ts`: 200 when up, 503 on a closed port); `npm run lint`, `typecheck` and `lint:layers` pass.
+- Tests: `npm test` exit 0 (api 48 tests, shared 75); `npm run test:db` exit 0 against a local Postgres 16 (5 tests, including `readiness.int.spec.ts`: 200 when up, 503 on a closed port); `npm run lint` failed on Prettier in round 1 and passes after the round-1 fix; `typecheck` and `lint:layers` pass.

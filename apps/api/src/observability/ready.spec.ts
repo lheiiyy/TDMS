@@ -5,9 +5,7 @@ import { AppModule } from '../app.module.js';
 import { ReadinessRepository } from '../database/readiness.repository.js';
 import { configureApp } from './configure-app.js';
 
-async function start(
-  check: () => Promise<void>,
-): Promise<{ app: INestApplication; base: string }> {
+async function start(check: () => Promise<void>): Promise<{ app: INestApplication; base: string }> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(ReadinessRepository)
     .useValue({ check })

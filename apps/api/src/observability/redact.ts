@@ -12,15 +12,14 @@ const SENSITIVE_KEY_PARTS = [
   'cookie',
   'authorization',
   'apikey',
-  'api_key',
   'session',
   'name',
   'mobile',
   'phone',
   'birth',
   'dob',
-  'employee_no',
-  'emp_no',
+  'employeeno',
+  'empno',
   'email',
   'address',
 ];
@@ -28,7 +27,8 @@ const SENSITIVE_KEY_PARTS = [
 const MAX_DEPTH = 8;
 
 function isSensitiveKey(key: string): boolean {
-  const lower = key.toLowerCase();
+  // Strip "_" and "-" so employee_no, employee-no and employeeNo all match the same part.
+  const lower = key.toLowerCase().replace(/[_-]/g, '');
   return SENSITIVE_KEY_PARTS.some((part) => lower.includes(part));
 }
 

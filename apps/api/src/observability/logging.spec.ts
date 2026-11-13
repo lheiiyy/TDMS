@@ -4,7 +4,7 @@ import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
 import { AppModule } from '../app.module.js';
 import { configureApp } from './configure-app.js';
-import { captureStdout } from './capture-stdout.js';
+import { captureStdout } from '../test-support/capture-stdout.js';
 
 @Controller('probe')
 class ProbeController {
@@ -117,7 +117,9 @@ describe('structured logs and request id (HTTP)', () => {
   });
 
   it('logs a failed request as a structured error with its request id and no message text', async () => {
-    const res = await fetch(`${base}/probe/boom`, { headers: { 'x-request-id': 'trace-req-0004' } });
+    const res = await fetch(`${base}/probe/boom`, {
+      headers: { 'x-request-id': 'trace-req-0004' },
+    });
     expect(res.status).toBe(500);
     expect(res.headers.get('x-request-id')).toBe('trace-req-0004');
     const err = cap.lines().find((l) => l.level === 'error' && l.requestId === 'trace-req-0004');
