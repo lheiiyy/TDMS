@@ -8,7 +8,7 @@ import { setUpTestDatabase, type TestDatabase } from '../test-support/test-datab
 
 /** Named exceptions (Leo, issue #59): identity ids, not registry IDs. */
 const IDENTITY_TABLES = ['error_log', 'jobs', 'job_schedule'];
-/** Tables of the MUT profile (DATA-MODEL §1.1): they carry row_version. */
+/** Tables that carry row_version: the MUT profile (DATA-MODEL §1.1) plus `jobs`, which is APP-like (plan FS-08) but versioned. */
 const MUT_TABLES = ['files', 'holidays', 'job_schedule', 'jobs', 'lookups'];
 /** Append-only tables: UPDATE, DELETE and TRUNCATE are rejected by a trigger. */
 const APPEND_ONLY_TABLES = ['audit_log', 'record_history', 'settings', 'status_history'];
@@ -193,7 +193,7 @@ describe('schema lint (integration, real PostgreSQL)', () => {
     const found = await q<{ r: string }>(
       `select table_name || '.' || column_name as r from information_schema.columns
        where table_schema = 'public' and table_name <> '_meta'
-         and column_name in ('created_by', 'updated_by', 'uploaded_by', 'set_by', 'user_id') order by 1`,
+         and (column_name = 'user_id' or column_name like '%\\_by') order by 1`,
     );
     expect(found.map((x) => x.r)).toEqual([...PENDING_FK].sort());
   });
