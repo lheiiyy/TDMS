@@ -55,6 +55,17 @@ Marks: unmarked = stated in an approved source or a direct consequence of it · 
 
 **Named exceptions (Leo, issue #59):** `error_log`, `jobs` and `job_schedule` are internal log and queue tables that users never see. Their `id` is a database identity (`bigint generated always as identity`), not a registry ID, so they have no prefix.
 
+**Widths decided on issue #55 (FS-07, copied here by FS-08).** The widths above that §2 states stay as written. Every other prefix, including each † prefix, has the width in this table; the code registry (`packages/shared/src/ids.ts`) is the same list and the schema lint test (FS-08) checks each table's `id` CHECK against it. A counter that does not fit its width is a VALIDATION error, never a silent wrap.
+
+| Format | Width | Prefixes |
+| --- | --- | --- |
+| `XXX-yyyy-0000` | 4 digits | `UNF-`, `MEM-` |
+| `XXX-0000` | 4 digits | `BRD-`, `REG-`, `POS-`, `STN-`, `PRG-`, `LKP-`, `CMP-` |
+| `XXX-000000` | 6 digits | `AIL-`, `APR-`, `ASG-`, `CCA-`, `CFB-`, `CFP-`, `COF-`, `CSR-`, `EML-`, `ETI-`, `ETK-`, `FAQ-`, `HOL-`, `IMP-`, `IMR-`, `KRA-`, `KTG-`, `LMQ-`, `MCL-`, `MSN-`, `MTP-`, `NTF-`, `PAL-`, `PLN-`, `RAQ-`, `RCB-`, `RCT-`, `RES-`, `RPM-`, `SAT-`, `SCM-`, `SET-`, `SFA-`, `SPB-`, `SPL-`, `TAT-`, `TDU-`, `TLO-`, `TLX-`, `UBR-`, `ULC-`, `VFT-`, `VOF-` |
+| `XXX-00000000` | 8 digits | `HIS-` |
+
+**Volume check (FS-08).** `AUD-000000` holds 999,999 rows. The audit log writes one row per authenticated action; the archive rule (a yearly archive once the table passes about 50,000 rows) keeps the live table well below the limit, so 6 digits are enough and no change is proposed. `DLG-0000` holds 9,999 delegations; delegations are created by hand for leave cover, so 4 digits are enough for the lifetime of the system. Neither width needs to change.
+
 Year digits derive from the record date, never hard-coded (§8). Counters live in `id_counters` (SYS), allocated under lock.
 
 ## 3. History and audit architecture

@@ -77,4 +77,10 @@ Risk: high
 CI required: yes
 Files in scope: db/migrations/, apps/api/src/, docs/DATA-MODEL.md, docs/plan-fs-08.md, docs/PROJECT-STATE.md, docs/CHANGELOG.md
 
-AWAITING APPROVAL
+APPROVED by Leo on 2026-11-13
+
+## Status
+
+- PR 1 to PR 4 merged by Leo (#61 to #64 range; see issue #59). PR 5 (schema lint and docs) built on `claude/fs-08-lint`, awaiting review and Leo's Merge tap.
+- Decisions: `error_log`, `jobs` and `job_schedule` are named identity exceptions in the lint (Leo, issue #59); `error_log.user_id` is on the pending-FK list (found by the lint itself).
+- AUD and DLG volume check: 6 digits (999,999) and 4 digits (9,999) are enough; no change.
