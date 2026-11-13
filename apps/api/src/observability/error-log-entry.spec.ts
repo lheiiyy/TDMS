@@ -91,6 +91,24 @@ describe('error_log entry (privacy rules)', () => {
     });
   });
 
+  it('never stores a CONFLICT current record: free text such as remarks is dropped, row_version kept', () => {
+    const thrown = errors.conflict({
+      id: 'EMP-1',
+      remarks: 'free text remark seed',
+      row_version: 4,
+    });
+    const e = buildErrorLogEntry({ ...base, httpStatus: 409, thrown });
+    expect(e.payload).not.toContain('free text remark seed');
+    expect(JSON.parse(e.payload!)).toEqual({ row_version: 4 });
+    const bare = errors.conflict({ remarks: 'only remarks seed' });
+    expect(buildErrorLogEntry({ ...base, httpStatus: 409, thrown: bare }).payload).toBeNull();
+  });
+
+  it('a message line that starts with "at " is not taken as a stack frame', () => {
+    const stack = trimStack('Error: x\nat leaked line\n    at fn (/app/a.js:1:2)');
+    expect(stack).toBe('at fn (/app/a.js:1:2)');
+  });
+
   it('caps the payload at 50,000 characters', () => {
     const thrown = errors.validation({ list: 'v'.repeat(60000) });
     const e = buildErrorLogEntry({ ...base, httpStatus: 400, thrown });
