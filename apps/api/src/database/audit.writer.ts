@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { errors } from '@tdms/shared';
-import type { Prisma } from '../generated/client.js';
+import { assertTransaction, type Transaction } from './transaction.js';
+
+export type { Transaction };
 
 /**
  * Actions that always need a written reason (PERMISSIONS AR-11, ARCHITECTURE §8, CONFIGURATION A2).
@@ -32,9 +34,6 @@ export interface AuditEntry {
   reason?: string | null;
 }
 
-/** The transaction client handed to the callback of prisma.$transaction(async (tx) => ...). */
-export type Transaction = Prisma.TransactionClient;
-
 const REASON_REQUIRED = 'A reason is required for this action.';
 
 function json(value: unknown): string | null {
@@ -49,11 +48,7 @@ function json(value: unknown): string | null {
 @Injectable()
 export class AuditWriter {
   async write(tx: Transaction, entry: AuditEntry): Promise<void> {
-    if (typeof (tx as { $connect?: unknown }).$connect === 'function') {
-      // Only the root client has $connect (Prisma hides it on a transaction client). The root
-      // client would commit the audit row on its own, outside the business transaction.
-      throw new Error('AuditWriter.write needs the transaction client of prisma.$transaction');
-    }
+    assertTransaction(tx, 'AuditWriter.write');
     if (isSensitiveAction(entry.action) && !entry.reason?.trim()) {
       throw errors.validation(
         [{ path: 'reason', code: 'REQUIRED', message: 'Required.' }],

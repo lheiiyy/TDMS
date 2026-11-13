@@ -58,14 +58,20 @@ const publicFunctions = async (url) =>
 test('the real db/migrations: up from empty, a second up is a no-op, down returns to empty', async () => {
   await withEmptyDatabase(async (url) => {
     const first = await runMigrations({ url, dir: REAL_DIR, command: 'up' });
-    assert.deepEqual(first.ran, ['0001_audit_and_error_log']);
-    assert.deepEqual(await userTables(url), ['_meta', 'audit_log', 'error_log']);
+    assert.deepEqual(first.ran, ['0001_audit_and_error_log', '0002_history_tables']);
+    assert.deepEqual(await userTables(url), [
+      '_meta',
+      'audit_log',
+      'error_log',
+      'record_history',
+      'status_history',
+    ]);
 
     const again = await runMigrations({ url, dir: REAL_DIR, command: 'up' });
     assert.deepEqual(again.ran, []);
     assert.deepEqual(
       again.applied.map((a) => a.version),
-      ['0001'],
+      ['0001', '0002'],
     );
 
     const down = await runMigrations({
