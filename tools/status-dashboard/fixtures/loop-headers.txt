@@ -1,0 +1,4 @@
+<!-- loop:v1 from=lead type=plan phase=1 turn=2 -->
+<!-- loop:v1 from=code type=result phase=2 pr=48 head=0123abcd0123abcd0123abcd0123abcd0123abcd turn=3 -->
+<!-- loop:v1 from=lead type=verdict phase=2 pr=48 head=0123abcd0123abcd0123abcd0123abcd0123abcd verdict=approved turn=4 -->
+<!-- loop:v1 from=code type=question phase=2 turn=5 -->

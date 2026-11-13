@@ -1,0 +1,56 @@
+[
+  {
+    "number": 46,
+    "title": "docs-sync",
+    "merged_at": "2026-11-11T08:00:00Z",
+    "base": { "ref": "main" }
+  },
+  {
+    "number": 37,
+    "title": "feat: FS-03 CI, local Postgres, migration runner, DB test harness, layer lint",
+    "merged_at": "2026-11-07T10:00:00Z",
+    "base": { "ref": "main" }
+  },
+  {
+    "number": 35,
+    "title": "feat: FS-02 monorepo scaffold (api /health, web hello page, shared)",
+    "merged_at": "2026-11-07T09:00:00Z",
+    "base": { "ref": "main" }
+  },
+  {
+    "number": 34,
+    "title": "chore: FS-01 archive Apps Script code to archive/apps-script",
+    "merged_at": "2026-11-07T08:00:00Z",
+    "base": { "ref": "main" }
+  },
+  {
+    "number": 33,
+    "title": "docs: FS-00b plan gap pass (PLAN v0.2, FS-01..FS-41)",
+    "merged_at": "2026-11-07T07:00:00Z",
+    "base": { "ref": "main" }
+  },
+  {
+    "number": 32,
+    "title": "docs: FS-00 drop Apps Script, go full stack (ADRs + PLAN)",
+    "merged_at": "2026-11-06T07:00:00Z",
+    "base": { "ref": "main" }
+  },
+  {
+    "number": 50,
+    "title": "feat: FS-09 closed without merge",
+    "merged_at": null,
+    "base": { "ref": "main" }
+  },
+  {
+    "number": 51,
+    "title": "feat: FS-06 merged into another branch",
+    "merged_at": "2026-11-12T01:00:00Z",
+    "base": { "ref": "claude/other" }
+  },
+  {
+    "number": 52,
+    "title": "feat: add FS-07 later in the title",
+    "merged_at": "2026-11-12T02:00:00Z",
+    "base": { "ref": "main" }
+  }
+]
