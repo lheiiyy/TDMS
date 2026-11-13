@@ -11,8 +11,8 @@ Out of scope: the loop scripts, workflows, `risk_paths`, any code, and every oth
 ## Tasks
 
 1. Code sets `"merge_phrase": null` in `.github/github-loop.json` and changes nothing else in the file. Check: the JSON parses (`python3 -m json.tool`), the loop's config loader (`python3 .claude/skills/github-loop/scripts/config.py`) accepts it, and `git diff` of the file is one line.
-2. Code adds D084 to `docs/DECISIONS.md` (table row after D083, a full entry after D080's, and the "New decisions continue from" line moved to D085), amending D073: a Risk: normal PR is merged by Code (merge commit, never squash) after the Lead's APPROVED verdict on the exact head, green CI and every `merge-check` gate; no owner phrase is needed. A Risk: high PR waits for Leo's own Merge tap. Leo's Claude proxy session audits every plan and PR and may post APPROVED, REVISE or CONTINUE; it never merges. Leo restores the phrase at any time by setting `merge_phrase` back to `"OK i-merge #{n}"`. Check: the entry exists and cites D073.
-3. Code updates only the three D073 lines of `CLAUDE.md` (the "Working with Leo" merge bullet, the "Builder merges on Leo's word (D073)" bullet in Batch approval, and the Autopilot loop paragraph) to match D084. Every other rule stays, including: never push to `main`, merge commit only, no merge of a PR touching the LIVE deploy without a dated backup, Risk: high merged by Leo. Check: `git diff CLAUDE.md` touches only those three lines.
+2. Code adds D084 to `docs/DECISIONS.md` (table row after D083, a full entry after D080's, and the "New decisions continue from" line moved to D085), amending D073: a Risk: normal PR is merged by Code (merge commit, never squash) after the Lead's APPROVED verdict on the exact head, green CI and every `merge-check` gate; no owner phrase is needed. Because `merge-check` does not enforce the D083 cross-audit lines, D084 also says: before merging a Risk: normal PR, Code confirms that its own phase 2 result carries `Plan check: N of N request items covered` and that the Lead's verdict on the exact head carries `Request check: N of N items done`; if either is missing or short, Code posts a CONTINUE question and does not merge. A Risk: high PR waits for Leo's own Merge tap. Leo's Claude proxy session audits every plan and PR and may post APPROVED, REVISE or CONTINUE; it never merges. Leo restores the phrase at any time by setting `merge_phrase` back to `"OK i-merge #{n}"`. Check: the entry exists and cites D073.
+3. Code updates only the three D073 lines of `CLAUDE.md` (the "Working with Leo" merge bullet, the "Builder merges on Leo's word (D073)" bullet in Batch approval, and the Autopilot loop paragraph) to match D084, including the same D083 line check before a normal-risk merge (Plan check and Request check, N of N; otherwise a CONTINUE question and no merge). Every other rule stays, including: never push to `main`, merge commit only, no merge of a PR touching the LIVE deploy without a dated backup, Risk: high merged by Leo. Check: `git diff CLAUDE.md` touches only those three lines.
 4. Code records the slice in `docs/PROJECT-STATE.md` and `docs/CHANGELOG.md` (one entry each, next free number v0.51 unless another entry landed first). Check: one added entry in each.
 
 Model plan: build sonnet (docs and one JSON key, no code); review opus (hard stop: risk paths `.github/**` and `CLAUDE.md`); fix sonnet, opus on a second attempt.
@@ -40,12 +40,12 @@ Model plan: build sonnet (docs and one JSON key, no code); review opus (hard sto
 |---|---|---|
 | Repository access, labels, loop skill, CI workflows, merge method | READY | readiness.py, 2026-11-13 |
 | Rulesets / branch protection | UNVERIFIED | private repo on free plan; `loop_gh.py merge` is the only gate, which is why the gates must stay |
-| Merge gate | NEEDS SETUP | after this merges, the phrase gate is off; confirm `merge-check` still enforces verdict head, green CI, Request check N of N |
+| Merge gate | NEEDS SETUP | after this merges, the phrase gate is off; `merge-check` enforces verdict head, green CI, scope and commit refs only. `Plan check` and `Request check` (D083) are enforced by instruction only (D084 and CLAUDE.md), not by `merge-check` |
 
 Owner checklist: (1) reply `APPROVED` or `REVISE: <notes>`; (2) after Code's result and the Opus verdict, run your proxy audit; (3) tap Merge on the PR and reply `CONTINUE: merged`.
 
 ## Status
 
-Plan written 2026-11-13 by the Lead. Assumption: D084 is the next free number (D083 is the last row; the table says "continue from D084").
+Plan written 2026-11-13 by the Lead; revised 2026-11-13 (round 1) for the D083 line check. Assumption: D084 is the next free number (D083 is the last row; the table says "continue from D084").
 
 AWAITING APPROVAL
