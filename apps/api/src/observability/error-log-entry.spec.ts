@@ -2,6 +2,7 @@ import { errors } from '@tdms/shared';
 import {
   buildErrorLogEntry,
   MESSAGE_MAX_CHARS,
+  PAYLOAD_MAX_CHARS,
   STACK_MAX_CHARS,
   STACK_MAX_FRAMES,
   trimStack,
@@ -69,7 +70,26 @@ describe('error_log entry (privacy rules)', () => {
     expect(buildErrorLogEntry({ ...base, httpStatus: 404, thrown: notFound }).code).toBeNull();
   });
 
-  it('redacts the AppError details with the FS-05 redact(): password, token and mobile never stored', () => {
+  it('keeps only field names and field codes from a validation error: values and messages never stored', () => {
+    const thrown = errors.validation([
+      { path: 'mobile', code: 'FORMAT', message: 'Bad 09171234567', value: '09171234567' },
+      { path: 'password', code: 'REQUIRED', message: 'P@ssw0rd-seed' },
+      { path: 'position', code: 'UNKNOWN_FIELD', message: 'Unknown field.', token: 'tok-seed' },
+    ]);
+    const e = buildErrorLogEntry({ ...base, httpStatus: 400, thrown });
+    for (const seed of ['P@ssw0rd-seed', 'tok-seed', '09171234567', 'Bad', 'Unknown field.']) {
+      expect(e.payload).not.toContain(seed);
+    }
+    expect(JSON.parse(e.payload!)).toEqual({
+      fields: [
+        { path: 'mobile', code: 'FORMAT' },
+        { path: 'password', code: 'REQUIRED' },
+        { path: 'position', code: 'UNKNOWN_FIELD' },
+      ],
+    });
+  });
+
+  it('an object-shaped field list keeps the field names only: password, token and mobile values never stored', () => {
     const thrown = errors.validation({
       password: 'P@ssw0rd-seed',
       token: 'tok-seed',
@@ -77,28 +97,56 @@ describe('error_log entry (privacy rules)', () => {
       position: 'POS-0001',
     });
     const e = buildErrorLogEntry({ ...base, httpStatus: 400, thrown });
-    expect(e.payload).not.toBeNull();
-    for (const seed of ['P@ssw0rd-seed', 'tok-seed', '09171234567']) {
+    for (const seed of ['P@ssw0rd-seed', 'tok-seed', '09171234567', 'POS-0001']) {
       expect(e.payload).not.toContain(seed);
     }
     expect(JSON.parse(e.payload!)).toEqual({
-      fields: {
-        password: '[REDACTED]',
-        token: '[REDACTED]',
-        mobile: '[REDACTED]',
-        position: 'POS-0001',
-      },
+      fields: [
+        { path: 'password', code: null },
+        { path: 'token', code: null },
+        { path: 'mobile', code: null },
+        { path: 'position', code: null },
+      ],
     });
   });
 
-  it('never stores a CONFLICT current record: free text such as remarks is dropped, row_version kept', () => {
+  it('drops an unknown detail key: a mobile number under it is not stored', () => {
+    const thrown = new errors.AppError('BLOCKED_BY_RULE', 'Blocked.', {
+      rule_id: 'RULE-065',
+      contact: '09171234567',
+      note: { reach_at: '+63 917 123 4567' },
+    });
+    const e = buildErrorLogEntry({ ...base, httpStatus: 409, thrown });
+    expect(e.payload).not.toContain('09171234567');
+    expect(e.payload).not.toContain('917 123 4567');
+    expect(JSON.parse(e.payload!)).toEqual({ rule_id: 'RULE-065' });
+    const onlyUnknown = new errors.AppError('SERVER', 'x', { contact: '09171234567' });
+    expect(buildErrorLogEntry({ ...base, thrown: onlyUnknown }).payload).toBeNull();
+  });
+
+  it('keeps entity and record IDs only when they are valid registry IDs', () => {
+    const thrown = new errors.AppError('NOT_FOUND', 'x', {
+      entity_id: 'AUD-000001',
+      record_id: 'Juan Luna 09171234567',
+    });
+    const e = buildErrorLogEntry({ ...base, httpStatus: 409, thrown });
+    expect(JSON.parse(e.payload!)).toEqual({ entity_id: 'AUD-000001' });
+  });
+
+  it('a CONFLICT current record holding a name, mobile and birth date leaves only its row_version', () => {
     const thrown = errors.conflict({
       id: 'EMP-1',
+      full_name: 'Juan Luna',
+      first_name: 'Juan',
+      mobile: '09171234567',
+      birth_date: '1990-05-17',
       remarks: 'free text remark seed',
       row_version: 4,
     });
     const e = buildErrorLogEntry({ ...base, httpStatus: 409, thrown });
-    expect(e.payload).not.toContain('free text remark seed');
+    for (const seed of ['Juan', 'Luna', '09171234567', '1990-05-17', 'free text remark seed']) {
+      expect(e.payload).not.toContain(seed);
+    }
     expect(JSON.parse(e.payload!)).toEqual({ row_version: 4 });
     const bare = errors.conflict({ remarks: 'only remarks seed' });
     expect(buildErrorLogEntry({ ...base, httpStatus: 409, thrown: bare }).payload).toBeNull();
@@ -109,10 +157,17 @@ describe('error_log entry (privacy rules)', () => {
     expect(stack).toBe('at fn (/app/a.js:1:2)');
   });
 
-  it('caps the payload at 50,000 characters', () => {
-    const thrown = errors.validation({ list: 'v'.repeat(60000) });
-    const e = buildErrorLogEntry({ ...base, httpStatus: 400, thrown });
-    expect(JSON.parse(e.payload!)).toEqual({ truncated: true });
+  it('keeps the payload small: a 60,000-character value is dropped and at most 50 fields are kept', () => {
+    const big = buildErrorLogEntry({
+      ...base,
+      httpStatus: 400,
+      thrown: errors.validation({ list: 'v'.repeat(60000) }),
+    });
+    expect(JSON.parse(big.payload!)).toEqual({ fields: [{ path: 'list', code: null }] });
+    const many = Array.from({ length: 80 }, (_, i) => ({ path: `f${i}`, code: 'REQUIRED' }));
+    const e = buildErrorLogEntry({ ...base, httpStatus: 400, thrown: errors.validation(many) });
+    expect((JSON.parse(e.payload!) as { fields: unknown[] }).fields).toHaveLength(50);
+    expect(e.payload!.length).toBeLessThan(PAYLOAD_MAX_CHARS);
   });
 });
 

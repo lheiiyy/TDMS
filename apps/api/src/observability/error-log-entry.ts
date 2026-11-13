@@ -1,4 +1,4 @@
-import { errors } from '@tdms/shared';
+import { errors, ids } from '@tdms/shared';
 import type { ErrorLogEntry } from '../database/error-log.writer.js';
 import { redact } from './redact.js';
 
@@ -61,20 +61,82 @@ export function codeOf(thrown: unknown, httpStatus: number): string | null {
   return httpStatus >= 500 ? 'SERVER' : null;
 }
 
+const FIELD_PATH_RE = /^[A-Za-z0-9_$.[\]-]{1,100}$/;
+const TOKEN_CODE_RE = /^[A-Z][A-Z0-9_]{0,39}$/;
+const RULE_ID_RE = /^RULE-\d{3,4}$/;
+const MAX_FIELDS = 50;
+/** Detail keys that may carry an entity or record ID; the value is kept only if it is a valid registry ID. */
+const ID_KEYS = ['entity_id', 'record_id'] as const;
+
+function isRegistryId(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  try {
+    ids.parse(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function isRowVersion(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
+}
+
+interface FieldRef {
+  path: string;
+  code: string | null;
+}
+
 /**
- * The payload is only the AppError's details (field list, rule id, retry_after), passed through
- * the FS-05 redact(). Never a request or response body. CONFLICT's `current` (the whole current
- * record, free text included) is dropped: redact() works by key name only, so at most its
- * `row_version` is kept. Null when there is nothing.
+ * Field names with their field codes only. The real shape is [{ path, code, message }]; the
+ * message and any other key are dropped. The older object shape { field: text } keeps the field
+ * name only (the text is dropped). A name or code that does not look like one is dropped.
+ */
+function fieldRefsOf(fields: unknown): FieldRef[] {
+  const refs: FieldRef[] = [];
+  if (Array.isArray(fields)) {
+    for (const item of fields) {
+      const { path, code } = (item ?? {}) as { path?: unknown; code?: unknown };
+      if (typeof path !== 'string' || !FIELD_PATH_RE.test(path)) continue;
+      refs.push({
+        path,
+        code: typeof code === 'string' && TOKEN_CODE_RE.test(code) ? code : null,
+      });
+    }
+  } else if (fields !== null && typeof fields === 'object') {
+    for (const path of Object.keys(fields)) {
+      if (FIELD_PATH_RE.test(path)) refs.push({ path, code: null });
+    }
+  }
+  return refs.slice(0, MAX_FIELDS);
+}
+
+/**
+ * The payload is an ALLOW-list of the AppError's details, never a request or response body:
+ * `code` and `rule_id` (when they look like one), the field names with their field codes,
+ * entity and record IDs (only valid registry IDs), and `row_version`. Every other detail key is
+ * dropped, whatever it holds. CONFLICT's `current` (the whole current record) leaves only its
+ * `row_version`. The result then passes through the FS-05 redact() as a second guard. Null when
+ * nothing is left.
  */
 export function payloadOf(thrown: unknown): string | null {
   if (!(thrown instanceof errors.AppError)) return null;
-  const { current, ...rest } = thrown.details as Record<string, unknown>;
-  const rowVersion = (current as { row_version?: unknown } | null | undefined)?.row_version;
-  const details: Record<string, unknown> =
-    typeof rowVersion === 'number' ? { ...rest, row_version: rowVersion } : rest;
-  if (Object.keys(details).length === 0) return null;
-  const text = JSON.stringify(redact(details));
+  const d = thrown.details as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  if (typeof d.code === 'string' && TOKEN_CODE_RE.test(d.code)) out.code = d.code;
+  if (typeof d.rule_id === 'string' && RULE_ID_RE.test(d.rule_id)) out.rule_id = d.rule_id;
+  if ('fields' in d) {
+    const refs = fieldRefsOf(d.fields);
+    if (refs.length > 0) out.fields = refs;
+  }
+  for (const key of ID_KEYS) if (isRegistryId(d[key])) out[key] = d[key];
+  const rowVersion =
+    d.current !== null && typeof d.current === 'object'
+      ? (d.current as { row_version?: unknown }).row_version
+      : d.row_version;
+  if (isRowVersion(rowVersion)) out.row_version = rowVersion;
+  if (Object.keys(out).length === 0) return null;
+  const text = JSON.stringify(redact(out));
   return text.length <= PAYLOAD_MAX_CHARS ? text : JSON.stringify({ truncated: true });
 }
 

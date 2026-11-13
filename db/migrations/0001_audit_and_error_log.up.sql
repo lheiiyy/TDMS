@@ -36,11 +36,12 @@ create trigger audit_log_no_truncate
   before truncate on audit_log
   for each statement execute function audit_log_append_only();
 
--- error_log: every failed request (and later every failed job). ARCHITECTURE §8 and §15.2.
+-- error_log: failed requests with status 5xx, 401, 403 or 409 (and later every failed job). ARCHITECTURE §8 and §15.2.
 -- id is a database identity, not an FS-07 registry ID: error_log is a named exception (plan
 -- decision 3; listed in the PR 5 schema lint). No personal data beyond IDs: message holds only
--- the text of the app's own typed errors (else null), stack holds frames only, payload is built
--- by the FS-05 redact() and never holds a request or response body, route has no query string.
+-- the text of the app's own typed errors (else null), stack holds frames only, payload is an
+-- allow-list of AppError details passed through the FS-05 redact() and never holds a request or
+-- response body, route has no query string.
 create table error_log (
   id bigint generated always as identity primary key,
   created_at timestamptz not null default now(),

@@ -30,13 +30,13 @@ Issue #59. Task ID for commits: `FS-08` (every commit, including the plan commit
 
 ### Decisions that need Leo's OK (schema OK on this issue)
 
-1. DATA-MODEL gives field lists for `settings`, `lookups`, `holidays`, `files`, `audit_log` and the two history stores, but **no field list for `jobs`, `job_schedule` and `error_log`** (PLAN §3 and ARCHITECTURE §10 name them only). This plan proposes: `jobs` (id, type, dedupe_key, payload, status, attempts, max_attempts, run_after, cursor, last_error, created_at, updated_at, row_version), `job_schedule` (id, job_type, cadence, next_run_at, last_run_at, is_active, row_version, audit columns) and `error_log` (the approved union, issue #59: id, created_at, request_id, environment, method, route, http_status, code, error_class, message, stack, duration_ms, user_id nullable, entity_ref nullable, payload; `message` only from the app's own typed errors, at most 500 characters, otherwise null; `stack` frames only, at most 20 frames and 2,000 characters). Leo confirms or changes these. Privacy of `error_log`: `payload` is built by the FS-05 `redact()` function and never holds a request or response body; `route` is the path without its query string (same rule as FS-05). A test seeds a password, a token and a mobile field in a failing request and proves none of them reaches `error_log.payload`.
+1. DATA-MODEL gives field lists for `settings`, `lookups`, `holidays`, `files`, `audit_log` and the two history stores, but **no field list for `jobs`, `job_schedule` and `error_log`** (PLAN §3 and ARCHITECTURE §10 name them only). This plan proposes: `jobs` (id, type, dedupe_key, payload, status, attempts, max_attempts, run_after, cursor, last_error, created_at, updated_at, row_version), `job_schedule` (id, job_type, cadence, next_run_at, last_run_at, is_active, row_version, audit columns) and `error_log` (the approved union, issue #59: id, created_at, request_id, environment, method, route, http_status, code, error_class, message, stack, duration_ms, user_id nullable, entity_ref nullable, payload; `message` only from the app's own typed errors, at most 500 characters, otherwise null; `stack` frames only, at most 20 frames and 2,000 characters). Leo confirms or changes these. Privacy of `error_log`: `payload` is an allow-list of the AppError details (`code`, `rule_id`, field names with their field codes, entity and record IDs, `row_version`; every other key is dropped, and a CONFLICT `current` record leaves only its `row_version`), then passed through the FS-05 `redact()` function as a second guard; it never holds a request or response body; `route` is the path without its query string (same rule as FS-05). A test seeds a password, a token and a mobile field in a failing request and proves none of them reaches `error_log.payload`.
 2. `users` is built in FS-14, so `created_by`, `updated_by`, `set_by` and `user_id` are plain text columns without a foreign key now. FS-14 adds the foreign keys by migration. The lint test lists these columns as "pending FK" so none is forgotten.
 3. IDs: `id` is a text primary key with a CHECK that the value matches the FS-07 registry format for the table's prefix. Writers take the id from the caller; allocation is FS-09.
    Exception (Leo, issue #59): `error_log.id` is a `bigint generated always as identity` key, not a registry ID; the PR 5 schema lint lists `error_log` as a named exception.
 4. "Writers" in this slice means the generic ones (audit, history, error_log). Writers for settings, lookups, holidays, files and jobs belong to the services of FS-10 and FS-13; FS-08 creates only their tables.
 5. Timestamps are `timestamptz` (UTC), business dates are `date`, `row_version` is `integer not null default 1`, small JSON is `jsonb` with a CHECK of 50,000 characters (DATA-MODEL P10).
-6. A request-failure row is written to `error_log` by the existing all-exceptions filter, with the request id from FS-05. If the write itself fails, the structured log line is still written.
+6. A request-failure row is written to `error_log` by the existing all-exceptions filter, with the request id from FS-05, only for 5xx, 401, 403 and 409 (Leo's proxy, issue #59, 2026-11-13); a 400, 404 or 422 gets no row and stays in the FS-05 structured log line. If the write itself fails, the structured log line is still written.
 
 ## Tasks
 
@@ -65,6 +65,10 @@ Model plan: build PR 1, PR 2 and PR 5 opus (locks, triggers, same-transaction wr
 - Commit reference format: `Commits: FS-08: <what changed>`.
 - Status document Code updates: `docs/PROJECT-STATE.md` and `docs/CHANGELOG.md`.
 - Release policy: no deploy.
+
+## Approved deviations
+
+- `tools/migrate.int.test.mjs` is changed in PR 1 (outside the files in scope): the test used `db/migrations` as its empty folder, which now holds `0001`, so it uses an empty temporary folder and also checks the real migrations up, re-run and down. Leo's proxy OK, issue #59, 2026-11-13.
 
 Risk: high
 CI required: yes

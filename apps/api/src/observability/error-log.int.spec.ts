@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { Controller, Get, Post } from '@nestjs/common';
+import { Controller, ForbiddenException, Get, Post } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
 import { errors } from '@tdms/shared';
@@ -28,6 +28,11 @@ class ProbeController {
   @Get('long')
   long(): never {
     throw errors.make('CONFLICT', 'c'.repeat(900));
+  }
+
+  @Get('forbidden')
+  forbidden(): never {
+    throw new ForbiddenException();
   }
 }
 
@@ -123,7 +128,11 @@ describe('error_log (integration, real PostgreSQL)', () => {
     expect(row.code).toBe('VALIDATION');
     expect(row.message).toBe('Invalid sign-up.');
     expect(row.payload).toEqual({
-      fields: { password: '[REDACTED]', token: '[REDACTED]', mobile: '[REDACTED]' },
+      fields: [
+        { path: 'password', code: null },
+        { path: 'token', code: null },
+        { path: 'mobile', code: null },
+      ],
     });
     for (const seed of SEEDS) expect(row.row_text).not.toContain(seed);
   });
@@ -135,18 +144,32 @@ describe('error_log (integration, real PostgreSQL)', () => {
     expect(row.message).toBe('c'.repeat(500));
   });
 
-  it('a 404 is logged too, with no code and no message', async () => {
+  it('a 404 writes no error_log row (it stays in the structured log line)', async () => {
     const res = await fetch(`${base}/nope?mobile=09171234567`, {
       headers: { 'x-request-id': 'trace-int-0004' },
     });
     expect(res.status).toBe(404);
-    const row = await rowFor('trace-int-0004');
+    // A later 500 gets its row, so the 404 had its chance to be written first.
+    await fetch(`${base}/probe/boom`, { headers: { 'x-request-id': 'trace-int-0005' } });
+    await rowFor('trace-int-0005');
+    await new Promise((r) => setTimeout(r, 100));
+    const rows = await db.prisma.$queryRaw<{ n: number }[]>`
+      select count(*)::int as n from error_log where request_id = 'trace-int-0004'`;
+    expect(rows[0]!.n).toBe(0);
+  });
+
+  it('a 403 writes one error_log row, with no code and no message', async () => {
+    const res = await fetch(`${base}/probe/forbidden?mobile=09171234567`, {
+      headers: { 'x-request-id': 'trace-int-0006' },
+    });
+    expect(res.status).toBe(403);
+    const row = await rowFor('trace-int-0006');
     expect(row).toMatchObject({
-      route: '/nope',
-      http_status: 404,
+      route: '/probe/forbidden',
+      http_status: 403,
       code: null,
       message: null,
-      error_class: 'NotFoundException',
+      error_class: 'ForbiddenException',
     });
     expect(row.row_text).not.toContain('09171234567');
   });

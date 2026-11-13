@@ -13,12 +13,19 @@ interface HttpRequestLike {
 
 const log = new JsonLogger();
 
+/** Statuses that get an error_log row (FS-08, Leo's proxy decision 2026-11-13). */
+export function recordsErrorLog(status: number): boolean {
+  return status >= 500 || status === 401 || status === 403 || status === 409;
+}
+
 /**
  * Logs every failed request as a structured line (5xx error, 4xx warn) with the request id, the
  * method, the path without its query string, the status and the error class. No message text and
  * no stack. The response itself is left to Nest's default handling, so the body does not change.
- * It then writes an error_log row with the same request id (FS-08). That write runs after the
- * response and never changes it; if it fails, a warning line is logged and nothing else happens.
+ * It then writes an error_log row with the same request id (FS-08), but only for a status that
+ * `recordsErrorLog` accepts: 5xx, 401, 403 (denials are counted there, ARCHITECTURE §11) and 409.
+ * A 400, 404, 422 or any other 4xx stays in the log line only. That write runs after the response
+ * and never changes it; if it fails, a warning line is logged and nothing else happens.
  */
 @Catch()
 export class AllExceptionsFilter extends BaseExceptionFilter {
@@ -39,6 +46,10 @@ export class AllExceptionsFilter extends BaseExceptionFilter {
       status,
       errorClass: errorClassOf(exception),
     });
+    if (!recordsErrorLog(status)) {
+      super.catch(exception, host);
+      return;
+    }
     const entry = buildErrorLogEntry({
       thrown: exception,
       httpStatus: status,
