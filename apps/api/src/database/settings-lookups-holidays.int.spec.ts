@@ -86,13 +86,69 @@ describe('settings, lookups and holidays (integration, real PostgreSQL)', () => 
         values ('SET-000002', 'CFG-001', '12', 'number', 'Scoring', '2026-06-01', 'USR-0001', 'Review', 'SET-000001')`;
     });
 
-    it('keeps the supersedes chain', async () => {
-      const rows = await db.prisma.$queryRaw<{ id: string; supersedes_id: string | null }[]>`
-        select id, supersedes_id from settings order by id`;
+    it('keeps the supersedes chain, one row per superseded row and one setting key', async () => {
+      const rows = await db.prisma.$queryRaw<
+        { id: string; setting_key: string; supersedes_id: string | null }[]
+      >`select id, setting_key, supersedes_id from settings where setting_key = 'CFG-001' order by id`;
       expect(rows).toEqual([
-        { id: 'SET-000001', supersedes_id: null },
-        { id: 'SET-000002', supersedes_id: 'SET-000001' },
+        { id: 'SET-000001', setting_key: 'CFG-001', supersedes_id: null },
+        { id: 'SET-000002', setting_key: 'CFG-001', supersedes_id: 'SET-000001' },
       ]);
+    });
+
+    it('rejects a fork: two rows superseding the same row', async () => {
+      await expect(
+        db.prisma
+          .$executeRaw`insert into settings (id, setting_key, value, value_type, "group", effective_from, supersedes_id)
+          values ('SET-000005', 'CFG-001', '13', 'number', 'Scoring', '2026-08-01', 'SET-000001')`,
+      ).rejects.toThrow(/settings_supersedes_id_unique/);
+    });
+
+    it('rejects superseding a version of another setting key', async () => {
+      await expect(
+        db.prisma
+          .$executeRaw`insert into settings (id, setting_key, value, value_type, "group", effective_from, supersedes_id)
+          values ('SET-000006', 'CFG-002', '13', 'number', 'Scoring', '2026-08-01', 'SET-000002')`,
+      ).rejects.toThrow(/settings_supersedes_same_key|foreign key/);
+    });
+
+    it('rejects a row that supersedes itself', async () => {
+      await expect(
+        db.prisma
+          .$executeRaw`insert into settings (id, setting_key, value, value_type, "group", effective_from, supersedes_id)
+          values ('SET-000007', 'CFG-003', '1', 'number', 'Scoring', '2026-08-01', 'SET-000007')`,
+      ).rejects.toThrow(/settings_not_self_superseding/);
+    });
+
+    it('rejects a value over 50,000 characters and keeps 50,000', async () => {
+      await expect(
+        db.prisma.$executeRawUnsafe(
+          `insert into settings (id, setting_key, value, value_type, "group", effective_from)
+           values ('SET-000008', 'CFG-004', repeat('x', 50001), 'text', 'Scoring', '2026-08-01')`,
+        ),
+      ).rejects.toThrow(/settings_value_size/);
+      await db.prisma.$executeRawUnsafe(
+        `insert into settings (id, setting_key, value, value_type, "group", effective_from)
+         values ('SET-000009', 'CFG-004', repeat('x', 50000), 'text', 'Scoring', '2026-08-01')`,
+      );
+    });
+
+    it('rejects an empty setting key, value type or group', async () => {
+      await expect(
+        db.prisma
+          .$executeRaw`insert into settings (id, setting_key, value, value_type, "group", effective_from)
+          values ('SET-000010', '', '1', 'number', 'Scoring', '2026-09-01')`,
+      ).rejects.toThrow(/settings_key_not_empty/);
+      await expect(
+        db.prisma
+          .$executeRaw`insert into settings (id, setting_key, value, value_type, "group", effective_from)
+          values ('SET-000011', 'CFG-005', '1', '', 'Scoring', '2026-09-01')`,
+      ).rejects.toThrow(/settings_value_type_not_empty/);
+      await expect(
+        db.prisma
+          .$executeRaw`insert into settings (id, setting_key, value, value_type, "group", effective_from)
+          values ('SET-000012', 'CFG-005', '1', 'number', '', '2026-09-01')`,
+      ).rejects.toThrow(/settings_group_not_empty/);
     });
 
     it('rejects UPDATE, DELETE and TRUNCATE', async () => {
@@ -165,6 +221,39 @@ describe('settings, lookups and holidays (integration, real PostgreSQL)', () => 
           .$executeRaw`insert into lookups (id, category, value, label) values ('LKP-1', 'c', 'v', 'l')`,
       ).rejects.toThrow(/lookups_id_format/);
     });
+
+    it('rejects an empty category, value or label', async () => {
+      await expect(
+        db.prisma
+          .$executeRaw`insert into lookups (id, category, value, label) values ('LKP-0004', '', 'v', 'l')`,
+      ).rejects.toThrow(/lookups_category_not_empty/);
+      await expect(
+        db.prisma
+          .$executeRaw`insert into lookups (id, category, value, label) values ('LKP-0005', 'c', '', 'l')`,
+      ).rejects.toThrow(/lookups_value_not_empty/);
+      await expect(
+        db.prisma
+          .$executeRaw`insert into lookups (id, category, value, label) values ('LKP-0006', 'c', 'v', '')`,
+      ).rejects.toThrow(/lookups_label_not_empty/);
+    });
+
+    it('rejects a row version below 1', async () => {
+      await expect(
+        db.prisma
+          .$executeRaw`insert into lookups (id, category, value, label, row_version) values ('LKP-0007', 'c', 'v', 'l', 0)`,
+      ).rejects.toThrow(/lookups_row_version_positive/);
+    });
+
+    // Known gap, documented in db/migrations/README.md: the CHECK compares the two columns of the
+    // new row, so clearing is_system and is_active in one UPDATE passes it. is_system is not
+    // editable through the FS-10 LookupService, which is where this path is closed.
+    it('cannot stop is_system and is_active being cleared in one UPDATE (FS-10 service guards it)', async () => {
+      await db.prisma
+        .$executeRaw`update lookups set is_system = false, is_active = false where id = 'LKP-0001'`;
+      const rows = await db.prisma.$queryRaw<{ is_system: boolean; is_active: boolean }[]>`
+        select is_system, is_active from lookups where id = 'LKP-0001'`;
+      expect(rows[0]).toEqual({ is_system: false, is_active: false });
+    });
   });
 
   describe('holidays', () => {
@@ -192,6 +281,38 @@ describe('settings, lookups and holidays (integration, real PostgreSQL)', () => 
         db.prisma
           .$executeRaw`insert into holidays (id, date, name) values ('HOL-000002', '2026-01-01', '')`,
       ).rejects.toThrow(/holidays_name_not_empty/);
+    });
+
+    it('rejects the same date and scope twice (CFG-020)', async () => {
+      await expect(
+        db.prisma
+          .$executeRaw`insert into holidays (id, date, name, scope) values ('HOL-000003', '2026-12-25', 'Christmas again', 'National')`,
+      ).rejects.toThrow(/holidays_date_scope_unique/);
+    });
+
+    it('rejects the same date twice without a scope (NULLS NOT DISTINCT)', async () => {
+      await db.prisma
+        .$executeRaw`insert into holidays (id, date, name) values ('HOL-000004', '2026-11-30', 'Bonifacio Day')`;
+      await expect(
+        db.prisma
+          .$executeRaw`insert into holidays (id, date, name) values ('HOL-000005', '2026-11-30', 'Bonifacio Day again')`,
+      ).rejects.toThrow(/holidays_date_scope_unique/);
+    });
+
+    it('allows the same date in another scope', async () => {
+      await db.prisma
+        .$executeRaw`insert into holidays (id, date, name, scope) values ('HOL-000006', '2026-12-25', 'Local feast', 'Cebu')`;
+    });
+
+    it('rejects an empty scope and a row version below 1', async () => {
+      await expect(
+        db.prisma
+          .$executeRaw`insert into holidays (id, date, name, scope) values ('HOL-000007', '2026-10-01', 'x', '')`,
+      ).rejects.toThrow(/holidays_scope_not_empty/);
+      await expect(
+        db.prisma
+          .$executeRaw`insert into holidays (id, date, name, row_version) values ('HOL-000008', '2026-10-02', 'x', 0)`,
+      ).rejects.toThrow(/holidays_row_version_positive/);
     });
   });
 });

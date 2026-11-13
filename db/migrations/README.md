@@ -4,6 +4,14 @@ The SQL files here are the single schema source (PLAN section 3). Prisma is only
 
 FS-03 shipped the tool; the tables arrive from FS-08 on, each slice with Leo's schema OK. `0001_audit_and_error_log` (FS-08 PR 1) creates `audit_log` (append-only, enforced by a trigger) and `error_log`; `0002_history_tables` (FS-08 PR 2) creates `status_history` and `record_history`, append-only the same way; `0003_settings_lookups_holidays` (PR 3) creates `settings` (insert-only), `lookups` and `holidays`.
 
+## Notes on `0003_settings_lookups_holidays`
+
+- `settings` supersedes chain: `settings_supersedes_id_unique` lets a row be superseded only once (no fork), the composite foreign key `settings_supersedes_same_key` (against `settings_id_key_unique`) keeps a chain inside one `setting_key`, and `settings_not_self_superseding` stops a row pointing at itself. The composite key covers the plain foreign key on `supersedes_id`, so only the composite one is declared.
+- `settings.set_by` is the VER profile's `created_by` under the name DATA-MODEL ENT-001 gives it (the user who saved the version). The PR 5 schema lint must accept `set_by` in place of `created_by` on `settings`.
+- No `(setting_key, effective_from desc)` index and no `(date)` index: `settings_key_effective_from_unique` and `holidays_date_scope_unique` already index those columns and PostgreSQL scans a btree index in either direction.
+- `holidays_date_scope_unique` uses `unique nulls not distinct` (PostgreSQL 15 and later) because `scope` is nullable: the same date twice without a scope is a duplicate as well (CFG-020).
+- **Known gap:** `lookups_system_stays_active` only sees the new row, so one `update lookups set is_system = false, is_active = false` passes it and disables a system value. A CHECK cannot read the old row. `is_system` is not editable through the FS-10 `LookupService`, which is where this path is closed; the integration test records the gap.
+
 ## Conventions
 
 - Two files per migration: `NNNN_name.up.sql` and `NNNN_name.down.sql` (four-digit version, lower-case name with underscores). A migration without both files is refused.

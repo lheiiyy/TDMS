@@ -145,12 +145,14 @@ Sessions: token_hash, user_id, last_activity, ended_at (storage design in the Au
 - **Fields:** setting_key, value, value_type, group, effective_from, set_by (user_id), reason, supersedes_id.
 - **PK / FK:** PK id; FK set_by. **Status:** current/superseded (derived). **History:** V (this is the history). Each saved result stores `settings_version_id` used (D008).
 - **Owner:** SettingsService; Admin unless the key's "who" says otherwise. **Deact/Delete:** X. **Version:** insert-only; a change inserts a new version.
+- **Schema note (FS-08 PR 3, migration `0003`):** `group` is a reserved word, so the column is quoted (`"group"`) in the migration and in every raw query. `set_by` is this entity's name for the VER profile's `created_by` (the user who saved the version). The supersedes chain is enforced in the database: a version is superseded at most once, only by a version of the same `setting_key`, never by itself.
 
 ### ENT-003 lookups — `LKP-` — MUT
 Lists: audit/failure type (one shared list, D010), visit purpose, employee status, training type, session type, library category, TL quit reason, store frequency, **location type** (D072), QA status (values TBD). Fields: category, value, label, sort_order, is_system. History F. Owner LookupService. Deactivate D (system items cannot be disabled). Delete B only if never referenced. Optimistic.
 
 ### ENT-004 holidays — `HOL-`† — MUT
 date, name, scope. Used for working-day counts (D036). Owner SettingsService. History F. Deactivate D; Delete B. Optimistic.
+**Schema note (FS-08 PR 3, migration `0003`):** `scope` is nullable (no values are defined here; a row without a scope is a nationwide holiday) and may not be an empty string. CFG-020 "unique per date and scope" is `unique nulls not distinct (date, scope)` (PostgreSQL 15 and later), so the same date twice without a scope is a duplicate as well.
 
 ### ENT-002 id_counters — SYS
 prefix, year, last_value. Owner IdService under lock. No history, never deleted.
