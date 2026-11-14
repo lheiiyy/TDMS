@@ -11,6 +11,15 @@ import { LookupsRepository, type LookupRow } from './lookups.repository.js';
 const ENTITY = 'lookups';
 const RULE = 'ENT-003';
 const TEXT = /^[^\u0000-\u001f]{1,200}$/;
+const NOT_BLANK = /\S/;
+const INT32_MAX = 2147483647;
+
+function text(v: unknown): boolean {
+  return typeof v === 'string' && TEXT.test(v) && NOT_BLANK.test(v);
+}
+function sortOk(v: number): boolean {
+  return Number.isInteger(v) && v >= -INT32_MAX - 1 && v <= INT32_MAX;
+}
 
 export interface AddLookupInput {
   category: string;
@@ -57,20 +66,19 @@ export class LookupService {
 
   /** Items of a category by sort order; inactive items only when `activeOnly` is false. */
   async list(category: string, activeOnly = true): Promise<LookupRow[]> {
-    if (!TEXT.test(category ?? '')) throw errors.validation([field('category', 'Required.')]);
+    if (!text(category)) throw errors.validation([field('category', 'Required.')]);
     return this.uow.run((tx) => this.repo.listByCategory(tx, category, activeOnly));
   }
 
   async add(input: AddLookupInput): Promise<LookupRow> {
     const problems = [];
-    if (!TEXT.test(input.category ?? ''))
-      problems.push(field('category', 'Required, up to 200 characters.'));
-    if (!TEXT.test(input.value ?? ''))
-      problems.push(field('value', 'Required, up to 200 characters.'));
-    if (!TEXT.test(input.label ?? ''))
-      problems.push(field('label', 'Required, up to 200 characters.'));
-    if (input.sortOrder !== undefined && !Number.isInteger(input.sortOrder))
-      problems.push(field('sortOrder', 'Must be a whole number.'));
+    if (!text(input.category)) problems.push(field('category', 'Required, up to 200 characters.'));
+    if (!text(input.value)) problems.push(field('value', 'Required, up to 200 characters.'));
+    if (!text(input.label)) problems.push(field('label', 'Required, up to 200 characters.'));
+    if (input.sortOrder !== undefined && !sortOk(input.sortOrder))
+      problems.push(
+        field('sortOrder', 'Must be a whole number between -2147483648 and 2147483647.'),
+      );
     if (problems.length > 0) throw errors.validation(problems);
     return this.uow.run(async (tx) => {
       const saved = await this.repo.insert(
@@ -92,10 +100,12 @@ export class LookupService {
   /** Edits label and sort order only; category, value and is_system never change. */
   async edit(input: EditLookupInput): Promise<LookupRow> {
     const problems = [];
-    if (input.label !== undefined && !TEXT.test(input.label))
+    if (input.label !== undefined && !text(input.label))
       problems.push(field('label', 'Required, up to 200 characters.'));
-    if (input.sortOrder !== undefined && !Number.isInteger(input.sortOrder))
-      problems.push(field('sortOrder', 'Must be a whole number.'));
+    if (input.sortOrder !== undefined && !sortOk(input.sortOrder))
+      problems.push(
+        field('sortOrder', 'Must be a whole number between -2147483648 and 2147483647.'),
+      );
     if (input.label === undefined && input.sortOrder === undefined)
       problems.push(field('label', 'Send a label or a sort order.'));
     if (problems.length > 0) throw errors.validation(problems);
@@ -142,14 +152,15 @@ export class LookupService {
           RULE,
           'A referenced item cannot be deleted; deactivate it instead.',
         );
-      // The full old row is kept so the recycle-bin slice can restore it.
+      // The full old row (every column) is kept so the recycle-bin slice can restore it.
+      const full = await this.repo.getFullForUpdate(tx, old.id);
       await this.history.writeFields(tx, [
         {
           id: await this.ids.allocate('HIS', undefined, tx),
           entity: ENTITY,
           recordId: old.id,
           field: 'deleted_row',
-          oldValue: old,
+          oldValue: full,
           newValue: null,
           userId: input.userId ?? null,
         },

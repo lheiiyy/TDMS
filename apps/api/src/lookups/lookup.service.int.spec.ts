@@ -70,6 +70,19 @@ describe('LookupService (integration, real PostgreSQL; FS-11 PR 1)', () => {
     ).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 
+  it('refuses a blank label and a sort order outside the 32-bit range', async () => {
+    await expect(
+      svc.add({ category: 'visit_purpose', value: 'Z', label: '   ' }),
+    ).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(
+      svc.add({ category: 'visit_purpose', value: 'Z', label: 'Z', sortOrder: 2147483648 }),
+    ).rejects.toMatchObject({ code: 'VALIDATION' });
+    const row = (await svc.list('visit_purpose'))[0]!;
+    await expect(
+      svc.edit({ id: row.id, rowVersion: row.row_version, sortOrder: 2 ** 40 }),
+    ).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
   it('edits label and sort order, with history rows and a version bump (acceptance 2)', async () => {
     const row = (await svc.list('visit_purpose')).find((r) => r.value === 'A')!;
     const saved = await svc.edit({ id: row.id, rowVersion: row.row_version, label: 'Alpha 2' });
@@ -110,10 +123,12 @@ describe('LookupService (integration, real PostgreSQL; FS-11 PR 1)', () => {
     const row = await svc.add({ category: 'del_test', value: 'D', label: 'Del' });
     await svc.delete({ id: row.id, rowVersion: 1, userId: 'USR-0001' });
     expect(await n(`lookups where id = '${row.id}'`)).toBe(0);
-    const h = await db.prisma.$queryRawUnsafe<{ old_value: { label: string } }[]>(
+    const h = await db.prisma.$queryRawUnsafe<{ old_value: Record<string, unknown> }[]>(
       `select old_value from record_history where record_id = '${row.id}' and field = 'deleted_row'`,
     );
     expect(h[0]!.old_value.label).toBe('Del');
+    for (const c of ['created_at', 'created_by', 'updated_at', 'updated_by', 'legacy_ref'])
+      expect(h[0]!.old_value).toHaveProperty(c);
     expect(await n(`audit_log where record_id = '${row.id}' and action = 'LOOKUP.DELETED'`)).toBe(
       1,
     );
@@ -130,7 +145,7 @@ describe('LookupService (integration, real PostgreSQL; FS-11 PR 1)', () => {
     await expect(broken.edit({ id: row.id, rowVersion: 1, label: 'Changed' })).rejects.toThrow(
       'forced',
     );
-    await expect(broken.delete({ id: row.id, rowVersion: 1 })).rejects.toThrow();
+    await expect(broken.delete({ id: row.id, rowVersion: 1 })).rejects.toThrow('forced');
     expect((await svc.list('rb_test'))[0]).toMatchObject({ label: 'Keep', row_version: 1 });
     expect(await n('record_history')).toBe(hist);
   });

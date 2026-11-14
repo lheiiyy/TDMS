@@ -41,6 +41,16 @@ export class LookupsRepository extends BaseRepository {
     return rows[0] ?? null;
   }
 
+  /** Every column of the row (for the delete snapshot in history), locked until the transaction ends. */
+  async getFullForUpdate(tx: Transaction, id: string): Promise<Record<string, unknown> | null> {
+    assertTransaction(tx, 'LookupsRepository.getFullForUpdate');
+    const rows = await tx.$queryRawUnsafe<Record<string, unknown>[]>(
+      `select * from lookups where id = $1 for update`,
+      id,
+    );
+    return rows[0] ?? null;
+  }
+
   async listByCategory(
     tx: Transaction,
     category: string,
@@ -98,9 +108,11 @@ export class LookupsRepository extends BaseRepository {
       'lookups',
       id,
       expectedVersion,
-      { ...changes, updated_by: userId, updated_at: new Date() },
+      { ...changes, updated_by: userId },
       LOOKUP_COLUMNS,
     );
+    // The database clock stamps the change; a repository never reads the application clock.
+    await tx.$executeRawUnsafe(`update lookups set updated_at = now() where id = $1`, id);
     return row as unknown as LookupRow;
   }
 
