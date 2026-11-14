@@ -20,10 +20,15 @@ describe('SettingsService read side (integration, real PostgreSQL)', () => {
        ('SET-900001','test.key','1','integer','test','2026-01-01',null),
        ('SET-900002','test.key','2','integer','test','2026-06-01','SET-900001')`,
     );
-    const registry = new SettingRegistry([
-      { key: 'test.key', valueType: 'integer', group: 'test' },
-      { key: 'test.pending', valueType: 'integer', group: 'test' },
-    ]);
+    const registry = new SettingRegistry(
+      [
+        { key: 'test.key', valueType: 'integer', group: 'test' },
+        { key: 'test.pending', valueType: 'integer', group: 'test' },
+        { key: 'w.a', valueType: 'integer', group: 'weights' },
+        { key: 'w.b', valueType: 'integer', group: 'weights' },
+      ],
+      ['weights'],
+    );
     svc = new SettingsService(
       new UnitOfWork(db.prisma),
       new SettingsRepository(),
@@ -105,5 +110,38 @@ describe('SettingsService read side (integration, real PostgreSQL)', () => {
       ).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(await count('settings')).toBe(rows);
     expect(await count('audit_log')).toBe(audits);
+  });
+
+  it('saves a total-100 group atomically and refuses 99 or 101 as a whole (acceptance 3)', async () => {
+    const rows = await count('settings');
+    const audits = await count('audit_log');
+    const g = (a: string, b: string) => ({
+      group: 'weights',
+      effectiveFrom: '2026-11-14',
+      items: [
+        { key: 'w.a', value: a },
+        { key: 'w.b', value: b },
+      ],
+    });
+    for (const bad of [g('60', '39'), g('60', '41')])
+      await expect(svc.saveGroup(bad)).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(await count('settings')).toBe(rows);
+    const saved = await svc.saveGroup(g('60', '40'));
+    expect(saved).toHaveLength(2);
+    expect(await count('settings')).toBe(rows + 2);
+    expect(await count('audit_log')).toBe(audits + 2);
+    // A second group save with a stale head on one key rolls back the whole group.
+    await expect(
+      svc.saveGroup({
+        ...g('50', '50'),
+        effectiveFrom: '2026-12-01',
+        items: [
+          { key: 'w.a', value: '50', supersedesId: saved[0]!.id },
+          { key: 'w.b', value: '50' },
+        ],
+      }),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(await count('settings')).toBe(rows + 2);
+    expect(await count('audit_log')).toBe(audits + 2);
   });
 });

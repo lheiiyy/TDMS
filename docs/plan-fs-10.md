@@ -84,3 +84,4 @@ APPROVED by Leo on 2026-11-14
 - PR 1 (read side and CONFIG_MISSING): built on `claude/fs-10-read`; `npm test`, lint, typecheck and lint:layers pass locally; `test:db` runs in CI (no local Postgres).
 - Decisions 1 to 6 confirmed by Leo; decision 1 limited to the generic rule, no CFG-035/044/045/080 registered; registry empty.
 - PR 2 (write side): built on `claude/fs-10-write`; `npm test` (api 98 tests, shared and others pass), `npm run test:db` (130 tests, local PostgreSQL 16), lint, typecheck, lint:layers pass. Parallel-saver test gives one winner and one `CONFLICT`.
+- PR 3 (group validation and docs): built on `claude/fs-10-group`; pure `checkGroupTotal`, `SettingsService.saveGroup` (atomic), DATA-MODEL ENT-001 updated; no group registered.

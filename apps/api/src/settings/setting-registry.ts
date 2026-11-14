@@ -12,11 +12,28 @@ export interface SettingDefinition {
 export class SettingRegistry {
   private readonly byKey = new Map<string, SettingDefinition>();
 
-  constructor(definitions: readonly SettingDefinition[] = []) {
+  private readonly totalGroups: ReadonlySet<string>;
+
+  /** `totalGroups`: names of groups declared "must total 100"; none is registered in this build. */
+  constructor(definitions: readonly SettingDefinition[] = [], totalGroups: readonly string[] = []) {
+    this.totalGroups = new Set(totalGroups);
     for (const d of definitions) {
       if (this.byKey.has(d.key)) throw new Error(`Duplicate setting key ${d.key}.`);
       this.byKey.set(d.key, d);
     }
+  }
+
+  /** True when the group is declared "must total 100" (validated and saved as one group). */
+  isTotalGroup(group: string): boolean {
+    return this.totalGroups.has(group);
+  }
+
+  /** The keys of a group, sorted (a stable lock order for saveGroup). */
+  keysOfGroup(group: string): string[] {
+    return [...this.byKey.values()]
+      .filter((d) => d.group === group)
+      .map((d) => d.key)
+      .sort();
   }
 
   get(key: string): SettingDefinition | undefined {
@@ -26,3 +43,6 @@ export class SettingRegistry {
 
 /** The real registry of this build: empty until the owning slices add their keys. */
 export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [];
+
+/** The groups declared "must total 100": empty until Leo approves the list (FS-10 decision 1). */
+export const TOTAL_100_GROUPS: readonly string[] = [];
