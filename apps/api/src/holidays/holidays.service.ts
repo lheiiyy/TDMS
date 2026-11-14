@@ -10,6 +10,8 @@ import { HolidaysRepository, type HolidayRow } from './holidays.repository.js';
 const ENTITY = 'holidays';
 const TEXT = /^[^\u0000-\u001f]{1,200}$/;
 const NOT_BLANK = /\S/;
+const INT32_MAX = 2147483647;
+const HOLIDAY_ID = /^HOL-[0-9]{6}$/;
 
 function text(v: unknown): v is string {
   return typeof v === 'string' && TEXT.test(v) && NOT_BLANK.test(v);
@@ -68,6 +70,8 @@ export class HolidayService {
       problems.push(field('from', 'Must be a valid date, yyyy-mm-dd.'));
     if (input.to !== undefined && !dates.isValidDate(input.to))
       problems.push(field('to', 'Must be a valid date, yyyy-mm-dd.'));
+    if (input.from !== undefined && input.to !== undefined && input.from > input.to)
+      problems.push(field('from', 'Must not be after the end date.'));
     if (problems.length > 0) throw errors.validation(problems);
     return this.uow.run((tx) =>
       this.repo.listHolidays(tx, {
@@ -109,6 +113,7 @@ export class HolidayService {
       throw errors.validation([field('name', 'Required, up to 200 characters.')]);
     return this.uow.run(async (tx) => {
       const old = await this.lockedFor(tx, input.id, input.rowVersion);
+      if (old.name === input.name) return old; // nothing changed: no version bump, no audit
       const saved = await this.repo.update(
         tx,
         input.id,
@@ -163,8 +168,12 @@ export class HolidayService {
 
   /** Locks the row; NOT_FOUND, or CONFLICT for a stale version. */
   private async lockedFor(tx: Transaction, id: string, rowVersion: number): Promise<HolidayRow> {
-    if (!Number.isInteger(rowVersion) || rowVersion < 1)
-      throw errors.validation([field('rowVersion', 'Must be a whole number of 1 or more.')]);
+    const problems = [];
+    if (typeof id !== 'string' || !HOLIDAY_ID.test(id))
+      problems.push(field('id', 'Must look like HOL-000001.'));
+    if (!Number.isInteger(rowVersion) || rowVersion < 1 || rowVersion > INT32_MAX)
+      problems.push(field('rowVersion', 'Must be a whole number from 1 to 2147483647.'));
+    if (problems.length > 0) throw errors.validation(problems);
     const row = await this.repo.getForUpdate(tx, id);
     if (!row) throw errors.notFound();
     if (row.row_version !== rowVersion) throw errors.conflict(row);

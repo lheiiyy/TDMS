@@ -160,4 +160,55 @@ describe('HolidayService (integration, real PostgreSQL; FS-11 PR 2)', () => {
     });
     expect(await n('record_history')).toBe(hist);
   });
+
+  it('the delete snapshot holds every column of the table', async () => {
+    const h = await svc.add({ date: '2027-04-09', name: 'Valor' });
+    await svc.delete({ id: h.id, rowVersion: 1 });
+    const cols = await db.prisma.$queryRawUnsafe<{ column_name: string }[]>(
+      `select column_name from information_schema.columns where table_name = 'holidays'`,
+    );
+    const r = await db.prisma.$queryRawUnsafe<{ old_value: Record<string, unknown> }[]>(
+      `select old_value from record_history where record_id = '${h.id}' and field = 'deleted_row'`,
+    );
+    expect(Object.keys(r[0]!.old_value).sort()).toEqual(cols.map((c) => c.column_name).sort());
+    expect(r[0]!.old_value.date).toBe('2027-04-09');
+  });
+
+  it('renaming to the same name changes nothing (no version, audit or history)', async () => {
+    const h = await svc.add({ date: '2027-04-10', name: 'Same' });
+    const audits = await n(`audit_log where record_id = '${h.id}'`);
+    const saved = await svc.rename({ id: h.id, rowVersion: 1, name: 'Same' });
+    expect(saved.row_version).toBe(1);
+    expect(await n(`audit_log where record_id = '${h.id}'`)).toBe(audits);
+  });
+
+  it('refuses a bad id and a rowVersion above int32 with VALIDATION', async () => {
+    await expect(svc.deactivate({ id: 'bad', rowVersion: 1 })).rejects.toMatchObject({
+      code: 'VALIDATION',
+    });
+    await expect(
+      svc.deactivate({ id: 'HOL-000001', rowVersion: 2147483648 }),
+    ).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
+  it('an inactive holiday blocks a duplicate with a non-null scope', async () => {
+    const h = await svc.add({ date: '2027-04-11', name: 'Local', scope: 'CEBU' });
+    await svc.deactivate({ id: h.id, rowVersion: 1 });
+    await expect(
+      svc.add({ date: '2027-04-11', name: 'Local 2', scope: 'CEBU' }),
+    ).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
+  it('limits the name to 200 characters', async () => {
+    await svc.add({ date: '2027-04-12', name: 'x'.repeat(200) });
+    await expect(svc.add({ date: '2027-04-13', name: 'x'.repeat(201) })).rejects.toMatchObject({
+      code: 'VALIDATION',
+    });
+  });
+
+  it('refuses a list range where from is after to', async () => {
+    await expect(svc.list({ from: '2027-05-01', to: '2027-04-01' })).rejects.toMatchObject({
+      code: 'VALIDATION',
+    });
+  });
 });

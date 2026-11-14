@@ -38,12 +38,14 @@ export class HolidaysRepository extends BaseRepository {
   async getFullForUpdate(tx: Transaction, id: string): Promise<Record<string, unknown> | null> {
     assertTransaction(tx, 'HolidaysRepository.getFullForUpdate');
     const rows = await tx.$queryRawUnsafe<Record<string, unknown>[]>(
-      `select id, to_char(date, 'YYYY-MM-DD') as date, name, scope, created_at, created_by,
-              updated_at, updated_by, is_active, row_version, legacy_ref
-         from holidays where id = $1 for update`,
+      `select *, to_char(date, 'YYYY-MM-DD') as date_text from holidays where id = $1 for update`,
       id,
     );
-    return rows[0] ?? null;
+    const row = rows[0];
+    if (!row) return null;
+    // Every column is kept (select *); only the date is swapped for its plain text form.
+    const { date_text, ...rest } = row;
+    return { ...rest, date: date_text };
   }
 
   /** Holidays by date; inactive ones only when `activeOnly` is false. `from` and `to` are inclusive yyyy-mm-dd bounds. */
