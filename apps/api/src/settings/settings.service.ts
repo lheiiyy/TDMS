@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { errors } from '@tdms/shared';
+import { errors, settingsRules } from '@tdms/shared';
+import { AuditWriter } from '../database/audit.writer.js';
+import { IdService } from '../database/id.service.js';
 import { UnitOfWork } from '../database/unit-of-work.js';
 import { Clock } from './clock.port.js';
 import { SettingRegistry } from './setting-registry.js';
@@ -8,7 +10,7 @@ import { SettingsRepository, type SettingRow } from './settings.repository.js';
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
- * Settings read side (FS-10 PR 1). A pending setting (no approved row yet) is absent and gives
+ * Settings service (FS-10: read side in PR 1, write side in PR 2). A pending setting (no approved row yet) is absent and gives
  * CONFIG_MISSING; there is never a guessed default (CONFIGURATION R7, API-CONTRACT).
  */
 @Injectable()
@@ -18,6 +20,8 @@ export class SettingsService {
     private readonly repo: SettingsRepository,
     private readonly registry: SettingRegistry,
     private readonly clock: Clock,
+    private readonly audit: AuditWriter,
+    private readonly ids: IdService,
   ) {}
 
   /** The version of `key` in force on `date` (default: today from the Clock port). */
@@ -37,4 +41,67 @@ export class SettingsService {
       return row;
     });
   }
+
+  /**
+   * Saves a new version of `key` (FS-10 PR 2). Insert-only: the new row supersedes the head the
+   * writer read (`supersedesId`, null for a first version) and the old row is never touched. The
+   * effective date cannot be earlier than today from the Clock port, nor on or before the head's date. A different current head, or a
+   * lost race, gives CONFLICT carrying the current head. The audit row (SETTING.CHANGED) is written
+   * in the same transaction, so both commit or neither does.
+   */
+  async save(input: SaveSettingInput): Promise<SettingRow> {
+    const def = this.registry.get(input.key);
+    if (!def)
+      throw errors.validation([
+        { path: 'key', code: 'UNKNOWN', message: 'This setting is not defined.' },
+      ]);
+    const problems = settingsRules.checkNotBackdated(input.effectiveFrom, this.clock.today());
+    if (typeof input.value !== 'string' || input.value === '' || input.value.length > 50000)
+      problems.push({
+        path: 'value',
+        code: 'FORMAT',
+        message: 'Must be text of 1 to 50000 characters.',
+      });
+    if (problems.length > 0) throw errors.validation(problems);
+    return this.uow.run(async (tx) => {
+      await this.repo.lockKey(tx, input.key);
+      const head = await this.repo.headOf(tx, input.key);
+      if ((head?.id ?? null) !== (input.supersedesId ?? null)) throw errors.conflict(head);
+      const order = settingsRules.checkAfterCurrent(input.effectiveFrom, head?.effective_from);
+      if (order.length > 0) throw errors.validation(order);
+      const saved = await this.repo.insertVersion(tx, {
+        id: await this.ids.allocate('SET', undefined, tx),
+        setting_key: input.key,
+        value: input.value,
+        value_type: def.valueType,
+        group: def.group,
+        effective_from: input.effectiveFrom,
+        set_by: input.userId ?? null,
+        reason: input.reason ?? null,
+        supersedes_id: head?.id ?? null,
+      });
+      await this.audit.write(tx, {
+        id: await this.ids.allocate('AUD', undefined, tx),
+        action: 'SETTING.CHANGED',
+        entity: 'settings',
+        recordId: saved.id,
+        oldValue: head ? { value: head.value, effective_from: head.effective_from } : null,
+        newValue: { value: saved.value, effective_from: saved.effective_from },
+        userId: input.userId ?? null,
+        reason: input.reason ?? null,
+      });
+      return saved;
+    });
+  }
+}
+
+export interface SaveSettingInput {
+  key: string;
+  value: string;
+  /** yyyy-mm-dd; today or later. */
+  effectiveFrom: string;
+  /** The id of the head the writer read; null or absent for a first version. */
+  supersedesId?: string | null;
+  userId?: string | null;
+  reason?: string | null;
 }

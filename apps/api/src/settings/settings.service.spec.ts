@@ -1,5 +1,7 @@
 import type { Transaction } from '../database/transaction.js';
 import type { UnitOfWork } from '../database/unit-of-work.js';
+import type { AuditEntry, AuditWriter } from '../database/audit.writer.js';
+import type { IdService } from '../database/id.service.js';
 import { FixedClock } from './clock.port.js';
 import { SettingRegistry } from './setting-registry.js';
 import type { SettingRow, SettingsRepository } from './settings.repository.js';
@@ -28,7 +30,14 @@ function build(rows: SettingRow[], today = '2026-11-14'): SettingsService {
       ),
   } as unknown as SettingsRepository;
   const registry = new SettingRegistry([{ key: 'test.key', valueType: 'integer', group: 'test' }]);
-  return new SettingsService(uow, repo, registry, new FixedClock(today));
+  return new SettingsService(
+    uow,
+    repo,
+    registry,
+    new FixedClock(today),
+    {} as AuditWriter,
+    {} as IdService,
+  );
 }
 
 describe('SettingsService read side (FS-10 acceptance 5)', () => {
@@ -61,5 +70,129 @@ describe('SettingsService read side (FS-10 acceptance 5)', () => {
     await expect(build([]).getEffective('test.key', '14/11/2026')).rejects.toMatchObject({
       code: 'VALIDATION',
     });
+  });
+});
+
+/** A tiny in-memory stand-in for the write side: rows, audit entries and an id counter. */
+function buildWrite(rows: SettingRow[], today = '2026-11-14', failAudit = false) {
+  const audits: AuditEntry[] = [];
+  const snapshot = [...rows];
+  let n = 100;
+  const uow = {
+    run: async (fn: (tx: Transaction) => Promise<unknown>) => {
+      try {
+        return await fn({} as Transaction);
+      } catch (e) {
+        rows.splice(0, rows.length, ...snapshot); // roll back
+        audits.length = 0;
+        throw e;
+      }
+    },
+  } as UnitOfWork;
+  const repo = {
+    lockKey: () => Promise.resolve(),
+    headOf: (_tx: Transaction, key: string) =>
+      Promise.resolve(
+        rows
+          .filter((r) => r.setting_key === key)
+          .sort((a, b) => b.effective_from.localeCompare(a.effective_from))[0] ?? null,
+      ),
+    insertVersion: (_tx: Transaction, r: SettingRow) => {
+      rows.push(r);
+      return Promise.resolve(r);
+    },
+  } as unknown as SettingsRepository;
+  const audit = {
+    write: (_tx: Transaction, e: AuditEntry) => {
+      if (failAudit) return Promise.reject(new Error('audit failed'));
+      audits.push(e);
+      return Promise.resolve();
+    },
+  } as unknown as AuditWriter;
+  const ids = {
+    allocate: (p: string) => Promise.resolve(`${p}-${String(++n).padStart(6, '0')}`),
+  } as unknown as IdService;
+  const registry = new SettingRegistry([{ key: 'test.key', valueType: 'integer', group: 'test' }]);
+  return {
+    svc: new SettingsService(uow, repo, registry, new FixedClock(today), audit, ids),
+    rows,
+    audits,
+  };
+}
+
+describe('SettingsService write side (FS-10 PR 2)', () => {
+  const first = { key: 'test.key', value: '1', effectiveFrom: '2026-11-14' };
+
+  it('saves a first version and writes one audit row (acceptance 6)', async () => {
+    const { svc, rows, audits } = buildWrite([]);
+    const saved = await svc.save(first);
+    expect(rows).toHaveLength(1);
+    expect(saved.supersedes_id).toBeNull();
+    expect(audits).toHaveLength(1);
+    expect(audits[0]).toMatchObject({ action: 'SETTING.CHANGED', recordId: saved.id });
+  });
+
+  it('a new version supersedes the head and leaves the old row unchanged (acceptance 1)', async () => {
+    const { svc, rows } = buildWrite([]);
+    const v1 = await svc.save(first);
+    const before = { ...rows[0] };
+    const v2 = await svc.save({
+      ...first,
+      value: '2',
+      effectiveFrom: '2026-12-01',
+      supersedesId: v1.id,
+    });
+    expect(v2.supersedes_id).toBe(v1.id);
+    expect(rows[0]).toEqual(before);
+    expect(rows).toHaveLength(2);
+  });
+
+  it('refuses a date before today and accepts today (acceptance 2)', async () => {
+    const { svc, rows } = buildWrite([]);
+    await expect(svc.save({ ...first, effectiveFrom: '2026-11-13' })).rejects.toMatchObject({
+      code: 'VALIDATION',
+    });
+    expect(rows).toHaveLength(0);
+    await expect(svc.save(first)).resolves.toBeDefined();
+  });
+
+  it.each(['2026-11-20', '2026-12-01'])(
+    'refuses %s on or before the head and writes nothing (NOT_AFTER_CURRENT)',
+    async (d) => {
+      // The in-memory rollback restores the starting rows, so the head is seeded, not saved.
+      const head = { ...row('2026-12-01', '1'), setting_key: 'test.key' };
+      const { svc, rows, audits } = buildWrite([head]);
+      await expect(
+        svc.save({ ...first, value: '2', effectiveFrom: d, supersedesId: head.id }),
+      ).rejects.toMatchObject({ code: 'VALIDATION' });
+      expect(rows).toHaveLength(1);
+      expect(audits).toHaveLength(0);
+      await expect(
+        svc.save({ ...first, value: '2', effectiveFrom: '2026-12-02', supersedesId: head.id }),
+      ).resolves.toBeDefined();
+    },
+  );
+
+  it('gives CONFLICT with the current head when the writer read a stale head (acceptance 4)', async () => {
+    const { svc } = buildWrite([]);
+    const v1 = await svc.save(first);
+    await expect(svc.save({ ...first, effectiveFrom: '2026-12-01' })).rejects.toMatchObject({
+      code: 'CONFLICT',
+      details: { current: expect.objectContaining({ id: v1.id }) },
+    });
+  });
+
+  it('refuses an unregistered key and an empty value', async () => {
+    const { svc } = buildWrite([]);
+    await expect(svc.save({ ...first, key: 'other.key' })).rejects.toMatchObject({
+      code: 'VALIDATION',
+    });
+    await expect(svc.save({ ...first, value: '' })).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
+  it('a failing audit write rolls the version back (acceptance 6)', async () => {
+    const { svc, rows } = buildWrite([], '2026-11-14', true);
+    await expect(svc.save(first)).rejects.toThrow('audit failed');
+    expect(rows).toHaveLength(0);
   });
 });
