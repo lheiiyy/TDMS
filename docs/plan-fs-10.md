@@ -62,19 +62,24 @@ Files in scope: apps/api/src/settings/, apps/api/src/app.module.ts, packages/sha
 
 ## Readiness
 
-| Item | Status | Evidence / note |
-| --- | --- | --- |
-| Repository access, labels, loop skill, CI workflows | READY | readiness check on lheiiyy/tdms |
-| Merge method (merge commit) | READY | merge commits allowed |
-| FS-08 settings table, FS-09 UnitOfWork, updateVersioned, IdService, AuditWriter | READY | merged on main (#67 to #70) |
-| Postgres 16 for `test:db` | READY (CI) / NEEDS SETUP (local) | CI has the service; a local run needs `docker-compose.yml` and `TEST_DATABASE_URL` |
-| Rulesets / branch protection | UNVERIFIED | private repo on a free plan; the loop's `merge` command is the gate |
-| Which settings are total-100 groups (decision 1) | NEEDS SETUP | Leo's OK; none registered until then |
-| Setting registry contents (decision 2) | NEEDS SETUP | Leo confirms an empty registry in this slice |
-| Schema change | NOT REQUIRED | migration 0003 is enough |
-| Secrets, hosting, external APIs, new dependency | NOT REQUIRED | none |
-| Deploy | NOT REQUIRED | release policy: no deploy |
+| Item                                                                            | Status                           | Evidence / note                                                                    |
+| ------------------------------------------------------------------------------- | -------------------------------- | ---------------------------------------------------------------------------------- |
+| Repository access, labels, loop skill, CI workflows                             | READY                            | readiness check on lheiiyy/tdms                                                    |
+| Merge method (merge commit)                                                     | READY                            | merge commits allowed                                                              |
+| FS-08 settings table, FS-09 UnitOfWork, updateVersioned, IdService, AuditWriter | READY                            | merged on main (#67 to #70)                                                        |
+| Postgres 16 for `test:db`                                                       | READY (CI) / NEEDS SETUP (local) | CI has the service; a local run needs `docker-compose.yml` and `TEST_DATABASE_URL` |
+| Rulesets / branch protection                                                    | UNVERIFIED                       | private repo on a free plan; the loop's `merge` command is the gate                |
+| Which settings are total-100 groups (decision 1)                                | NEEDS SETUP                      | Leo's OK; none registered until then                                               |
+| Setting registry contents (decision 2)                                          | NEEDS SETUP                      | Leo confirms an empty registry in this slice                                       |
+| Schema change                                                                   | NOT REQUIRED                     | migration 0003 is enough                                                           |
+| Secrets, hosting, external APIs, new dependency                                 | NOT REQUIRED                     | none                                                                               |
+| Deploy                                                                          | NOT REQUIRED                     | release policy: no deploy                                                          |
 
 Checklist for Leo: (1) reply `APPROVED` to give the slice and the decisions 1 to 6 as written, or `REVISE: <notes>` (one batch of answers); (2) tap Merge on each PR yourself.
 
-AWAITING APPROVAL
+APPROVED by Leo on 2026-11-14
+
+## Status
+
+- PR 1 (read side and CONFIG_MISSING): built on `claude/fs-10-read`; `npm test`, lint, typecheck and lint:layers pass locally; `test:db` runs in CI (no local Postgres).
+- Decisions 1 to 6 confirmed by Leo; decision 1 limited to the generic rule, no CFG-035/044/045/080 registered; registry empty.

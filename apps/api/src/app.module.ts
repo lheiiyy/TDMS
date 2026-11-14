@@ -6,9 +6,10 @@ import { HealthController } from './health.controller.js';
 import { AllExceptionsFilter } from './observability/all-exceptions.filter.js';
 import { ReadinessService } from './readiness.service.js';
 import { ReadyController } from './ready.controller.js';
+import { SettingsModule } from './settings/settings.module.js';
 
 @Module({
-  imports: [DatabaseModule],
+  imports: [DatabaseModule, SettingsModule],
   controllers: [HealthController, ReadyController],
   providers: [
     ReadinessRepository,
