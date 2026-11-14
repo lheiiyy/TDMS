@@ -112,7 +112,15 @@ function buildWrite(rows: SettingRow[], today = '2026-11-14', failAudit = false)
   const ids = {
     allocate: (p: string) => Promise.resolve(`${p}-${String(++n).padStart(6, '0')}`),
   } as unknown as IdService;
-  const registry = new SettingRegistry([{ key: 'test.key', valueType: 'integer', group: 'test' }]);
+  const registry = new SettingRegistry(
+    [
+      { key: 'test.key', valueType: 'integer', group: 'test' },
+      { key: 'w.a', valueType: 'integer', group: 'weights' },
+      { key: 'w.b', valueType: 'integer', group: 'weights' },
+      { key: 'w.c', valueType: 'integer', group: 'weights' },
+    ],
+    ['weights'],
+  );
   return {
     svc: new SettingsService(uow, repo, registry, new FixedClock(today), audit, ids),
     rows,
@@ -194,5 +202,68 @@ describe('SettingsService write side (FS-10 PR 2)', () => {
     const { svc, rows } = buildWrite([], '2026-11-14', true);
     await expect(svc.save(first)).rejects.toThrow('audit failed');
     expect(rows).toHaveLength(0);
+  });
+});
+
+describe('SettingsService.saveGroup (FS-10 PR 3, acceptance 3)', () => {
+  const group = (a: string, b: string, c: string) => ({
+    group: 'weights',
+    effectiveFrom: '2026-11-14',
+    items: [
+      { key: 'w.a', value: a },
+      { key: 'w.b', value: b },
+      { key: 'w.c', value: c },
+    ],
+  });
+
+  it('saves every key of a group totalling 100, one audit row each', async () => {
+    const { svc, rows, audits } = buildWrite([]);
+    const saved = await svc.saveGroup(group('50', '30', '20'));
+    expect(saved).toHaveLength(3);
+    expect(rows.map((r) => r.setting_key).sort()).toEqual(['w.a', 'w.b', 'w.c']);
+    expect(audits).toHaveLength(3);
+  });
+
+  it.each([group('50', '30', '19'), group('50', '30', '21'), group('50', '30', '20.5')])(
+    'refuses a group that does not total 100 as a whole and writes nothing',
+    async (g) => {
+      const { svc, rows, audits } = buildWrite([]);
+      await expect(svc.saveGroup(g)).rejects.toMatchObject({ code: 'VALIDATION' });
+      expect(rows).toHaveLength(0);
+      expect(audits).toHaveLength(0);
+    },
+  );
+
+  it('refuses a missing, extra, duplicate or foreign key', async () => {
+    const { svc, rows } = buildWrite([]);
+    const base = group('50', '30', '20');
+    for (const items of [
+      base.items.slice(0, 2),
+      [...base.items, { key: 'test.key', value: '0' }],
+      [base.items[0]!, base.items[0]!, base.items[1]!],
+    ])
+      await expect(svc.saveGroup({ ...base, items })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(rows).toHaveLength(0);
+  });
+
+  it('refuses a group that is not declared total-100, and a backdated date', async () => {
+    const { svc } = buildWrite([]);
+    await expect(
+      svc.saveGroup({ ...group('50', '30', '20'), group: 'test' }),
+    ).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(
+      svc.saveGroup({ ...group('50', '30', '20'), effectiveFrom: '2026-11-13' }),
+    ).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
+  it('is atomic: a stale head on one key rolls back the others', async () => {
+    const head: SettingRow = { ...row('2026-11-01', '10'), id: 'SET-000009', setting_key: 'w.c' };
+    const { svc, rows, audits } = buildWrite([head]);
+    // w.c has a head, but the writer sent no supersedesId for it (w.a and w.b are inserted first).
+    await expect(svc.saveGroup(group('50', '30', '20'))).rejects.toMatchObject({
+      code: 'CONFLICT',
+    });
+    expect(rows).toEqual([head]);
+    expect(audits).toHaveLength(0);
   });
 });

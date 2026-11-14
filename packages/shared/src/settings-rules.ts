@@ -42,3 +42,31 @@ export function checkAfterCurrent(
     ];
   return [];
 }
+
+/**
+ * A group declared as "must total 100" (weights, CONFIGURATION) is checked as one whole: every value
+ * must be a whole number from 0 to 100 written in digits, and together they must sum to exactly 100.
+ * `values` is the full group keyed by setting key. Returns the problems found (empty when valid).
+ */
+export function checkGroupTotal(values: Readonly<Record<string, unknown>>): FieldProblem[] {
+  const problems: FieldProblem[] = [];
+  let sum = 0;
+  for (const [key, v] of Object.entries(values)) {
+    if (typeof v !== 'string' || !/^\d{1,3}$/.test(v) || Number(v) > 100) {
+      problems.push({
+        path: `items.${key}`,
+        code: 'NOT_WHOLE_NUMBER',
+        message: 'Must be a whole number from 0 to 100.',
+      });
+    } else sum += Number(v);
+  }
+  if (Object.keys(values).length === 0)
+    problems.push({ path: 'items', code: 'EMPTY', message: 'A group needs at least one value.' });
+  else if (problems.length === 0 && sum !== 100)
+    problems.push({
+      path: 'items',
+      code: 'GROUP_TOTAL',
+      message: `The group must total 100 (it totals ${String(sum)}).`,
+    });
+  return problems;
+}
