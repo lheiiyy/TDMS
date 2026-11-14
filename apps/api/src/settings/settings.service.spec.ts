@@ -256,6 +256,20 @@ describe('SettingsService.saveGroup (FS-10 PR 3, acceptance 3)', () => {
     ).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 
+  it('refuses save() on a key of a total-100 group, writes nothing, and still saves other keys', async () => {
+    const { svc, rows, audits } = buildWrite([]);
+    await expect(
+      svc.save({ key: 'w.a', value: '100', effectiveFrom: '2026-11-14' }),
+    ).rejects.toMatchObject({
+      code: 'VALIDATION',
+      details: { fields: [expect.objectContaining({ path: 'key', code: 'GROUP_ONLY' })] },
+    });
+    expect(rows).toHaveLength(0);
+    expect(audits).toHaveLength(0);
+    await svc.save({ key: 'test.key', value: '1', effectiveFrom: '2026-11-14' });
+    expect(rows).toHaveLength(1);
+  });
+
   it('is atomic: a stale head on one key rolls back the others', async () => {
     const head: SettingRow = { ...row('2026-11-01', '10'), id: 'SET-000009', setting_key: 'w.c' };
     const { svc, rows, audits } = buildWrite([head]);

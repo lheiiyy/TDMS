@@ -56,6 +56,14 @@ export class SettingsService {
       throw errors.validation([
         { path: 'key', code: 'UNKNOWN', message: 'This setting is not defined.' },
       ]);
+    if (this.registry.isTotalGroup(def.group))
+      throw errors.validation([
+        {
+          path: 'key',
+          code: 'GROUP_ONLY',
+          message: 'This setting belongs to a total-100 group and is saved with its whole group.',
+        },
+      ]);
     const problems = settingsRules.checkNotBackdated(input.effectiveFrom, this.clock.today());
     if (typeof input.value !== 'string' || input.value === '' || input.value.length > 50000)
       problems.push({
