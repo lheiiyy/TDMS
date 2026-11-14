@@ -5,6 +5,7 @@ import { HistoryWriter } from './history.writer.js';
 import { IdCounterRepository } from './id-counter.repository.js';
 import { IdService } from './id.service.js';
 import { PrismaService } from './prisma.service.js';
+import { UnitOfWork, UnitOfWorkInterceptor } from './unit-of-work.js';
 
 @Module({
   providers: [
@@ -14,7 +15,17 @@ import { PrismaService } from './prisma.service.js';
     HistoryWriter,
     IdCounterRepository,
     IdService,
+    UnitOfWork,
+    UnitOfWorkInterceptor,
   ],
-  exports: [PrismaService, AuditWriter, ErrorLogWriter, HistoryWriter, IdService],
+  exports: [
+    PrismaService,
+    AuditWriter,
+    ErrorLogWriter,
+    HistoryWriter,
+    IdService,
+    UnitOfWork,
+    UnitOfWorkInterceptor,
+  ],
 })
 export class DatabaseModule {}
