@@ -49,4 +49,9 @@ Risk: high
 CI required: yes
 Files in scope: docs/plan-fs-11.md, docs/PROJECT-STATE.md, docs/CHANGELOG.md, docs/DATA-MODEL.md, docs/CONFIGURATION.md, apps/api/src/lookups/, apps/api/src/holidays/, apps/api/src/working-days/, apps/api/src/settings/setting-registry.ts, apps/api/src/settings/settings.int.spec.ts, apps/api/src/app.module.ts, packages/shared/src/settings-rules.ts, packages/shared/src/settings-rules.test.ts
 
-AWAITING APPROVAL
+APPROVED by Leo on 2026-11-14 (all six decisions accepted with the proxy conditions on issue #76)
+
+
+## Status
+
+- PR 1 (lookups, branch `claude/fs-11`): built, in review. `npm run test:db -w apps/api` 14 suites, 140 tests passed; typecheck, lint, lint:layers pass. PRs 2 to 4 wait for Leo's Merge of the previous PR.
