@@ -170,6 +170,8 @@ Lists: audit/failure type (one shared list, D010), visit purpose, employee statu
 date, name, scope. Used for working-day counts (D036). Owner SettingsService. History F. Deactivate D; Delete B. Optimistic.
 **Schema note (FS-08 PR 3, migration `0003`):** `scope` is nullable (no values are defined here; a row without a scope is a nationwide holiday) and may not be an empty string. CFG-020 "unique per date and scope" is `unique nulls not distinct (date, scope)` (PostgreSQL 15 and later), so the same date twice without a scope is a duplicate as well.
 
+**Service rules (FS-11, `HolidayService`):** add, rename, deactivate, delete and list. A second row for the same date and scope is refused even when the first is inactive. The date and scope are not editable (a moved holiday is a deactivate plus an add); rename changes the name only. A deactivated holiday stays in the list with `is_active = false`. Delete is a physical delete with the full old row saved in `record_history` (field `deleted_row`) in the same transaction, for the recycle-bin slice. Every change writes its audit row (`HOLIDAY.*`) and history in the same transaction.
+
 ### ENT-002 id_counters — SYS
 prefix, year, last_value, updated_at. Primary key (prefix, year); year 0 means the prefix has no year part. last_value is the last number issued and only goes up (the database rejects a decrease, a delete and a truncate). No row_version, no audit columns. Owner IdService; one atomic upsert per allocation. No history, never deleted. (FS-09, migration 0005.)
 

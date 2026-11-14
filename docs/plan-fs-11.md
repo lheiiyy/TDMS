@@ -55,3 +55,4 @@ APPROVED by Leo on 2026-11-14 (all six decisions accepted with the proxy conditi
 ## Status
 
 - PR 1 (lookups, branch `claude/fs-11`): built, in review. `npm run test:db -w apps/api` 14 suites, 140 tests passed; typecheck, lint, lint:layers pass. PRs 2 to 4 wait for Leo's Merge of the previous PR.
+- PR 2 (holidays, branch `claude/fs-11-holidays`): built, in review. `npm run test:db -w apps/api` 15 suites, 152 tests passed; typecheck, lint, lint:layers pass.
