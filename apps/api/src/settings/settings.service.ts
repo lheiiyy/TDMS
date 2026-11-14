@@ -45,7 +45,7 @@ export class SettingsService {
   /**
    * Saves a new version of `key` (FS-10 PR 2). Insert-only: the new row supersedes the head the
    * writer read (`supersedesId`, null for a first version) and the old row is never touched. The
-   * effective date cannot be earlier than today from the Clock port. A different current head, or a
+   * effective date cannot be earlier than today from the Clock port, nor on or before the head's date. A different current head, or a
    * lost race, gives CONFLICT carrying the current head. The audit row (SETTING.CHANGED) is written
    * in the same transaction, so both commit or neither does.
    */
@@ -67,6 +67,8 @@ export class SettingsService {
       await this.repo.lockKey(tx, input.key);
       const head = await this.repo.headOf(tx, input.key);
       if ((head?.id ?? null) !== (input.supersedesId ?? null)) throw errors.conflict(head);
+      const order = settingsRules.checkAfterCurrent(input.effectiveFrom, head?.effective_from);
+      if (order.length > 0) throw errors.validation(order);
       const saved = await this.repo.insertVersion(tx, {
         id: await this.ids.allocate('SET', undefined, tx),
         setting_key: input.key,

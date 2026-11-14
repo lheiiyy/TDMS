@@ -22,3 +22,23 @@ export function checkNotBackdated(effectiveFrom: unknown, today: string): FieldP
     ];
   return [];
 }
+
+/**
+ * A new version must start after the current head's date, or the chain would sort out of order
+ * (the head would stay the old row). Equal or earlier is refused as NOT_AFTER_CURRENT. The head
+ * date is an argument; a first version (no head) is always acceptable here.
+ */
+export function checkAfterCurrent(
+  effectiveFrom: string,
+  headEffectiveFrom: string | null | undefined,
+): FieldProblem[] {
+  if (headEffectiveFrom && effectiveFrom <= headEffectiveFrom)
+    return [
+      {
+        path: 'effective_from',
+        code: 'NOT_AFTER_CURRENT',
+        message: 'Must be later than the effective date of the current version.',
+      },
+    ];
+  return [];
+}

@@ -94,4 +94,16 @@ describe('SettingsService read side (integration, real PostgreSQL)', () => {
     ).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(await count('settings')).toBe(rows);
   });
+
+  it('refuses a date on or before the head and writes nothing (NOT_AFTER_CURRENT)', async () => {
+    const head = await svc.getEffective('test.key', '2999-01-01');
+    const rows = await count('settings');
+    const audits = await count('audit_log');
+    for (const d of ['2026-11-20', head.effective_from])
+      await expect(
+        svc.save({ key: 'test.key', value: '9', effectiveFrom: d, supersedesId: head.id }),
+      ).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(await count('settings')).toBe(rows);
+    expect(await count('audit_log')).toBe(audits);
+  });
 });

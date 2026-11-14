@@ -156,6 +156,23 @@ describe('SettingsService write side (FS-10 PR 2)', () => {
     await expect(svc.save(first)).resolves.toBeDefined();
   });
 
+  it.each(['2026-11-20', '2026-12-01'])(
+    'refuses %s on or before the head and writes nothing (NOT_AFTER_CURRENT)',
+    async (d) => {
+      // The in-memory rollback restores the starting rows, so the head is seeded, not saved.
+      const head = { ...row('2026-12-01', '1'), setting_key: 'test.key' };
+      const { svc, rows, audits } = buildWrite([head]);
+      await expect(
+        svc.save({ ...first, value: '2', effectiveFrom: d, supersedesId: head.id }),
+      ).rejects.toMatchObject({ code: 'VALIDATION' });
+      expect(rows).toHaveLength(1);
+      expect(audits).toHaveLength(0);
+      await expect(
+        svc.save({ ...first, value: '2', effectiveFrom: '2026-12-02', supersedesId: head.id }),
+      ).resolves.toBeDefined();
+    },
+  );
+
   it('gives CONFLICT with the current head when the writer read a stale head (acceptance 4)', async () => {
     const { svc } = buildWrite([]);
     const v1 = await svc.save(first);
