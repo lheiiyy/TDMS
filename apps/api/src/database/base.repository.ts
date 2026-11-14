@@ -1,4 +1,4 @@
-import { errors } from '@tdms/shared';
+import { errors, scope as scopes } from '@tdms/shared';
 import { assertTransaction, type Transaction } from './transaction.js';
 
 const IDENT = /^[a-z][a-z0-9_]*$/;
@@ -18,6 +18,41 @@ function ident(name: string, what: string): string {
  * from code, never from a request; they are checked and quoted, and every value is a parameter.
  */
 export abstract class BaseRepository {
+  /**
+   * The one way to list rows (FS-09 PR 3). `scope` is a required argument, so a call without it does
+   * not compile, and a missing or unknown scope at runtime is refused before any query. `all` adds no
+   * filter; the narrower scopes arrive with FS-18. Only `readableColumns` are returned (no default, no
+   * star). Rows come in a stable order by id; `limit` is 1 to 200.
+   */
+  protected async list(
+    tx: Transaction,
+    table: string,
+    scope: scopes.Scope,
+    readableColumns: readonly string[],
+    options: { limit?: number; offset?: number } = {},
+  ): Promise<Record<string, unknown>[]> {
+    scopes.assertScope(scope);
+    assertTransaction(tx, 'BaseRepository.list');
+    if (!Array.isArray(readableColumns) || readableColumns.length === 0)
+      throw new Error('list needs the list of readable columns.');
+    const readable = readableColumns.map((c) => ident(c, 'readable column')).join(', ');
+    const limit = options.limit ?? 50;
+    const offset = options.offset ?? 0;
+    if (!Number.isInteger(limit) || limit < 1 || limit > 200)
+      throw errors.validation([
+        { path: 'limit', code: 'FORMAT', message: 'Must be a whole number from 1 to 200.' },
+      ]);
+    if (!Number.isInteger(offset) || offset < 0)
+      throw errors.validation([
+        { path: 'offset', code: 'FORMAT', message: 'Must be a whole number of 0 or more.' },
+      ]);
+    return tx.$queryRawUnsafe<Record<string, unknown>[]>(
+      `select ${readable} from ${ident(table, 'table')} order by "id" limit $1 offset $2`,
+      limit,
+      offset,
+    );
+  }
+
   protected async updateVersioned(
     tx: Transaction,
     table: string,

@@ -90,6 +90,7 @@ APPROVED by Leo on 2026-11-13
 ## Status
 
 - PR 1 (id_counters and allocator): merged (#67, 01a8b3b).
-- PR 2 (unit of work, row_version conflict): built on `claude/fs-09-uow`; in review. `npm test` 87/87, `npm run test:db` 113/113, lint, typecheck, lint:layers pass. The 409 reply is done in the all-exceptions filter (no AppError-to-HTTP mapping existed); only CONFLICT is mapped, other codes join with their slices. PR 2 to 4 not started (each waits for the previous merge).
+- PR 2 (unit of work, row_version conflict): merged (#68, ea197c9). Earlier note: built on `claude/fs-09-uow`. `npm test` 87/87, `npm run test:db` 113/113, lint, typecheck, lint:layers pass. The 409 reply is done in the all-exceptions filter (no AppError-to-HTTP mapping existed); only CONFLICT is mapped, other codes join with their slices. PR 2 to 4 not started (each waits for the previous merge).
 - Decision: `apps/api/prisma/schema.prisma` has no models (the file is generator and datasource only; models come from `db:pull`), so there is nothing to regenerate; the allocator uses raw SQL in the repository.
 - Test results (PR 1, local Postgres 16): `npm test` pass; `npm run test:db` pass for the api suites (105 tests); lint, typecheck, lint:layers pass; migrate up, second up (no-op), down, up pass.
+- PR 3 (mandatory scope on list reads): built on `claude/fs-09-scope`; in review. `Scope` is `{ kind: 'all' }` only (decision 3); `list` adds no filter for `all` and refuses anything else. Local Postgres 16: `npm test` 87/87 plus shared node tests; `npm run test:db` 117/117; lint, typecheck, lint:layers pass. PR 4 (seed framework) not started.

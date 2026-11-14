@@ -17,3 +17,4 @@ export * as errors from './errors.js';
 export * as validate from './validate.js';
 export * as envelope from './envelope.js';
 export * as ids from './ids.js';
+export * as scope from './scope.js';
