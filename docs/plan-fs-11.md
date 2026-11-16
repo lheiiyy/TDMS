@@ -56,3 +56,4 @@ APPROVED by Leo on 2026-11-14 (all six decisions accepted with the proxy conditi
 
 - PR 1 (lookups, branch `claude/fs-11`): built, in review. `npm run test:db -w apps/api` 14 suites, 140 tests passed; typecheck, lint, lint:layers pass. PRs 2 to 4 wait for Leo's Merge of the previous PR.
 - PR 2 (holidays, branch `claude/fs-11-holidays`): built, in review. `npm run test:db -w apps/api` 15 suites, 152 tests passed; typecheck, lint, lint:layers pass.
+- PR 3 (CFG-108 and working days, branch `claude/fs-11-working-days`): built, in review. `npm test` exit 0; `npm run test:db` 16 suites, 164 tests passed; typecheck, lint, lint:layers pass. Decision recorded: the CFG-108 value is stored as JSON text (`[1,2,3,4,5]`); the rule is enforced on read by `WorkingDayService` because `settings.service.ts` is outside Files in scope (save-time enforcement needs Leo's OK).

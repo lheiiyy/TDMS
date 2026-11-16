@@ -151,6 +151,8 @@ Columns: ID · Setting (name — description) · Type · Validation / allowed va
 | CFG-020 | **Holiday list** — date, name, scope; used for working-day counts (D036) | list | valid date; unique per date and scope | none; entered by Admin | L | A | A1 | N0 for stored dates (R-stored); N3 for derived working-day counts in open months; closed months frozen | H2 |
 | CFG-108 | **Working weekdays** — the ISO weekdays (Monday 1 to Sunday 7) that count as working days in every working-day count (stage targets, attendance); holidays in CFG-020 are excluded on top. The date kernel (`DateRules`) never reads this setting: a service reads the version in force and passes the list in | list of weekdays | S; 1 to 7 entries, each 1 to 7, no repeats | **1, 2, 3, 4, 5** (Monday to Friday) | E | A | A1 | N3 for derived working-day counts in open months; closed months frozen; stored dates unchanged | H1 |
 
+**Status note, CFG-108 (FS-11 PR 3, 2026-11-16):** registered in the code registry (`apps/api/src/settings/setting-registry.ts`), the only registered setting. The stored value is the JSON text of the list, for example `[1,2,3,4,5]`; the rule is the pure `settingsRules.workingWeekdaysRule` in `packages/shared`. The default is not a fallback: without an approved row every working-day count gives `CONFIG_MISSING`, so the default is entered through `SettingsService.save` at go-live (tests seed it). `WorkingDayService` reads the version in force and the active holidays (CFG-020) and passes them to the date kernel.
+
 ## 1.3 Trainees
 
 | ID | Setting | Type | Validation / allowed values | Default | Eff. | Who | Audit | Existing | Kept |

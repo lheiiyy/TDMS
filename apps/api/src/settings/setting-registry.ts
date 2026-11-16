@@ -1,12 +1,21 @@
+import { settingsRules } from '@tdms/shared';
+
 /**
- * Setting definitions (FS-10 plan decision 2). The registry ships empty: real keys come from
- * CONFIGURATION in the slices that own them, so nothing is invented here. A key that is not
- * registered is refused.
+ * Setting definitions (FS-10 plan decision 2). Real keys come from CONFIGURATION in the slices that
+ * own them, so nothing is invented here. A key that is not registered is refused. FS-11 registers
+ * CFG-108 and nothing else.
  */
 export interface SettingDefinition {
   key: string;
   valueType: 'number' | 'integer' | 'text' | 'boolean' | 'json';
   group: string;
+  /**
+   * The default documented in CONFIGURATION, as stored text. It is data for seeding and go-live
+   * only: `getEffective` never falls back to it (no row gives CONFIG_MISSING, FS-11 decision 5).
+   */
+  defaultValue?: string;
+  /** The pure rule of the value (from `packages/shared`); returns the problems found. */
+  rule?: (value: unknown) => settingsRules.FieldProblem[];
 }
 
 export class SettingRegistry {
@@ -41,8 +50,20 @@ export class SettingRegistry {
   }
 }
 
-/** The real registry of this build: empty until the owning slices add their keys. */
-export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [];
+/**
+ * The real registry of this build. Only CFG-108 (working weekdays, CONFIGURATION §1.2 "Master data
+ * and lists") is registered, with its documented default and its rule (FS-11 acceptance 5). The
+ * weights groups (CFG-035/044/045/080) and the stage targets (CFG-060) stay unregistered.
+ */
+export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
+  {
+    key: 'CFG-108',
+    valueType: 'json',
+    group: 'master-data',
+    defaultValue: settingsRules.WORKING_WEEKDAYS_DEFAULT,
+    rule: settingsRules.workingWeekdaysRule,
+  },
+];
 
 /** The groups declared "must total 100": empty until Leo approves the list (FS-10 decision 1). */
 export const TOTAL_100_GROUPS: readonly string[] = [];

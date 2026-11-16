@@ -9,9 +9,10 @@ import { ReadyController } from './ready.controller.js';
 import { HolidaysModule } from './holidays/holidays.module.js';
 import { LookupsModule } from './lookups/lookups.module.js';
 import { SettingsModule } from './settings/settings.module.js';
+import { WorkingDaysModule } from './working-days/working-days.module.js';
 
 @Module({
-  imports: [DatabaseModule, SettingsModule, LookupsModule, HolidaysModule],
+  imports: [DatabaseModule, SettingsModule, LookupsModule, HolidaysModule, WorkingDaysModule],
   controllers: [HealthController, ReadyController],
   providers: [
     ReadinessRepository,
