@@ -70,3 +70,57 @@ export function checkGroupTotal(values: Readonly<Record<string, unknown>>): Fiel
     });
   return problems;
 }
+
+/** The documented default of CFG-108 (CONFIGURATION §1.2): Monday to Friday, as the stored JSON text. */
+export const WORKING_WEEKDAYS_DEFAULT = '[1,2,3,4,5]';
+
+/**
+ * CFG-108 working weekdays (CONFIGURATION §1.2): the stored value is the JSON text of a list with
+ * 1 to 7 entries, each a whole number from 1 (Monday) to 7 (Sunday), with no repeats. Returns the
+ * problems found (empty when the value is valid). Pure: no setting and no clock is read here.
+ */
+export function workingWeekdaysRule(value: unknown): FieldProblem[] {
+  let list: unknown;
+  try {
+    list = typeof value === 'string' ? JSON.parse(value) : undefined;
+  } catch {
+    list = undefined;
+  }
+  if (!Array.isArray(list))
+    return [
+      {
+        path: 'value',
+        code: 'FORMAT',
+        message: 'Must be a list of weekdays, for example [1,2,3,4,5].',
+      },
+    ];
+  if (list.length < 1 || list.length > 7)
+    return [{ path: 'value', code: 'LENGTH', message: 'Must have 1 to 7 weekdays.' }];
+  const problems: FieldProblem[] = [];
+  const seen = new Set<number>();
+  list.forEach((w: unknown, i) => {
+    if (typeof w !== 'number' || !Number.isInteger(w) || w < 1 || w > 7)
+      problems.push({
+        path: `value.${String(i)}`,
+        code: 'RANGE',
+        message: 'A weekday must be a whole number from 1 (Monday) to 7 (Sunday).',
+      });
+    else if (seen.has(w))
+      problems.push({
+        path: `value.${String(i)}`,
+        code: 'REPEATED',
+        message: 'A weekday must not be repeated.',
+      });
+    else seen.add(w);
+  });
+  return problems;
+}
+
+/**
+ * The weekday list of a stored CFG-108 value, or null when the value breaks `workingWeekdaysRule`
+ * (the caller reports it; nothing is guessed).
+ */
+export function parseWorkingWeekdays(value: unknown): number[] | null {
+  if (workingWeekdaysRule(value).length > 0) return null;
+  return JSON.parse(value as string) as number[];
+}

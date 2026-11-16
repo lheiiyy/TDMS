@@ -1,7 +1,14 @@
 // FS-10 acceptance 2: no backdating; "today" is an argument.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkAfterCurrent, checkGroupTotal, checkNotBackdated } from './settings-rules.js';
+import {
+  checkAfterCurrent,
+  checkGroupTotal,
+  checkNotBackdated,
+  parseWorkingWeekdays,
+  workingWeekdaysRule,
+  WORKING_WEEKDAYS_DEFAULT,
+} from './settings-rules.js';
 
 test('a date before today is refused as BACKDATED', () => {
   assert.deepEqual(
@@ -65,4 +72,51 @@ test('an empty group is refused as EMPTY', () => {
     checkGroupTotal({}).map((p) => p.code),
     ['EMPTY'],
   );
+});
+
+// FS-11 acceptance 5: CFG-108 working weekdays, 1 to 7 entries, each 1 to 7, no repeats.
+test('the documented CFG-108 default and other valid lists are accepted', () => {
+  assert.equal(WORKING_WEEKDAYS_DEFAULT, '[1,2,3,4,5]');
+  for (const ok of [WORKING_WEEKDAYS_DEFAULT, '[1]', '[7,1]', '[1,2,3,4,5,6]', '[1,2,3,4,5,6,7]'])
+    assert.deepEqual(workingWeekdaysRule(ok), [], ok);
+  assert.deepEqual(parseWorkingWeekdays('[1, 2, 3, 4, 5, 6]'), [1, 2, 3, 4, 5, 6]);
+});
+
+test('a list with 0 or 8 entries is refused as LENGTH', () => {
+  assert.deepEqual(
+    workingWeekdaysRule('[]').map((p) => p.code),
+    ['LENGTH'],
+  );
+  assert.deepEqual(
+    workingWeekdaysRule('[1,2,3,4,5,6,7,1]').map((p) => p.code),
+    ['LENGTH'],
+  );
+});
+
+test('a weekday of 0 or 8, a fraction or a text entry is refused as RANGE', () => {
+  for (const bad of ['[0]', '[8]', '[1,2,8]', '[1.5]', '["1"]', '[null]', '[-1]'])
+    assert.ok(
+      workingWeekdaysRule(bad).some((p) => p.code === 'RANGE'),
+      bad,
+    );
+});
+
+test('a repeated weekday is refused as REPEATED', () => {
+  assert.deepEqual(
+    workingWeekdaysRule('[1,2,2]').map((p) => p.code),
+    ['REPEATED'],
+  );
+});
+
+test('a value that is not the JSON text of a list is refused as FORMAT', () => {
+  for (const bad of ['1,2,3,4,5', '', '{"a":1}', '5', 'null', undefined, null, 12345, [1, 2, 3]])
+    assert.deepEqual(
+      workingWeekdaysRule(bad).map((p) => p.code),
+      ['FORMAT'],
+    );
+});
+
+test('parseWorkingWeekdays gives null for an invalid value, never a guess', () => {
+  for (const bad of ['[]', '[0]', '[1,1]', '1,2,3,4,5', undefined])
+    assert.equal(parseWorkingWeekdays(bad), null);
 });

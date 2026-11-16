@@ -48,7 +48,8 @@ export class SettingsService {
    * writer read (`supersedesId`, null for a first version) and the old row is never touched. The
    * effective date cannot be earlier than today from the Clock port, nor on or before the head's date. A different current head, or a
    * lost race, gives CONFLICT carrying the current head. The audit row (SETTING.CHANGED) is written
-   * in the same transaction, so both commit or neither does.
+   * in the same transaction, so both commit or neither does. A key with a registered rule (CFG-108)
+   * is checked by that rule before any query, so a value that breaks it is never stored.
    */
   async save(input: SaveSettingInput): Promise<SettingRow> {
     const def = this.registry.get(input.key);
@@ -71,6 +72,8 @@ export class SettingsService {
         code: 'FORMAT',
         message: 'Must be text of 1 to 50000 characters.',
       });
+    // The registered rule of the key (FS-11 acceptance 5), on the text that would be stored.
+    else if (def.rule) problems.push(...def.rule(input.value));
     if (problems.length > 0) throw errors.validation(problems);
     return this.uow.run((tx) => this.saveInTx(tx, input, def));
   }
@@ -107,6 +110,16 @@ export class SettingsService {
       problems.push(
         ...settingsRules.checkGroupTotal(
           Object.fromEntries(input.items.map((i) => [i.key, i.value])),
+        ),
+        // Each key's own registered rule (FS-11 acceptance 5), reported under `items.<key>`.
+        ...input.items.flatMap((i) =>
+          (this.registry.get(i.key)?.rule?.(i.value) ?? []).map((p) => ({
+            ...p,
+            path:
+              p.path === 'value'
+                ? `items.${i.key}`
+                : `items.${i.key}.${p.path.replace(/^value\./, '')}`,
+          })),
         ),
       );
     if (problems.length > 0) throw errors.validation(problems);

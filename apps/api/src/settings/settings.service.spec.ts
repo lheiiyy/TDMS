@@ -1,9 +1,10 @@
+import { settingsRules } from '@tdms/shared';
 import type { Transaction } from '../database/transaction.js';
 import type { UnitOfWork } from '../database/unit-of-work.js';
 import type { AuditEntry, AuditWriter } from '../database/audit.writer.js';
 import type { IdService } from '../database/id.service.js';
 import { FixedClock } from './clock.port.js';
-import { SettingRegistry } from './setting-registry.js';
+import { SETTING_DEFINITIONS, SettingRegistry } from './setting-registry.js';
 import type { SettingRow, SettingsRepository } from './settings.repository.js';
 import { SettingsService } from './settings.service.js';
 
@@ -74,12 +75,20 @@ describe('SettingsService read side (FS-10 acceptance 5)', () => {
 });
 
 /** A tiny in-memory stand-in for the write side: rows, audit entries and an id counter. */
-function buildWrite(rows: SettingRow[], today = '2026-11-14', failAudit = false) {
+function buildWrite(
+  rows: SettingRow[],
+  today = '2026-11-14',
+  failAudit = false,
+  registry: SettingRegistry = defaultWriteRegistry(),
+) {
   const audits: AuditEntry[] = [];
   const snapshot = [...rows];
+  /** Counts every transaction opened and every repository call, to prove "refused before any query". */
+  const calls = { transactions: 0, queries: 0 };
   let n = 100;
   const uow = {
     run: async (fn: (tx: Transaction) => Promise<unknown>) => {
+      calls.transactions += 1;
       try {
         return await fn({} as Transaction);
       } catch (e) {
@@ -90,14 +99,20 @@ function buildWrite(rows: SettingRow[], today = '2026-11-14', failAudit = false)
     },
   } as UnitOfWork;
   const repo = {
-    lockKey: () => Promise.resolve(),
-    headOf: (_tx: Transaction, key: string) =>
-      Promise.resolve(
+    lockKey: () => {
+      calls.queries += 1;
+      return Promise.resolve();
+    },
+    headOf: (_tx: Transaction, key: string) => {
+      calls.queries += 1;
+      return Promise.resolve(
         rows
           .filter((r) => r.setting_key === key)
           .sort((a, b) => b.effective_from.localeCompare(a.effective_from))[0] ?? null,
-      ),
+      );
+    },
     insertVersion: (_tx: Transaction, r: SettingRow) => {
+      calls.queries += 1;
       rows.push(r);
       return Promise.resolve(r);
     },
@@ -112,7 +127,16 @@ function buildWrite(rows: SettingRow[], today = '2026-11-14', failAudit = false)
   const ids = {
     allocate: (p: string) => Promise.resolve(`${p}-${String(++n).padStart(6, '0')}`),
   } as unknown as IdService;
-  const registry = new SettingRegistry(
+  return {
+    svc: new SettingsService(uow, repo, registry, new FixedClock(today), audit, ids),
+    rows,
+    audits,
+    calls,
+  };
+}
+
+function defaultWriteRegistry(): SettingRegistry {
+  return new SettingRegistry(
     [
       { key: 'test.key', valueType: 'integer', group: 'test' },
       { key: 'w.a', valueType: 'integer', group: 'weights' },
@@ -121,11 +145,6 @@ function buildWrite(rows: SettingRow[], today = '2026-11-14', failAudit = false)
     ],
     ['weights'],
   );
-  return {
-    svc: new SettingsService(uow, repo, registry, new FixedClock(today), audit, ids),
-    rows,
-    audits,
-  };
 }
 
 describe('SettingsService write side (FS-10 PR 2)', () => {
@@ -279,5 +298,108 @@ describe('SettingsService.saveGroup (FS-10 PR 3, acceptance 3)', () => {
     });
     expect(rows).toEqual([head]);
     expect(audits).toHaveLength(0);
+  });
+});
+
+describe('SettingsService enforces the registered rule on write (FS-11 acceptance 5, CFG-108)', () => {
+  const cfg108 = () =>
+    buildWrite([], '2026-11-14', false, new SettingRegistry(SETTING_DEFINITIONS));
+  const save = (value: string) => ({ key: 'CFG-108', value, effectiveFrom: '2026-11-14' });
+
+  it.each(['[8]', 'abc', '[]', '[1,1]', '[0]', '[1,2,3,4,5,6,7,1]', '"1,2,3,4,5"'])(
+    'refuses CFG-108 %s with VALIDATION before any query, and writes nothing',
+    async (value) => {
+      const { svc, rows, audits, calls } = cfg108();
+      await expect(svc.save(save(value))).rejects.toMatchObject({
+        code: 'VALIDATION',
+        details: { fields: [expect.objectContaining({ path: expect.stringMatching(/^value/) })] },
+      });
+      expect(rows).toHaveLength(0);
+      expect(audits).toHaveLength(0);
+      expect(calls).toEqual({ transactions: 0, queries: 0 });
+    },
+  );
+
+  it('saves CFG-108 [1,2,3,4,5] with one audit row', async () => {
+    const { svc, rows, audits } = cfg108();
+    const saved = await svc.save(save(settingsRules.WORKING_WEEKDAYS_DEFAULT));
+    expect(saved).toMatchObject({
+      setting_key: 'CFG-108',
+      value: '[1,2,3,4,5]',
+      value_type: 'json',
+    });
+    expect(rows).toHaveLength(1);
+    expect(audits).toHaveLength(1);
+  });
+
+  it('reports the rule problems together with a backdated date', async () => {
+    const { svc, calls } = cfg108();
+    await expect(svc.save({ ...save('[8]'), effectiveFrom: '2026-11-13' })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      details: {
+        fields: expect.arrayContaining([
+          expect.objectContaining({ path: 'effective_from', code: 'BACKDATED' }),
+          expect.objectContaining({ path: 'value.0', code: 'RANGE' }),
+        ]),
+      },
+    });
+    expect(calls.queries).toBe(0);
+  });
+
+  it('a key without a rule is saved as before', async () => {
+    const { svc, rows } = buildWrite([]);
+    await svc.save({ key: 'test.key', value: 'abc', effectiveFrom: '2026-11-14' });
+    expect(rows).toHaveLength(1);
+  });
+
+  describe('saveGroup', () => {
+    /** A total-100 group whose key g.a carries a rule that refuses any value above 50. */
+    const ruled = () =>
+      buildWrite(
+        [],
+        '2026-11-14',
+        false,
+        new SettingRegistry(
+          [
+            {
+              key: 'g.a',
+              valueType: 'integer',
+              group: 'g',
+              rule: (v) =>
+                Number(v) > 50
+                  ? [{ path: 'value', code: 'RANGE', message: 'Must be 50 or less.' }]
+                  : [],
+            },
+            { key: 'g.b', valueType: 'integer', group: 'g' },
+          ],
+          ['g'],
+        ),
+      );
+    const items = (a: string, b: string) => ({
+      group: 'g',
+      effectiveFrom: '2026-11-14',
+      items: [
+        { key: 'g.a', value: a },
+        { key: 'g.b', value: b },
+      ],
+    });
+
+    it('refuses a group that totals 100 when one value breaks its own rule, before any query', async () => {
+      const { svc, rows, audits, calls } = ruled();
+      await expect(svc.saveGroup(items('60', '40'))).rejects.toMatchObject({
+        code: 'VALIDATION',
+        details: { fields: [expect.objectContaining({ path: 'items.g.a', code: 'RANGE' })] },
+      });
+      expect(rows).toHaveLength(0);
+      expect(audits).toHaveLength(0);
+      expect(calls).toEqual({ transactions: 0, queries: 0 });
+    });
+
+    it('saves the group when every value passes its rule', async () => {
+      const { svc, rows, audits } = ruled();
+      await svc.saveGroup(items('50', '50'));
+      expect(rows).toHaveLength(2);
+      expect(audits).toHaveLength(2);
+    });
   });
 });
