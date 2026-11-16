@@ -153,6 +153,8 @@ Columns: ID · Setting (name — description) · Type · Validation / allowed va
 
 **Status note, CFG-108 (FS-11 PR 3, 2026-11-16):** registered in the code registry (`apps/api/src/settings/setting-registry.ts`), the only registered setting. The stored value is the JSON text of the list, for example `[1,2,3,4,5]`; the rule is the pure `settingsRules.workingWeekdaysRule` in `packages/shared`, enforced by `SettingsService` when a value is saved and checked again when it is read. The default is not a fallback: without an approved row every working-day count gives `CONFIG_MISSING`, so the default is entered through `SettingsService.save` at go-live (tests seed it). `WorkingDayService` reads the version in force and the active holidays (CFG-020) and passes them to the date kernel.
 
+**Status note, CFG-020 (FS-11 PR 2 and PR 3, 2026-11-16):** the holiday list is the `holidays` table (ENT-004), kept by `HolidayService` (`apps/api/src/holidays/`): add, rename (name only), deactivate, delete and list. "Unique per date and scope" counts inactive rows too, and a row without a scope equals another row without a scope; a duplicate is refused with `VALIDATION`. The date and the scope are not editable: a moved holiday is a deactivate plus an add. No scope value is defined or seeded: a row without a scope is a nationwide holiday. `WorkingDayService` excludes only active holidays: the nationwide ones always, and a scoped one only when the caller asks for that scope. There is no endpoint or screen yet (FS-18 and later), and no holiday is seeded: Admin enters the list.
+
 ## 1.3 Trainees
 
 | ID | Setting | Type | Validation / allowed values | Default | Eff. | Who | Audit | Existing | Kept |
