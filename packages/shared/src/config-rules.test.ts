@@ -72,6 +72,27 @@ test('APP_ENV=production is refused in this slice (no production until FS-40)', 
   assert.deepEqual(codes({ ...STAGING, APP_ENV: 'production' }), ['APP_ENV:PRODUCTION_REFUSED']);
 });
 
+test('NODE_ENV=production (set by the image) refuses APP_ENV=development or test', () => {
+  for (const appEnv of ['development', 'test']) {
+    const ps = problems({ ...DEV, APP_ENV: appEnv, NODE_ENV: 'production' });
+    assert.equal(ps[0]?.name, 'APP_ENV');
+    assert.equal(ps[0]?.code, 'ENV_MISMATCH');
+    // The relaxed checks no longer apply, so the local database and http origin are refused too.
+    assert.deepEqual(
+      ps.map((p) => `${p.name}:${p.code}`),
+      [
+        'APP_ENV:ENV_MISMATCH',
+        'DATABASE_URL:SSL_REQUIRED',
+        'DATABASE_URL:LOCALHOST',
+        'WEB_ORIGIN:NOT_HTTPS',
+      ],
+    );
+  }
+  assert.equal(validateConfig({ ...STAGING, NODE_ENV: 'production' }).ok, true);
+  assert.equal(validateConfig({ ...DEV, NODE_ENV: 'development' }).ok, true);
+  assert.equal(validateConfig({ ...DEV, APP_ENV: 'test', NODE_ENV: 'test' }).ok, true);
+});
+
 test('DATABASE_URL must be a postgres URL', () => {
   for (const bad of ['not a url', 'mysql://u:p@db.example.tech/x?sslmode=require', 'http://x'])
     assert.deepEqual(codes({ ...STAGING, DATABASE_URL: bad }), ['DATABASE_URL:FORMAT']);
