@@ -14,7 +14,8 @@ export interface ConfigSetting {
 
 /**
  * The settings the API needs at start, in one place. Every one is required and has no default.
- * NODE_ENV is set by the image (not validated here); VITE_API_BASE_URL belongs to the web build.
+ * NODE_ENV is set by the image, not by the host; it is only read to refuse APP_ENV=development or
+ * test when NODE_ENV=production (ENV_MISMATCH). VITE_API_BASE_URL belongs to the web build.
  */
 export const API_SETTINGS: readonly ConfigSetting[] = [
   {
@@ -96,6 +97,15 @@ export function validateConfig(env: Readonly<Record<string, string | undefined>>
       add('APP_ENV', 'NOT_ALLOWED', `must be one of ${APP_ENVS.join(', ')}.`);
     else if (appEnvRaw === 'production')
       add('APP_ENV', 'PRODUCTION_REFUSED', 'production is not available yet (FS-40).');
+    else if (
+      (appEnvRaw === 'development' || appEnvRaw === 'test') &&
+      env['NODE_ENV']?.trim() === 'production'
+    )
+      add(
+        'APP_ENV',
+        'ENV_MISMATCH',
+        'must not be development or test when NODE_ENV is production (the image sets it).',
+      );
     else appEnv = appEnvRaw as AppEnv;
   }
   const relaxed = appEnv === 'development' || appEnv === 'test';

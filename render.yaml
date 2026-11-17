@@ -1,0 +1,22 @@
+# Render blueprint for the TDMS staging API (FS-04 PR 2, D082). It holds no value and no secret:
+# every setting below has sync: false, so Render asks for it once when the blueprint is created
+# and keeps it only in the service's Environment page (docs/STAGING.md). PORT is set by Render.
+# Render builds the image from main on every merge (auto deploy); there is no deploy by hand.
+services:
+  - type: web
+    name: tdms-api-staging
+    runtime: docker
+    region: singapore
+    plan: free
+    branch: main
+    autoDeploy: true
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false

@@ -61,3 +61,16 @@ jobs:
       - name: Stop compose
         if: always()
         run: docker compose down -v || true
+      # FS-04: the API image builds, and with no settings it refuses to start (non-zero exit) and
+      # names the missing settings, never a value.
+      - name: API image builds and refuses to start without settings
+        run: |
+          docker build -f apps/api/Dockerfile -t tdms-api:ci .
+          set +e
+          out=$(docker run --rm tdms-api:ci 2>&1)
+          code=$?
+          set -e
+          echo "$out"
+          test "$code" -ne 0
+          echo "$out" | grep -q 'DATABASE_URL: is missing or blank'
+          echo "$out" | grep -q 'APP_ENV: is missing or blank'

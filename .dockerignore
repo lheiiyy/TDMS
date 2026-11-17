@@ -1,0 +1,18 @@
+# Keeps secrets, history and anything the API image does not need out of the build context
+# (FS-04 PR 2). The image is built from the repository root: docker build -f apps/api/Dockerfile .
+.env
+.env.*
+**/.env
+**/.env.*
+.git
+.github
+.claude
+archive
+docs
+coverage
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+apps/api/src/generated
+**/.clasp*.json
+**/.clasprc.json
