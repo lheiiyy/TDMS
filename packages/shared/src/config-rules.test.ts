@@ -1,0 +1,185 @@
+// FS-04 PR 1: startup configuration rule (plan decisions 1 and 3, Leo's "-pooler" correction).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { API_SETTINGS, validateConfig, type ConfigProblem } from './config-rules.js';
+
+// Placeholders only: no real host, password or ID.
+const STAGING_DB =
+  'postgresql://app:placeholder-secret@ep-example.ap-southeast-1.example.tech/tdms?sslmode=require';
+const STAGING: Record<string, string> = {
+  APP_ENV: 'staging',
+  DATABASE_URL: STAGING_DB,
+  WEB_ORIGIN: 'https://tdms-staging.example.dev',
+  PORT: '10000',
+};
+const DEV: Record<string, string> = {
+  APP_ENV: 'development',
+  DATABASE_URL: 'postgresql://tdms:placeholder-local@localhost:5432/tdms',
+  WEB_ORIGIN: 'http://localhost:5173',
+  PORT: '3000',
+};
+
+function problems(env: Record<string, string | undefined>): ConfigProblem[] {
+  const r = validateConfig(env);
+  return r.ok ? [] : r.problems;
+}
+function codes(env: Record<string, string | undefined>): string[] {
+  return problems(env).map((p) => `${p.name}:${p.code}`);
+}
+
+test('the list of settings is defined once: APP_ENV, DATABASE_URL, WEB_ORIGIN, PORT', () => {
+  assert.deepEqual(
+    API_SETTINGS.map((s) => s.name),
+    ['APP_ENV', 'DATABASE_URL', 'WEB_ORIGIN', 'PORT'],
+  );
+  assert.equal(API_SETTINGS.find((s) => s.name === 'DATABASE_URL')?.secret, true);
+});
+
+test('a valid staging and a valid development configuration are accepted', () => {
+  const s = validateConfig(STAGING);
+  assert.equal(s.ok, true);
+  if (s.ok)
+    assert.deepEqual(s.config, {
+      appEnv: 'staging',
+      databaseUrl: STAGING_DB,
+      webOrigin: 'https://tdms-staging.example.dev',
+      port: 10000,
+    });
+  assert.equal(validateConfig(DEV).ok, true);
+  assert.equal(validateConfig({ ...DEV, APP_ENV: 'test' }).ok, true);
+});
+
+test('every missing setting is named, with no default', () => {
+  assert.deepEqual(codes({}), [
+    'APP_ENV:MISSING',
+    'DATABASE_URL:MISSING',
+    'WEB_ORIGIN:MISSING',
+    'PORT:MISSING',
+  ]);
+});
+
+test('a blank setting counts as missing', () => {
+  for (const name of ['APP_ENV', 'DATABASE_URL', 'WEB_ORIGIN', 'PORT'])
+    assert.deepEqual(codes({ ...STAGING, [name]: '   ' }), [`${name}:MISSING`]);
+});
+
+test('APP_ENV must be one of development, test, staging, production', () => {
+  for (const bad of ['Staging', 'prod', 'dev', 'local'])
+    assert.deepEqual(codes({ ...STAGING, APP_ENV: bad }), ['APP_ENV:NOT_ALLOWED']);
+});
+
+test('APP_ENV=production is refused in this slice (no production until FS-40)', () => {
+  assert.deepEqual(codes({ ...STAGING, APP_ENV: 'production' }), ['APP_ENV:PRODUCTION_REFUSED']);
+});
+
+test('DATABASE_URL must be a postgres URL', () => {
+  for (const bad of ['not a url', 'mysql://u:p@db.example.tech/x?sslmode=require', 'http://x'])
+    assert.deepEqual(codes({ ...STAGING, DATABASE_URL: bad }), ['DATABASE_URL:FORMAT']);
+  assert.equal(
+    validateConfig({ ...STAGING, DATABASE_URL: STAGING_DB.replace('postgresql:', 'postgres:') }).ok,
+    true,
+  );
+});
+
+test('outside development and test, DATABASE_URL needs sslmode=require', () => {
+  for (const url of [
+    STAGING_DB.replace('?sslmode=require', ''),
+    STAGING_DB.replace('sslmode=require', 'sslmode=prefer'),
+    STAGING_DB.replace('sslmode=require', 'sslmode=disable'),
+  ])
+    assert.deepEqual(codes({ ...STAGING, DATABASE_URL: url }), ['DATABASE_URL:SSL_REQUIRED']);
+  // Development and test may use a local database without TLS.
+  assert.equal(validateConfig(DEV).ok, true);
+});
+
+test('outside development and test, DATABASE_URL must not point at localhost', () => {
+  for (const host of ['localhost', '127.0.0.1', '[::1]'])
+    assert.deepEqual(
+      codes({
+        ...STAGING,
+        DATABASE_URL: `postgresql://u:p@${host}:5432/tdms?sslmode=require`,
+      }),
+      ['DATABASE_URL:LOCALHOST'],
+    );
+});
+
+test('outside development and test, DATABASE_URL must be the direct (not pooled) host', () => {
+  // tools/migrate.mjs takes a session advisory lock, which a transaction-mode pooler does not keep.
+  assert.deepEqual(
+    codes({
+      ...STAGING,
+      DATABASE_URL: STAGING_DB.replace('ep-example.', 'ep-example-pooler.'),
+    }),
+    ['DATABASE_URL:POOLED_HOST'],
+  );
+  assert.equal(
+    validateConfig({
+      ...DEV,
+      DATABASE_URL: 'postgresql://u:p@db-pooler.local.test:5432/tdms',
+    }).ok,
+    true,
+  );
+});
+
+test('WEB_ORIGIN must be a bare origin (no path, query or trailing slash)', () => {
+  for (const bad of [
+    'tdms-staging.example.dev',
+    'https://tdms-staging.example.dev/',
+    'https://tdms-staging.example.dev/app',
+    'https://tdms-staging.example.dev?x=1',
+    'ftp://tdms-staging.example.dev',
+    'https://user@tdms-staging.example.dev',
+  ])
+    assert.deepEqual(codes({ ...STAGING, WEB_ORIGIN: bad }), ['WEB_ORIGIN:FORMAT'], bad);
+});
+
+test('outside development and test, WEB_ORIGIN must be https and not localhost', () => {
+  assert.deepEqual(codes({ ...STAGING, WEB_ORIGIN: 'http://tdms-staging.example.dev' }), [
+    'WEB_ORIGIN:NOT_HTTPS',
+  ]);
+  assert.deepEqual(codes({ ...STAGING, WEB_ORIGIN: 'https://localhost:5173' }), [
+    'WEB_ORIGIN:LOCALHOST',
+  ]);
+  assert.equal(validateConfig({ ...DEV, WEB_ORIGIN: 'http://localhost:5173' }).ok, true);
+});
+
+test('PORT must be a whole number from 1 to 65535', () => {
+  for (const bad of ['0', '65536', '-1', '3000.5', '3e3', 'abc', '08080x'])
+    assert.deepEqual(codes({ ...STAGING, PORT: bad }), ['PORT:NOT_ALLOWED'], bad);
+  for (const ok of ['1', '80', '65535'])
+    assert.equal(validateConfig({ ...STAGING, PORT: ok }).ok, true, ok);
+});
+
+test('several problems are all reported, in the order of the settings list', () => {
+  assert.deepEqual(
+    codes({ APP_ENV: 'staging', DATABASE_URL: 'postgresql://u:p@localhost/x', PORT: 'x' }),
+    [
+      'DATABASE_URL:SSL_REQUIRED',
+      'DATABASE_URL:LOCALHOST',
+      'WEB_ORIGIN:MISSING',
+      'PORT:NOT_ALLOWED',
+    ],
+  );
+});
+
+test('no message ever contains a value (secret or not)', () => {
+  const secretParts = ['placeholder-secret', 'ep-example', 'example.tech', 'app:', 'tdms-staging'];
+  const cases: Record<string, string | undefined>[] = [
+    { ...STAGING, APP_ENV: 'placeholder-secret' },
+    { ...STAGING, DATABASE_URL: 'placeholder-secret' },
+    { ...STAGING, DATABASE_URL: STAGING_DB.replace('?sslmode=require', '') },
+    { ...STAGING, DATABASE_URL: STAGING_DB.replace('ep-example.', 'ep-example-pooler.') },
+    { ...STAGING, DATABASE_URL: 'postgresql://app:placeholder-secret@localhost/x?sslmode=require' },
+    { ...STAGING, WEB_ORIGIN: 'https://tdms-staging.example.dev/placeholder-secret' },
+    { ...STAGING, WEB_ORIGIN: 'http://tdms-staging.example.dev' },
+    { ...STAGING, PORT: 'placeholder-secret' },
+  ];
+  for (const env of cases) {
+    const ps = problems(env);
+    assert.ok(ps.length > 0);
+    for (const p of ps) {
+      const text = JSON.stringify(p);
+      for (const part of secretParts) assert.ok(!text.includes(part), `${text} leaks ${part}`);
+    }
+  }
+});
