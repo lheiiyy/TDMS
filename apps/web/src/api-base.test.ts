@@ -27,6 +27,25 @@ describe('resolveApiBaseUrl (FS-04)', () => {
     expect(() => resolveApiBaseUrl('https://api.example.test/#x', true)).toThrow(/origin only/);
   });
 
+  it('refuses a bare ? or # with nothing after it', () => {
+    expect(() => resolveApiBaseUrl('https://api.example.test/?', true)).toThrow(/origin only/);
+    expect(() => resolveApiBaseUrl('https://api.example.test/#', true)).toThrow(/origin only/);
+    expect(() => resolveApiBaseUrl('https://api.example.test?', true)).toThrow(/origin only/);
+  });
+
+  it('refuses a user name or password', () => {
+    expect(() => resolveApiBaseUrl('https://u:p@api.example.test', true)).toThrow(
+      /must not carry a user name or password/,
+    );
+    expect(() => resolveApiBaseUrl('https://u@api.example.test', true)).toThrow(
+      /must not carry a user name or password/,
+    );
+  });
+
+  it('returns an uppercase origin in lowercase', () => {
+    expect(resolveApiBaseUrl('HTTPS://API.Example.TEST', true)).toBe('https://api.example.test');
+  });
+
   it('refuses a value that is not a URL', () => {
     expect(() => resolveApiBaseUrl('not a url', false)).toThrow(/not a valid URL/);
   });
