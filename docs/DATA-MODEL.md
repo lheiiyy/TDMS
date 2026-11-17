@@ -61,10 +61,12 @@ Marks: unmarked = stated in an approved source or a direct consequence of it · 
 | --- | --- | --- |
 | `XXX-yyyy-0000` | 4 digits | `UNF-`, `MEM-` |
 | `XXX-0000` | 4 digits | `BRD-`, `REG-`, `POS-`, `STN-`, `PRG-`, `LKP-`, `CMP-` |
-| `XXX-000000` | 6 digits | `AIL-`, `APR-`, `ASG-`, `CCA-`, `CFB-`, `CFP-`, `COF-`, `CSR-`, `EML-`, `ETI-`, `ETK-`, `FAQ-`, `HOL-`, `IMP-`, `IMR-`, `KRA-`, `KTG-`, `LMQ-`, `MCL-`, `MSN-`, `MTP-`, `NTF-`, `PAL-`, `PLN-`, `RAQ-`, `RCB-`, `RCT-`, `RES-`, `RPM-`, `SAT-`, `SCM-`, `SET-`, `SFA-`, `SPB-`, `SPL-`, `TAT-`, `TDU-`, `TLO-`, `TLX-`, `UBR-`, `ULC-`, `VFT-`, `VOF-` |
+| `XXX-000000` | 6 digits | `AIL-`, `APR-`, `ASG-`, `CCA-`, `CFB-`, `CFP-`, `COF-`, `CSR-`, `EML-`, `ETI-`, `ETK-`, `FAQ-`, `HOL-`, `IMP-`, `IMR-`, `KRA-`, `KTG-`, `LMQ-`, `MCL-`, `MSN-`, `MTP-`, `NTF-`, `PAL-`, `PLN-`, `RAQ-`, `RCB-`, `RCT-`, `RES-`, `RPM-`, `SAT-`, `SBM-`, `SBV-`, `SCM-`, `SET-`, `SFA-`, `SPB-`, `SPL-`, `TAT-`, `TDU-`, `TLO-`, `TLX-`, `UBR-`, `ULC-`, `VFT-`, `VOF-` |
 | `XXX-00000000` | 8 digits | `HIS-` |
 
 **Volume check (FS-08).** `AUD-000000` holds 999,999 IDs over the lifetime of the system, not 999,999 live rows: the number comes from a counter in `id_counters` that only goes up, is never reset and is never reused, so the yearly archive does not extend the limit. Planning figure: about 50,000 audit rows a year (the ENT-117 archive figure), which lasts about 20 years. At 200,000 rows a year it would last about 5 years. Leo decided to keep 6 digits (issue #59); the width is to be re-checked with real volumes before the personal-data gate (FS-33), where widening is a small migration. `DLG-0000` holds 9,999 delegations; delegations are created by hand for leave cover, so 4 digits are enough for the lifetime of the system. Neither width changes now.
+
+**Added by FS-12 (Leo, issue #81):** `SBV-` (bundle version) and `SBM-` (bundle member row), 6 digits, no year, for ENT-009; the code registry marks them `decided on #81` and migration `0006` extends the `id_counters` CHECK.
 
 Year digits derive from the record date, never hard-coded (§8). Counters live in `id_counters` (SYS), allocated under lock.
 
@@ -183,6 +185,13 @@ Purpose: in-app tasks and alerts (§7.2). Fields: recipient_user_id, kind, recor
 
 ### ENT-007 email_log — `EML-`† and ENT-008 ai_call_log — `AIL-`† — APP
 to/user, template, record ref, sent_at, result (CAPAR PDF send date lives here and on the case, D030); AI: user, record, provider, model, time, result (§7.11, D065 conditional). **`ai_call_log` stays a placeholder until the AI decision (ISS-P0-18).** History A. Owner NotificationService / AiService. Delete X.
+
+### ENT-009 settings_bundles / settings_bundle_members — `SBV-`† / `SBM-`† — VER / APP
+- **Purpose:** a bundle version (DM-A0, CD-38): the set of setting versions that produced a result, so a saved result keeps the rules it used (D008, CONFIGURATION R4). One `settings_bundles` row per bundle version; its members are rows in `settings_bundle_members`, not a blob (P10).
+- **Fields:** `settings_bundles`: bundle_key, version_no (1, 2, 3 per bundle_key), effective_from, set_by (user_id), reason, supersedes_id. `settings_bundle_members`: bundle_version_id, setting_key, setting_version_id.
+- **PK / FK:** PK id on both. FK bundle_version_id to `settings_bundles`; FK (setting_version_id, setting_key) to `settings` (id, setting_key), so a member points at a real version of its own key; FK set_by waits for users (FS-14). **History:** V (the rows are the history). Audit `SETTING_BUNDLE.CREATED` (written by the bundle service, FS-12 PR 2).
+- **Owner:** SettingsService (bundle service, FS-12 PR 2). **Deact/Delete:** X. **Version:** insert-only; a change to any member makes a new bundle version, never an edit of the old one.
+- **Schema note (FS-12 PR 1, migration `0006`):** both tables are insert-only (UPDATE, DELETE and TRUNCATE rejected by triggers). Unique (bundle_key, version_no), (bundle_key, effective_from) and (bundle_version_id, setting_key). The supersedes chain has the same rules as ENT-001 (superseded at most once, same bundle_key, never itself), and version 1 is the only version with no supersedes_id. `set_by` stands for the VER profile's `created_by`; the member rows have no `created_by` (the writer is `set_by` on the bundle row). A member insert is refused when the setting version starts after the bundle version's `effective_from` (no future member), or when it is not made in the transaction that created the bundle version (the check compares the bundle row's `created_at` with `now()`, the start time of the current transaction; `xmin` was tested and is not reliable under a savepoint). No `row_version`: the optimistic rule is the head the writer read (`supersedesId`), as for ENT-001 (plan decision 6).
 
 ## 6. Organisation and master data
 

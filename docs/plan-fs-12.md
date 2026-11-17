@@ -71,4 +71,8 @@ Files in scope: docs/plan-fs-12.md, docs/PROJECT-STATE.md, docs/CHANGELOG.md, do
 
 Leo's checklist: (1) answer decisions 1 to 8 (confirm or change each); (2) reply `APPROVED`; (3) after each PR's verdict and proxy `PASS`, tap Merge.
 
-AWAITING APPROVAL
+APPROVED by Leo on 2026-11-16 (all eight decisions confirmed with the proxy conditions on issue #81; ENT-009 shared, CONTINUE on 2026-11-16)
+
+## Status
+
+- PR 1 (schema, branch `claude/fs-12-schema`): built, in review. Migration `0006_settings_bundles` (up and down), `SBV`/`SBM` in the ID registry, DATA-MODEL ENT-009 and §2, migration notes, schema lint, `settings-bundles.int.spec.ts`. Guard (b) uses `created_at = now()` (decision 5: `xmin` fails under a savepoint, shown by a test). `apps/api/prisma/schema.prisma` is unchanged: it has no models since FS-09, so there is nothing to regenerate (deviation accepted by Leo). `npm run test:db -w apps/api` 17 suites, 174 tests passed on local PostgreSQL 16. Open: `tools/migrate.int.test.mjs` lists the real migrations and fails until it names 0006; it is outside Files in scope (question to Leo on #81).
