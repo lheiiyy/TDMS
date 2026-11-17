@@ -69,7 +69,7 @@ Settings that must be used together are saved as one **bundle version**. A resul
 | BND-SH | CFG-017 (months), 070–075 | Store Health |
 | BND-KPI | CFG-080, 081 (and CFG-083/084 once decided) | KPI/KRA scorecards |
 
-DATA-MODEL ENT-001 has a single `settings_version_id` on station results. This blueprint extends the same idea to a **bundle version** (amendment DM-A0). This is a design proposal (PROP-006), not an approved decision.
+DATA-MODEL ENT-001 has a single `settings_version_id` on station results. This blueprint extends the same idea to a **bundle version** (amendment DM-A0). This design (PROP-006) was adopted by Leo as CD-38 on 2026-10-08 (DECISION-GATE: Approved). Status (FS-12): the bundle tables, the bundle service and the stamp read path are built; no bundle is registered yet, so each module registers its bundle with its settings.
 
 ### 2.2 Stamps required per result
 
@@ -333,7 +333,7 @@ Everything here is open, except the row marked ANSWERED. "Recommended" is a sugg
 | CD-35 | Renaming a list item: label change only, or new item? | A rename changes every old record's displayed label | Rename = label only; change of meaning = new item |
 | CD-36 | Does a changed officer edit window (CFG-004) apply to records already past the old window? | Could re-open locked records | Evaluate at the edit attempt with the current version; confirm |
 | CD-37 | **Store Health year-to-date across a mid-year rule change.** The window is the year to date. Recompute earlier months with the new rules, or carry the frozen values of closed months? | Recomputing silently rewrites past scores (critical rule) | Carry frozen closed-month values; apply new rules to the open month and later |
-| CD-38 | Bundle-version stamp (PROP-006, DM-A0): confirm the design | Needed to meet the stamp rule with one reference per result | **Adopted (Leo, 2026-10-08)** |
+| CD-38 | Bundle-version stamp (PROP-006, DM-A0): confirm the design | Needed to meet the stamp rule with one reference per result | **Adopted (Leo, 2026-10-08)**; built in FS-12 (bundle tables, service and stamp read path; no bundle registered yet) |
 | CD-39 | Who may view and who may configure on the Configuration screens (S, M, Sr) | CON-03 / AMB-07: prototype vs Handover differ | Admin configures; M Sr view; S per Leo |
 
 ---
