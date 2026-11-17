@@ -158,7 +158,14 @@ describe('settings, lookups and holidays (integration, real PostgreSQL)', () => 
       await expect(db.prisma.$executeRawUnsafe('delete from settings')).rejects.toThrow(
         /insert-only/,
       );
-      await expect(db.prisma.$executeRawUnsafe('truncate settings')).rejects.toThrow(/insert-only/);
+      // Since FS-12 (0006) settings_bundle_members references settings, so a plain TRUNCATE stops at
+      // that foreign key first; with CASCADE it reaches the insert-only lock.
+      await expect(db.prisma.$executeRawUnsafe('truncate settings')).rejects.toThrow(
+        /referenced in a foreign key/,
+      );
+      await expect(db.prisma.$executeRawUnsafe('truncate settings cascade')).rejects.toThrow(
+        /insert-only/,
+      );
     });
 
     it('rejects a second version for the same key and date', async () => {

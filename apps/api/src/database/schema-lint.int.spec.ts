@@ -15,7 +15,18 @@ const COUNTER_TABLES = ['id_counters'];
 /** Tables that carry row_version: the MUT profile (DATA-MODEL §1.1) plus `jobs`, which is APP-like (plan FS-08) but versioned. */
 const MUT_TABLES = ['files', 'holidays', 'job_schedule', 'jobs', 'lookups'];
 /** Append-only tables: UPDATE, DELETE and TRUNCATE are rejected by a trigger. */
-const APPEND_ONLY_TABLES = ['audit_log', 'record_history', 'settings', 'status_history'];
+const APPEND_ONLY_TABLES = [
+  'audit_log',
+  'record_history',
+  'settings',
+  'settings_bundle_members',
+  'settings_bundles',
+  'status_history',
+];
+/** Extra BEFORE INSERT row guards on append-only tables (FS-12 migration 0006, plan decision 5). */
+const INSERT_GUARDS: Record<string, string> = {
+  settings_bundle_members: 'settings_bundle_members_insert_guard',
+};
 /** Columns that hold a user id and get a foreign key when users exists (FS-14). */
 const PENDING_FK = [
   'audit_log.user_id',
@@ -31,6 +42,7 @@ const PENDING_FK = [
   'lookups.updated_by',
   'record_history.user_id',
   'settings.set_by',
+  'settings_bundles.set_by',
   'status_history.user_id',
 ];
 
@@ -154,7 +166,18 @@ describe('schema lint (integration, real PostgreSQL)', () => {
         `select tgname, tgtype from pg_trigger where tgrelid = 'public.${t}'::regclass and not tgisinternal`,
       );
       const names = trg.map((r) => r.tgname).sort();
-      expect({ t, names }).toEqual({ t, names: [`${t}_no_truncate`, `${t}_no_update_delete`] });
+      const guard = INSERT_GUARDS[t];
+      expect({ t, names }).toEqual({
+        t,
+        names: [...(guard ? [guard] : []), `${t}_no_truncate`, `${t}_no_update_delete`].sort(),
+      });
+      if (guard) {
+        // a BEFORE INSERT row trigger, nothing else
+        expect({ t, tgtype: trg.find((r) => r.tgname === guard)!.tgtype }).toEqual({
+          t,
+          tgtype: 7,
+        });
+      }
       // tgtype bits: 1 row, 2 before, 4 insert, 8 delete, 16 update, 32 truncate
       const rowLock = trg.find((r) => r.tgname === `${t}_no_update_delete`)!.tgtype;
       expect({

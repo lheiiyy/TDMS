@@ -21,7 +21,9 @@ test('registry rows are well formed and frozen', () => {
     assert.match(e.prefix, /^[A-Z]{3,4}$/);
     assert.ok(['none', 'full', 'short'].includes(e.year));
     assert.ok(Number.isInteger(e.width) && e.width >= 4 && e.width <= 8);
-    assert.ok(e.source === 'stated' || e.source === 'decided on #55');
+    assert.ok(
+      e.source === 'stated' || e.source === 'decided on #55' || e.source === 'decided on #81',
+    );
   }
 });
 
@@ -198,4 +200,17 @@ test('parse returns a plain value', () => {
   assert.deepEqual(parse('ASM-2026-000123'), { entity: 'ASM', year: 2026, number: 123 });
   assert.deepEqual(parse('PER-000009'), { entity: 'PER', year: null, number: 9 });
   assert.deepEqual(parse('TEMP-26-0012'), { entity: 'TEMP', year: 2026, number: 12 });
+});
+
+test('FS-12 bundle prefixes: SBV and SBM, 6 digits, no year (issue #81)', () => {
+  for (const p of ['SBV', 'SBM']) {
+    const e = find(p);
+    assert.deepEqual([e?.year, e?.width, e?.source], ['none', 6, 'decided on #81'], p);
+  }
+  assert.equal(format('SBV', 1), 'SBV-000001');
+  assert.equal(format('SBM', 999999), 'SBM-999999');
+  assert.deepEqual(parse('SBV-000042'), { entity: 'SBV', year: null, number: 42 });
+  assert.throws(() => format('SBM', 1000000), AppError);
+  assert.throws(() => parse('SBV-2026-000001'), AppError);
+  assert.equal(registry.filter((e) => e.source === 'decided on #81').length, 2);
 });

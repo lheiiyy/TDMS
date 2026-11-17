@@ -5,8 +5,11 @@ import { validation, type AppError } from './errors.js';
 
 /** `none`: PREFIX-nnnn; `full`: PREFIX-yyyy-nnnn; `short`: PREFIX-yy-nnnn (TEMP). */
 export type YearMode = 'none' | 'full' | 'short';
-/** `stated`: the width is written in DATA-MODEL §2 (or the Handover); `decided on #55`: chosen on issue #55 (copy into §2 at FS-08). */
-export type WidthSource = 'stated' | 'decided on #55';
+/**
+ * `stated`: the width is written in DATA-MODEL §2 (or the Handover); `decided on #55`: chosen on issue #55 (copy into §2 at FS-08);
+ * `decided on #81`: a prefix added by FS-12 (bundle versions, Leo's schema OK on issue #81).
+ */
+export type WidthSource = 'stated' | 'decided on #55' | 'decided on #81';
 
 export interface IdFormat {
   readonly prefix: string;
@@ -85,6 +88,8 @@ export const registry: readonly IdFormat[] = Object.freeze([
   row('RES', 'none', 6, 'decided on #55'),
   row('RPM', 'none', 6, 'decided on #55'),
   row('SAT', 'none', 6, 'decided on #55'),
+  row('SBM', 'none', 6, 'decided on #81'),
+  row('SBV', 'none', 6, 'decided on #81'),
   row('SCM', 'none', 6, 'decided on #55'),
   row('SET', 'none', 6, 'decided on #55'),
   row('SFA', 'none', 6, 'decided on #55'),

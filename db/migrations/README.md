@@ -2,7 +2,15 @@
 
 The SQL files here are the single schema source (PLAN section 3). Prisma is only the query client: `apps/api/prisma/schema.prisma` is generated from a migrated database with `npm run db:pull -w apps/api` and is never used to change the schema.
 
-FS-03 shipped the tool; the tables arrive from FS-08 on, each slice with Leo's schema OK. `0001_audit_and_error_log` (FS-08 PR 1) creates `audit_log` (append-only, enforced by a trigger) and `error_log`; `0002_history_tables` (FS-08 PR 2) creates `status_history` and `record_history`, append-only the same way; `0003_settings_lookups_holidays` (PR 3) creates `settings` (insert-only), `lookups` and `holidays`; `0004_files_jobs` (PR 4) creates `files` (MUT), `jobs` and `job_schedule`; `0005_id_counters` (FS-09 PR 1) creates `id_counters` (SYS), the ID allocator's counters.
+FS-03 shipped the tool; the tables arrive from FS-08 on, each slice with Leo's schema OK. `0001_audit_and_error_log` (FS-08 PR 1) creates `audit_log` (append-only, enforced by a trigger) and `error_log`; `0002_history_tables` (FS-08 PR 2) creates `status_history` and `record_history`, append-only the same way; `0003_settings_lookups_holidays` (PR 3) creates `settings` (insert-only), `lookups` and `holidays`; `0004_files_jobs` (PR 4) creates `files` (MUT), `jobs` and `job_schedule`; `0005_id_counters` (FS-09 PR 1) creates `id_counters` (SYS), the ID allocator's counters; `0006_settings_bundles` (FS-12 PR 1) creates `settings_bundles` (VER) and `settings_bundle_members` (APP), both insert-only, and extends the `id_counters` CHECK with `SBV` and `SBM`.
+
+## Notes on `0006_settings_bundles`
+
+- DATA-MODEL ENT-009 (one heading for both tables). Schema OK: Leo, issue #81 (plan decisions 1, 2 and 5 of `docs/plan-fs-12.md`).
+- Both tables are insert-only (`settings_bundles_insert_only()` serves both). `settings_bundles` has the `settings` supersedes chain rules plus `settings_bundles_first_version_only_unsuperseding`: version 1, and only version 1, has no `supersedes_id`.
+- `settings_bundle_members_insert_guard` (BEFORE INSERT) refuses (a) a member whose settings version starts after the bundle version's `effective_from` and (b) a member added outside the transaction that created its bundle version. (b) compares the bundle row's `created_at` with `now()`, which is the transaction start time and is the same inside savepoints; `xmin` was tested and fails under a savepoint. A bundle row inserted with a `created_at` other than `now()` can never get a member. The schema lint lists this guard as a named extra trigger.
+- `settings` is now referenced by `settings_bundle_members`, so a plain `TRUNCATE settings` stops at the foreign key before the insert-only lock (with `CASCADE` it reaches the lock).
+- The `id_counters` CHECK is dropped and re-added with `SBV` and `SBM`. `down` restores the 0005 CHECK, which is refused while an `SBV` or `SBM` counter row exists (counter rows cannot be deleted).
 
 ## Notes on `0005_id_counters`
 
