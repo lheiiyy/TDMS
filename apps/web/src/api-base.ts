@@ -27,10 +27,18 @@ export function resolveApiBaseUrl(value: string | undefined, production: boolean
   const localHttp = !production && url.protocol === 'http:' && LOCAL_HOSTS.has(url.hostname);
   if (url.protocol !== 'https:' && !localHttp) {
     throw new ApiBaseUrlError(
-      production ? 'must be https in a production build' : 'must be https (or http://localhost in development)',
+      production
+        ? 'must be https in a production build'
+        : 'must be https (or http://localhost in development)',
     );
   }
-  if (url.pathname !== '/' || url.search !== '' || url.hash !== '' || raw.includes('?') || raw.includes('#')) {
+  if (
+    url.pathname !== '/' ||
+    url.search !== '' ||
+    url.hash !== '' ||
+    raw.includes('?') ||
+    raw.includes('#')
+  ) {
     throw new ApiBaseUrlError('must be the origin only, with no path, query or fragment');
   }
   if (url.username !== '' || url.password !== '') {
