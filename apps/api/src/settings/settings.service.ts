@@ -4,6 +4,7 @@ import { AuditWriter } from '../database/audit.writer.js';
 import { IdService } from '../database/id.service.js';
 import type { Transaction } from '../database/transaction.js';
 import { UnitOfWork } from '../database/unit-of-work.js';
+import { BundleRegistry } from './bundle-registry.js';
 import { Clock } from './clock.port.js';
 import { SettingRegistry, type SettingDefinition } from './setting-registry.js';
 import { SettingsRepository, type SettingRow } from './settings.repository.js';
@@ -23,6 +24,7 @@ export class SettingsService {
     private readonly clock: Clock,
     private readonly audit: AuditWriter,
     private readonly ids: IdService,
+    private readonly bundles: BundleRegistry = new BundleRegistry(),
   ) {}
 
   /** The version of `key` in force on `date` (default: today from the Clock port). */
@@ -65,6 +67,46 @@ export class SettingsService {
           message: 'This setting belongs to a total-100 group and is saved with its whole group.',
         },
       ]);
+    if (this.bundles.bundleOfMember(input.key)) throw this.bundleOnly();
+    const problems = this.checkValue(input, def);
+    if (problems.length > 0) throw errors.validation(problems);
+    return this.uow.run((tx) => this.saveInTx(tx, input, def));
+  }
+
+  /**
+   * Saves a new version of a bundle member inside the caller's transaction (FS-12). Only BundleService
+   * calls it: `save` refuses a member key (BUNDLE_ONLY). Same value and version rules as `save`.
+   */
+  async saveMemberVersion(tx: Transaction, input: SaveSettingInput): Promise<SettingRow> {
+    const def = this.registry.get(input.key);
+    if (!def || !this.bundles.bundleOfMember(input.key))
+      throw errors.validation([
+        { path: 'key', code: 'UNKNOWN', message: 'This setting is not a bundle member.' },
+      ]);
+    const problems = this.checkValue(input, def);
+    if (problems.length > 0) throw errors.validation(problems);
+    return this.saveInTx(tx, input, def);
+  }
+
+  /** The version of `key` in force on `date`, inside the caller's transaction (no CONFIG_MISSING). */
+  effectiveInTx(tx: Transaction, key: string, date: string): Promise<SettingRow | null> {
+    return this.repo.effectiveOn(tx, key, date);
+  }
+
+  private bundleOnly() {
+    return errors.validation([
+      {
+        path: 'key',
+        code: 'BUNDLE_ONLY',
+        message: 'This setting is a member of a bundle and changes only with a new bundle version.',
+      },
+    ]);
+  }
+
+  private checkValue(
+    input: SaveSettingInput,
+    def: SettingDefinition,
+  ): settingsRules.FieldProblem[] {
     const problems = settingsRules.checkNotBackdated(input.effectiveFrom, this.clock.today());
     if (typeof input.value !== 'string' || input.value === '' || input.value.length > 50000)
       problems.push({
@@ -74,8 +116,7 @@ export class SettingsService {
       });
     // The registered rule of the key (FS-11 acceptance 5), on the text that would be stored.
     else if (def.rule) problems.push(...def.rule(input.value));
-    if (problems.length > 0) throw errors.validation(problems);
-    return this.uow.run((tx) => this.saveInTx(tx, input, def));
+    return problems;
   }
 
   /**
@@ -94,6 +135,7 @@ export class SettingsService {
         },
       ]);
     const keys = this.registry.keysOfGroup(input.group);
+    if (keys.some((k) => this.bundles.bundleOfMember(k))) throw this.bundleOnly();
     const given = input.items.map((i) => i.key);
     const problems = settingsRules.checkNotBackdated(input.effectiveFrom, this.clock.today());
     if (
