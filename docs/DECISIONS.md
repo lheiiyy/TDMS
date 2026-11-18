@@ -88,6 +88,7 @@ Not approved items (draft proposals, open questions) are **not** here: see [ISSU
 | D082 | Hosting, data and pilot rules for staging and pilot: (1) free tiers, PHP 0/month: web on Cloudflare Pages (not Vercel Hobby, which is non-commercial use only), API on a Render free web service (Singapore), PostgreSQL on Neon free (Singapore), private files and backups later in Cloudflare R2; (2) standard PostgreSQL only, connected only through `DATABASE_URL` with `sslmode=require`; no Neon-specific features or drivers; (3) the account owner is Leo's personal Gmail with 2-step verification, moved to a company account before any employee data; (4) the pilot is for Training Department users only, with real work data (stores, visits, CAPAR) but no employee or trainee personal information; the CAPAR "person responsible" is entered as a position, not a name (data-entry guidance, no schema change); (5) backups: Neon's 6-hour restore for now; a nightly encrypted `pg_dump` to R2 is its own slice and is required before the pilot starts | Decider: Leo, 2026-11-10/11. Resolves the hosting item of PLAN §7 and §15; FS-04 is no longer blocked. G-08 and G-09 are restated for this stack in DECISION-GATE and stay open until FS-21 |
 | D083 | Cross-audit between Lead and Code on every slice: (1) Code compares the approved plan with the issue request item by item before building and reports `Plan check: N of N request items covered`; (2) every Lead verdict runs the tests fresh, needs green CI on the exact head, lists each request item with its file and carries `Request check: N of N items done`; (3) Code merges only after checking that the verdict names the exact head and shows N of N; (4) for Risk: high, Leo's Opus proxy session audits the PR and posts PASS or FIX before Leo's Merge tap | Decider: Leo, 2026-11-12 (LOOP-CROSS-AUDIT, issue #49). Reason: gaps seen in #45 and #47 (no plan check, approval while CI was running, high-risk review on sonnet). Adds to D071 and D073; supersedes none. Rules are by instruction only; no script enforces them |
 | D084 | Auto-merge for Risk: normal PRs: the per-PR merge phrase is switched off (`merge_phrase: null` in `.github/github-loop.json`). Code merges a Risk: normal PR (merge commit, never squash) after the Lead's APPROVED verdict on the exact head, green CI and every `loop_gh.py merge` gate, and after confirming the D083 lines (see entry below). A Risk: high PR still waits for Leo's own Merge tap | Decider: Leo, 2026-11-12 (LOOP-AUTO-MERGE, issue #53). Amends D073; supersedes none. Context, decision and consequences below |
+| D086 | Staging web host: the staging web runs as a Render free static site (`tdms-web-staging`) instead of Cloudflare Pages; API and database unchanged (Render free web service, Neon free). Staging only; the production web host is decided later (FS-40) | Decider: Leo, 2026-11-18 (FS-04, issue #86). Amends D082 (1) for staging only. Context below; steps in [STAGING](STAGING.md) |
 
 ## D071 · Batch approval per slice (2026-10-16, Leo)
 
@@ -190,11 +191,19 @@ Summary only; see [ADR-0002](adr/0002-stack-choice.md). TypeScript on both sides
 
 **Consequences.** The FS-18 PERM registry test must list `/health` and `/ready` as the only public endpoints. Any other public endpoint still needs Leo's OK. Slice FS-05 (`docs/plan-fs-05.md`).
 
+## D086 · Staging web on a Render static site (2026-11-18, Leo, issue #86)
+
+**Context.** During FS-04 step L3, Cloudflare Pages failed on every attempt with "Failed: an internal error occurred" before the build started (new project, correct settings, no reported outage).
+
+**Decision.** For staging only, the web is a Render free static site, `tdms-web-staging`: build command `npm ci && npm run build -w packages/shared && npm run build -w apps/web`, publish directory `apps/web/dist`, settings `NODE_VERSION` and `VITE_API_BASE_URL`. The API (Render free web service) and the database (Neon free) are unchanged.
+
+**Consequences.** Amends D082 (1) for staging only; the production web host is decided later (FS-40). The code stays host-neutral (a static `dist` folder and one build variable). The web and the API are on different `onrender.com` sites, so the cross-site cookie risk recorded for FS-14 still holds. Steps and rollback: [STAGING](STAGING.md).
+
 ## Not in force (not approved; kept out of the record)
 D019 visit "Next action" (on hold) · D051 training memo (proposed) · Audit W14 Admin loses approval rights · "Other activity" log · single employee profile hub.
 
 ## Rules for this file
-New decisions continue from D086. Longer decisions may live in `docs/adr/` and are listed here. Record the date, the decider and the superseded ID. A decision is reopened only by explicit request, a documented contradiction, a technical blocker, or a later decision; the reason is recorded first.
+New decisions continue from D087. Longer decisions may live in `docs/adr/` and are listed here. Record the date, the decider and the superseded ID. A decision is reopened only by explicit request, a documented contradiction, a technical blocker, or a later decision; the reason is recorded first.
 
 ## Older sources superseded by approved decisions (traceability)
 Several purposes per visit → D017 · Plan §6 risk formula → D029 · 5 roles → Handover §3 (7 roles) · Employee ID `EMP-000000` → D024, D049 · Roles-spec "certify = approve" → D067 · Roles-spec promotion Manager/Senior → D031 · Trainee page 14-day/4 equal parts/pass 85 → D043, D052, D054, D055 · repo `TddProjectai/TDMS_Project` and SVMI schema base → D041 · calendar-only planning (D018) → D061.
