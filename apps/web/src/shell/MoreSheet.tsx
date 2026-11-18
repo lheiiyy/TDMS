@@ -5,7 +5,8 @@ import { NAV_GROUPS, type NavItem } from './nav';
 
 /**
  * The full module list on a phone, as a modal sheet. Escape, the close button, the scrim or a
- * link closes it; the caller then returns focus to the "More" button.
+ * link closes it; the caller then returns focus to the "More" button. The caller also closes it
+ * when the viewport grows to 768 px or wider, and then moves focus to the main content.
  */
 export function MoreSheet({ active, onClose }: { active: NavItem; onClose: () => void }) {
   const panelRef = useRef<HTMLDivElement>(null);

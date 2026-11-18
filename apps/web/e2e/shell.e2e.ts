@@ -1,7 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 // FS-15 acceptance: usable at 360, 768 and 1280 px; focus visible; no horizontal scroll;
-// touch targets at least 44 by 44 px; screenshots in docs/screens/fs-15/.
+// touch targets at least 44 by 44 px; screenshots.
+//
+// Screenshots go to test-results/ by default. Set FS15_UPDATE_SCREENS=1 to refresh the committed
+// screenshots in docs/screens/fs-15/ instead.
+const UPDATE_SCREENS = process.env.FS15_UPDATE_SCREENS === '1';
 
 type NavName = 'bottom-bar' | 'rail' | 'sidebar';
 
@@ -114,8 +118,11 @@ for (const { width, height, nav: expected } of WIDTHS) {
     });
 
     test('screenshot', async ({ page, browserName }, testInfo) => {
+      const name = `shell-${browserName}-${width}.png`;
       await page.screenshot({
-        path: `${testInfo.project.testDir}/../../../docs/screens/fs-15/shell-${browserName}-${width}.png`,
+        path: UPDATE_SCREENS
+          ? `${testInfo.project.testDir}/../../../docs/screens/fs-15/${name}`
+          : testInfo.outputPath(name),
       });
     });
   });
@@ -128,15 +135,25 @@ test.describe('rail at 768 px', () => {
     await page.goto('/#/dashboard');
     const rail = nav(page, 'rail');
     const toggle = rail.locator('button[aria-controls="rail-items"]');
-    // A collapsed rail keeps the label for screen readers only (sr-only: a 1 px clipped box).
-    const labelWidth = async () => (await rail.getByText('Store visits').boundingBox())!.width;
+    // A collapsed rail shows no label text; the icon link is named by aria-label and has a title
+    // tooltip. Expanded, the label is visible text.
+    const link = rail.getByRole('link', { name: 'Store visits' });
+    const label = rail.getByText('Store visits');
+    const labelWidth = async () => (await label.boundingBox())!.width;
+    const expectCollapsedLabels = async () => {
+      await expect(link).toBeVisible();
+      await expect(link).toHaveAttribute('title', 'Store visits');
+      await expect(label).toHaveCount(0);
+      expect(((await link.textContent()) ?? '').trim()).toBe('');
+    };
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(await labelWidth()).toBeLessThanOrEqual(1);
+    await expectCollapsedLabels();
     const collapsed = (await rail.boundingBox())!.width;
 
     await tabUntil(page, isFocused, toggle);
     await page.keyboard.press('Enter');
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(link).toBeVisible();
     expect(await labelWidth()).toBeGreaterThan(20);
     expect((await rail.boundingBox())!.width).toBeGreaterThan(collapsed);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
@@ -145,7 +162,18 @@ test.describe('rail at 768 px', () => {
 
     await page.keyboard.press('Space');
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(await labelWidth()).toBeLessThanOrEqual(1);
+    await expectCollapsedLabels();
+  });
+
+  test('every collapsed icon link has an accessible name and a title', async ({ page }) => {
+    await page.goto('/#/dashboard');
+    const links = nav(page, 'rail').locator('#rail-items a');
+    await expect(links).toHaveCount(18);
+    for (let i = 0; i < 18; i += 1) {
+      const name = await links.nth(i).getAttribute('aria-label');
+      expect(name, `link ${i}`).toBeTruthy();
+      await expect(links.nth(i)).toHaveAttribute('title', name!);
+    }
   });
 });
 
@@ -181,6 +209,59 @@ test.describe('More sheet at 360 px', () => {
     await expect(page.locator('h1')).toHaveText('Library');
     await expect(sheet).toBeHidden();
     await expect(more).toBeFocused();
+  });
+
+  test('every target in the sheet is at least 44 by 44 px', async ({ page }) => {
+    await page.goto('/#/dashboard');
+    await nav(page, 'bottom-bar').getByRole('button', { name: 'More' }).click();
+    const sheet = page.getByRole('dialog', { name: 'All modules' });
+    await expect(sheet).toBeVisible();
+    const targets = sheet.locator('a, button');
+    await expect(targets).toHaveCount(19);
+    for (let i = 0; i < 19; i += 1) {
+      const target = targets.nth(i);
+      await target.scrollIntoViewIfNeeded();
+      const box = await target.boundingBox();
+      expect(box, `target ${i}`).not.toBeNull();
+      expect(box!.width, `target ${i} width`).toBeGreaterThanOrEqual(44);
+      expect(box!.height, `target ${i} height`).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  test('closes when the viewport grows to 768 px and moves focus to the main content', async ({
+    page,
+  }) => {
+    await page.goto('/#/dashboard');
+    const more = nav(page, 'bottom-bar').getByRole('button', { name: 'More' });
+    await more.focus();
+    await page.keyboard.press('Enter');
+    const sheet = page.getByRole('dialog', { name: 'All modules' });
+    await expect(sheet).toBeVisible();
+    expect(await sheet.evaluate((node) => node.contains(document.activeElement))).toBe(true);
+
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await expect(sheet).toBeHidden();
+    await expect(page.locator('#more-sheet')).toHaveCount(0);
+    // The More button is hidden at this width (out of the accessibility tree), so find it by CSS.
+    const hiddenMore = nav(page, 'bottom-bar').locator('button[aria-controls="more-sheet"]');
+    await expect(hiddenMore).toBeHidden();
+    await expect(hiddenMore).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#main-content')).toBeFocused();
+    const active = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      return {
+        tag: el?.tagName,
+        id: el?.id,
+        visible: !!el && el.checkVisibility() && el.getClientRects().length > 0,
+      };
+    });
+    expect(active.tag).not.toBe('BODY');
+    expect(active.id).toBe('main-content');
+    expect(active.visible).toBe(true);
+
+    // Back on a phone width the sheet stays closed until More is pressed again.
+    await page.setViewportSize({ width: 360, height: 780 });
+    await expect(page.locator('#more-sheet')).toHaveCount(0);
   });
 });
 

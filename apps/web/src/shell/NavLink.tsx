@@ -9,7 +9,10 @@ const LAYOUT: Record<Layout, string> = {
   stack: 'min-h-touch w-full flex-col justify-center gap-0.5 rounded-md px-1 text-xs leading-tight',
 };
 
-/** One navigation link. The active item carries aria-current="page". */
+/**
+ * One navigation link. The active item carries aria-current="page". The 'icon' layout (collapsed
+ * rail) shows no text, so the link carries the label as aria-label and as a title tooltip.
+ */
 export function NavLink({
   item,
   active,
@@ -24,17 +27,18 @@ export function NavLink({
   const tone = active
     ? 'bg-accent-soft font-semibold text-on-accent-soft'
     : 'text-ink hover:bg-surface hover:underline';
+  const iconOnly = layout === 'icon';
   return (
     <a
       href={item.path}
       aria-current={active ? 'page' : undefined}
+      aria-label={iconOnly ? item.label : undefined}
+      title={iconOnly ? item.label : undefined}
       onClick={onNavigate}
       className={`flex items-center text-center ${LAYOUT[layout]} ${tone}`}
     >
       <Icon name={item.id} />
-      {layout === 'icon' ? (
-        <span className="sr-only">{item.label}</span>
-      ) : (
+      {iconOnly ? null : (
         <span className={layout === 'row' ? 'text-left' : undefined}>{item.label}</span>
       )}
     </a>

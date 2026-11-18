@@ -1,8 +1,12 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Icon } from './icons';
 import { MoreSheet } from './MoreSheet';
 import { NavLink } from './NavLink';
 import { PRIMARY_ITEMS, type NavItem } from './nav';
+
+/** Tailwind `md`: from this width the bottom bar and the More sheet are hidden. */
+const WIDE_QUERY = '(min-width: 768px)';
+const MAIN_ID = 'main-content';
 
 /** Phone navigation (below 768 px): the four primary items and a "More" button for the rest. */
 export function BottomBar({
@@ -20,6 +24,21 @@ export function BottomBar({
     setOpen(false);
     moreRef.current?.focus();
   }
+
+  // When the viewport grows to md or wider, the sheet and the More button are hidden: close the
+  // sheet and move focus to the main content so it is not lost on a hidden element.
+  useEffect(() => {
+    if (!open || typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const query = window.matchMedia(WIDE_QUERY);
+    function closeWhenWide() {
+      if (!query.matches) return;
+      setOpen(false);
+      document.getElementById(MAIN_ID)?.focus();
+    }
+    closeWhenWide();
+    query.addEventListener('change', closeWhenWide);
+    return () => query.removeEventListener('change', closeWhenWide);
+  }, [open]);
 
   return (
     <>
