@@ -89,6 +89,7 @@ Not approved items (draft proposals, open questions) are **not** here: see [ISSU
 | D083 | Cross-audit between Lead and Code on every slice: (1) Code compares the approved plan with the issue request item by item before building and reports `Plan check: N of N request items covered`; (2) every Lead verdict runs the tests fresh, needs green CI on the exact head, lists each request item with its file and carries `Request check: N of N items done`; (3) Code merges only after checking that the verdict names the exact head and shows N of N; (4) for Risk: high, Leo's Opus proxy session audits the PR and posts PASS or FIX before Leo's Merge tap | Decider: Leo, 2026-11-12 (LOOP-CROSS-AUDIT, issue #49). Reason: gaps seen in #45 and #47 (no plan check, approval while CI was running, high-risk review on sonnet). Adds to D071 and D073; supersedes none. Rules are by instruction only; no script enforces them |
 | D084 | Auto-merge for Risk: normal PRs: the per-PR merge phrase is switched off (`merge_phrase: null` in `.github/github-loop.json`). Code merges a Risk: normal PR (merge commit, never squash) after the Lead's APPROVED verdict on the exact head, green CI and every `loop_gh.py merge` gate, and after confirming the D083 lines (see entry below). A Risk: high PR still waits for Leo's own Merge tap | Decider: Leo, 2026-11-12 (LOOP-AUTO-MERGE, issue #53). Amends D073; supersedes none. Context, decision and consequences below |
 | D086 | One dated audit exception: GHSA-fc5q-39xc-vjpf (picomatch <= 4.0.7, high, ReDoS, no patched release, dev tools only) is allowed by `tools/audit-exceptions.json` until 2026-12-18; the CI step "Audit all dependencies" runs `tools/audit-exceptions.mjs`. Future exceptions: dev only, no patched release, one advisory per entry, expiry at most 30 days, Leo's OK each time and for each renewal | Decider: Leo, 2026-11-18 (issue #95, FS-04). Supersedes none. Context, decision and consequences below |
+| D088 | Closes D086: the audit exception for GHSA-fc5q-39xc-vjpf (picomatch) ended on 2026-11-19, before its 2026-12-18 expiry, because the advisory is no longer reported; `tools/audit-exceptions.json` is now an empty allowlist. The script, the CI step and the fail-closed checks stay; D086's rule for future exceptions is unchanged | Decider: Leo, 2026-11-19 (issue #99, FS-04). Ends D086; supersedes none. Context, decision and consequences below |
 
 ## D071 · Batch approval per slice (2026-10-16, Leo)
 
@@ -203,11 +204,19 @@ Summary only; see [ADR-0002](adr/0002-stack-choice.md). TypeScript on both sides
 
 **Consequences.** The merge hold on `main` ends with this change. The exception ends on 2026-12-18 unless Leo renews it; PROJECT-STATE carries the open item.
 
+## D088 · Closure of the D086 audit exception (2026-11-19, Leo)
+
+**Context.** On 2026-11-19 `npm audit` on `main` reports 0 high and 0 critical advisories (27 moderate, which do not fail CI). The advisory GHSA-fc5q-39xc-vjpf is no longer reported, while the lockfile still holds picomatch 4.0.7, unchanged. The fail-closed check of D086 worked as designed: `tools/audit-exceptions.mjs` reported a stale allowlist entry and exited 1, so the CI step "Audit all dependencies" was red on `main` and on the open PRs.
+
+**Decision.** The D086 exception ends on 2026-11-19, before its 2026-12-18 expiry. The one entry is deleted from `tools/audit-exceptions.json`, which stays as an empty allowlist (`[]`) with the same schema. The script `tools/audit-exceptions.mjs`, the CI step and every fail-closed check (uncovered high or critical, expired, stale or malformed entry, allowlisted advisory in the production report) stay unchanged. No dependency or lockfile change.
+
+**Consequences.** Any high or critical advisory now fails CI at once. D086's rule for future exceptions is unchanged: a new entry needs Leo's OK at the time, recorded as a decision. D086's text is kept as history.
+
 ## Not in force (not approved; kept out of the record)
 D019 visit "Next action" (on hold) · D051 training memo (proposed) · Audit W14 Admin loses approval rights · "Other activity" log · single employee profile hub.
 
 ## Rules for this file
-New decisions continue from D087. Longer decisions may live in `docs/adr/` and are listed here. Record the date, the decider and the superseded ID. A decision is reopened only by explicit request, a documented contradiction, a technical blocker, or a later decision; the reason is recorded first.
+New decisions continue from D089. Longer decisions may live in `docs/adr/` and are listed here. Record the date, the decider and the superseded ID. A decision is reopened only by explicit request, a documented contradiction, a technical blocker, or a later decision; the reason is recorded first.
 
 ## Older sources superseded by approved decisions (traceability)
 Several purposes per visit → D017 · Plan §6 risk formula → D029 · 5 roles → Handover §3 (7 roles) · Employee ID `EMP-000000` → D024, D049 · Roles-spec "certify = approve" → D067 · Roles-spec promotion Manager/Senior → D031 · Trainee page 14-day/4 equal parts/pass 85 → D043, D052, D054, D055 · repo `TddProjectai/TDMS_Project` and SVMI schema base → D041 · calendar-only planning (D018) → D061.
