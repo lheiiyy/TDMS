@@ -2,7 +2,7 @@
 
 Runbook for the TDMS staging environment (slice FS-04, issue #86). It names every setting and where it lives, never a value. Secrets live only in the host settings pages; never in git, an issue, a chat, a log or this file.
 
-Hosting (D082, amended for staging by D086): API on a Render free web service (Singapore), web on a Render free static site, PostgreSQL 16 on Neon free (AWS Singapore). Staging holds no real data of any kind (D082, FS-33).
+Hosting (D082, amended for staging by D087): API on a Render free web service (Singapore), web on a Render free static site, PostgreSQL 16 on Neon free (AWS Singapore). Staging holds no real data of any kind (D082, FS-33).
 
 ## Addresses
 
@@ -32,10 +32,12 @@ The API reads one list of settings (`API_SETTINGS` in `packages/shared/src/confi
 
 ## How a deploy happens
 
-- Both Render services build from `main`. There is no deploy by hand.
-- The API redeploys on each merge to `main` only after the commit's CI checks pass (`autoDeployTrigger: checksPass` in `render.yaml`). While CI on `main` is red, staging does not move.
+- Both Render services build from `main` and wait for green checks: each redeploys on a merge to `main` only after the commit's CI checks pass. While CI on `main` is red, neither service moves.
+- API: `autoDeployTrigger: checksPass` in `render.yaml`.
+- Web: the Auto-Deploy setting "After CI Checks Pass" on the static site's Settings page (L3 step 5).
+- A rollback (Manual Deploy of the previous commit, see Rollback) is the only manual deploy action.
 - The API container runs, in order: the settings check (`check-config.js`), `node tools/migrate.mjs up`, then the API. A failed check or migration stops the start, and the previous deploy keeps serving.
-- The web static site is not in `render.yaml`; its auto-deploy setting is on its own Settings page in Render.
+- The web static site is not in `render.yaml`, so its Auto-Deploy setting lives only on its own Settings page in Render.
 - Render free services sleep after idle time. The first request after a sleep can take up to about a minute. This is expected on staging.
 
 ## Leo's steps (done 2026-11-18)
@@ -55,9 +57,11 @@ One action per line. Stop after each step and reply on the issue with what the s
 1. Render: connect GitHub and allow this repository.
 2. After connecting GitHub, Render opens the "new web service" page by default. Go back and use New > Blueprint instead.
 3. If an old service named `tdms-api-staging` exists, delete it first.
-4. Pick this repository; Render reads `render.yaml` and names the Blueprint `tdms-staging`.
-5. Paste `DATABASE_URL` from L1, set `APP_ENV` to `staging`, and set `WEB_ORIGIN` to a placeholder `https://` origin until L4.
-6. Worked when: the deploy log shows the migrations applied and `https://tdms-api-staging.onrender.com/health` returns `{"status":"ok"}`. Stop.
+4. Pick this repository. Type the Blueprint name `tdms-staging`. Render reads the service from `render.yaml`.
+5. `DATABASE_URL`: paste the string from L1.
+6. `APP_ENV`: `staging`.
+7. `WEB_ORIGIN`: a placeholder `https://` origin until L4.
+8. Worked when: the deploy log shows the migrations applied and `https://tdms-api-staging.onrender.com/health` returns `{"status":"ok"}`. Stop.
 
 ### L3 Web static site
 
@@ -65,9 +69,10 @@ One action per line. Stop after each step and reply on the issue with what the s
 2. Build command: `npm ci && npm run build -w packages/shared && npm run build -w apps/web`
 3. Publish directory: `apps/web/dist`
 4. Environment: `NODE_VERSION` = `22.12.0`; `VITE_API_BASE_URL` = the API address from the table above.
-5. Worked when: `https://tdms-web-staging.onrender.com` shows the web page over HTTPS. Stop.
+5. Settings > Build & Deploy > Auto-Deploy: After CI Checks Pass. (Added after the review on 2026-11-18; Leo sets it by hand.)
+6. Worked when: `https://tdms-web-staging.onrender.com` shows the web page over HTTPS and Auto-Deploy shows "After CI Checks Pass". Stop.
 
-Cloudflare Pages was tried first and failed on every attempt with "Failed: an internal error occurred" before the build started; see D086.
+Cloudflare Pages was tried first and failed on every attempt with "Failed: an internal error occurred" before the build started; see D087.
 
 ### L4 Allowed web origin
 
@@ -78,10 +83,11 @@ Cloudflare Pages was tried first and failed on every attempt with "Failed: an in
 ### L5 Report
 
 1. Post the two public addresses on the issue (they are not secrets). Done on #86.
+2. Worked when: both addresses are on the issue and each opens over HTTPS. Stop.
 
 ## Rollback
 
-- API: in Render, `tdms-api-staging`, Events, pick the previous successful deploy and roll back to it (or Manual Deploy of the previous commit).
+- API: in Render, `tdms-api-staging`, Events, pick the previous successful deploy and roll back to it (or Manual Deploy of the previous commit). A rollback is the only manual deploy action.
 - Web: in Render, `tdms-web-staging`, Events, roll back to the previous deploy.
 - A migration is never rolled back on staging (`down` is refused under `NODE_ENV=production`). A fix goes forward as a new migration in a new PR.
 - Settings: change the value on the service's Environment page; Render redeploys.
