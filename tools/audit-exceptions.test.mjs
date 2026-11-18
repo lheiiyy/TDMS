@@ -114,6 +114,11 @@ const malformed = [
   ['an expiry over 30 days', [{ ...entry(), expires: '2026-12-19' }], /more than 30 days/],
   ['an expiry before added', [{ ...entry(), expires: '2026-11-17' }], /before "added"/],
   ['a duplicate id', [entry(), entry()], /duplicate id GHSA-fc5q-39xc-vjpf/],
+  [
+    'an added date later than today',
+    [{ ...entry(), added: '2026-11-21', expires: '2026-12-18' }],
+    /"added" \(2026-11-21\) is later than today \(2026-11-20\)/,
+  ],
 ];
 for (const [name, allowlist, pattern] of malformed) {
   test(`a malformed allowlist fails as a whole: ${name}`, () => {
@@ -125,6 +130,44 @@ for (const [name, allowlist, pattern] of malformed) {
     assert.match(text(r), /GHSA-fc5q-39xc-vjpf \(picomatch, high\): not covered/);
   });
 }
+
+test('an added date equal to today is accepted', () => {
+  assert.equal(run({ today: '2026-11-18' }).ok, true);
+  assert.deepEqual(validateAllowlist([entry()], '2026-11-18'), []);
+  assert.match(validateAllowlist([entry()], '2026-11-17').join('\n'), /later than today/);
+});
+
+test('a severity in a different case fails closed, naming the advisory', () => {
+  const r = run({ full: fixture('full-severity-case.json') });
+  assert.equal(r.ok, false);
+  assert.equal(r.failures.length, 1);
+  assert.match(text(r), /GHSA-35jh-r3h4-6jhm \(lodash\): unrecognised severity "High"/);
+});
+
+test('a missing severity fails closed', () => {
+  const r = run({ full: fixture('full-severity-missing.json') });
+  assert.equal(r.ok, false);
+  assert.match(text(r), /GHSA-35jh-r3h4-6jhm \(lodash\): unrecognised severity "missing"/);
+});
+
+test('a non-standard severity fails even when the id is allowlisted', () => {
+  const full = JSON.parse(fixture('full-picomatch.json'));
+  full.vulnerabilities.picomatch.via[0].severity = 'severe';
+  const r = run({ full });
+  assert.equal(r.ok, false);
+  assert.deepEqual(r.ignored, []);
+  assert.match(text(r), /GHSA-fc5q-39xc-vjpf \(picomatch\): unrecognised severity "severe"/);
+});
+
+test('an allowlisted id in a different package fails', () => {
+  const r = run({ full: fixture('full-picomatch-other-package.json') });
+  assert.equal(r.ok, false);
+  assert.deepEqual(r.ignored, []);
+  assert.match(
+    text(r),
+    /GHSA-fc5q-39xc-vjpf \(micromatch, high\): allowlist entry names package "picomatch" but the advisory is in "micromatch"/,
+  );
+});
 
 test('an expiry exactly 30 days after added is accepted', () => {
   assert.deepEqual(
