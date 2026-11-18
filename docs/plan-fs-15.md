@@ -72,4 +72,16 @@ Files in scope: docs/plan-fs-15.md, docs/PROJECT-STATE.md, docs/CHANGELOG.md, do
 
 Leo's checklist: (1) OK or change the dependency list (decision 1); (2) pick option A or B for WebKit in CI (decision 2); (3) confirm the breakpoints (decision 3); (4) reply `APPROVED`; (5) under option A, if the PR says WebKit is UNVERIFIED, run `npm run e2e -w apps/web` once on your computer and post the result; (6) after the verdict, the proxy `PASS` and a green CI, tap Merge.
 
-AWAITING APPROVAL
+## Status
+
+- Status: built on 2026-11-18, in review (one PR, Risk: high, Leo's own Merge tap). Merge on hold until npm audit GHSA-fc5q-39xc-vjpf (picomatch) is fixed and CI is green on the exact head.
+- Decisions as approved by Leo (2026-11-18):
+  1. Dependency: `@playwright/test` `1.63.0`, exact pin, devDependency of `apps/web` only, recorded in `tools/approved-dependencies.json`. No router, icon or test-library package. `npm view @playwright/test@1.63.0` checked before the install; after it, `npm audit --audit-level=high` shows only GHSA-fc5q-39xc-vjpf (picomatch, high) plus the existing moderate glob and minimatch advisories. The package adds `playwright` and `playwright-core` 1.63.0 to the lockfile.
+  2. WebKit and CI: option A. No `.github` change; `npm run e2e -w apps/web` is not part of `npm test`. A follow-up slice adds the Playwright browser install and the e2e step (Chromium and WebKit) to CI after PR #90 merges.
+  3. Breakpoints: phone below 768 px (bottom bar: Dashboard, Calendar, Store visits, CAPAR and "More"), tablet 768 to 1023 px (rail, collapsed by default, toggle with `aria-expanded`), desktop 1024 px and up (sidebar with groups); Tailwind `md` and `lg`.
+- Tests: `npm test` exit 0 (web Vitest: 6 files, 44 tests: navigation model 8, theme contrast 24, shell 7, rail 2, bottom bar and More sheet 2, app 1; the other suites unchanged); `npm run lint`, `npm run typecheck`, `npm run lint:layers`, `npm run check:deps` and `npm run build -w apps/web` exit 0. `npm run e2e -w apps/web -- --project=chromium`: 26 passed (layout, overflow from 320 to 1920 px, skip link and focus ring, 44 px targets, rail toggle and More sheet by keyboard, light and dark theme), three Chromium screenshots in `docs/screens/fs-15/`.
+- WebKit: UNVERIFIED. `npx playwright install webkit` was tried once in the cloud session and the download was blocked by the network proxy (HTTP 403). The `webkit` project stays defined in `apps/web/playwright.config.ts`; the three WebKit screenshots and the acceptance item "screenshots in WebKit" are a recorded deviation until the CI follow-up slice runs WebKit on every PR.
+- Deviations from the plan: (1) built on the plan PR's branch `claude/fs-15` (PR #94) instead of a separate `claude/fs-15-shell`, so the slice stays one PR; (2) WebKit unverified (above); (3) `apps/web/src/theme.test.ts` added (contrast check of the tokens in `index.css`) and `vite.config.ts` lets Vitest read `index.css` as text, both in task 2; (4) a shared `apps/web/src/shell/NavLink.tsx` for the three navigations.
+- Open: after a local e2e run, `npm run lint` reports `apps/web/test-results/.last-run.json` (Prettier reads only the root `.prettierignore`, outside this slice's files); delete `apps/web/test-results/` before linting, or the CI follow-up slice adds `apps/web/test-results` and `apps/web/playwright-report` to `.prettierignore`.
+
+APPROVED by lheiiyy on 2026-11-18
