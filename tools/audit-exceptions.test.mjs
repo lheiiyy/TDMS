@@ -176,22 +176,17 @@ test('an expiry exactly 30 days after added is accepted', () => {
   );
 });
 
-test('the real tools/audit-exceptions.json is well formed and has the one D086 entry', () => {
+test('the real tools/audit-exceptions.json is well formed and empty', () => {
   const raw = readFileSync(join(here, 'audit-exceptions.json'), 'utf8');
   assert.deepEqual(validateAllowlist(raw), []);
   const list = JSON.parse(raw);
-  assert.equal(list.length, 1);
-  assert.equal(list[0].id, 'GHSA-fc5q-39xc-vjpf');
-  assert.equal(list[0].package, 'picomatch');
-  assert.equal(list[0].decision, 'D086');
-  assert.equal(list[0].added, '2026-11-18');
-  assert.equal(list[0].expires, '2026-12-18');
+  assert.equal(list.length, 0);
   const r = evaluate({
-    full: fixture('full-picomatch.json'),
+    full: fixture('full-no-picomatch.json'),
     prod: fixture('prod-clean.json'),
     allowlist: raw,
-    today: '2026-11-18',
+    today: '2026-11-19',
   });
   assert.equal(r.ok, true);
-  assert.equal(r.ignored.length, 1);
+  assert.equal(r.ignored.length, 0);
 });

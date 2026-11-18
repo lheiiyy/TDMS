@@ -1,10 +1,1 @@
-[
-  {
-    "id": "GHSA-fc5q-39xc-vjpf",
-    "package": "picomatch",
-    "reason": "ReDoS in picomatch <= 4.0.7 with no patched release; reached only through dev tools (jest, vitest, vite, @nestjs/cli, dependency-cruiser), not the production tree.",
-    "decision": "D086",
-    "added": "2026-11-18",
-    "expires": "2026-12-18"
-  }
-]
+[]
