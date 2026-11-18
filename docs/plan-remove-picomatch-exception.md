@@ -61,4 +61,10 @@ Model plan: build sonnet; review opus (hard stop: Risk: high, CI security gate a
 
 Owner checklist: reply `APPROVED` (or `REVISE:` if you want D087 instead of D088); after the Lead's APPROVED verdict and the proxy `PASS`, tap Merge yourself.
 
-AWAITING APPROVAL
+## Status
+
+- Built 2026-11-19 on `claude/remove-picomatch-exception` (Code, sonnet). T1 allowlist emptied; T2 the real-file test expects a well-formed empty list (other 29 tests and every fixture unchanged); T3 D088 closes D086 (D086 text unchanged, "continue from" now D089), PROJECT-STATE and CHANGELOG updated.
+- Tests: `npm test` exit 0; `node --test tools/audit-exceptions.test.mjs` 30 pass, 0 fail; `npm run lint`, `typecheck`, `lint:layers`, `check:deps` exit 0; `node tools/audit-exceptions.mjs` exit 0 ("Audit check passed: no high or critical advisory outside the allowlist (0 ignored).").
+- Waiting for: the Lead's Opus review, CI on the exact head, the proxy PASS, then Leo's Merge tap (Risk: high).
+
+APPROVED by lheiiyy on 2026-11-18
