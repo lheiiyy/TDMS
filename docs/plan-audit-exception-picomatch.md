@@ -65,4 +65,23 @@ Model plan: build opus; review opus (hard stop: risk path .github/workflows/ci.y
 
 Owner checklist: reply `APPROVED`; after the Lead's APPROVED verdict and the proxy `PASS`, tap Merge yourself; renew or remove the entry by 2026-12-18.
 
-AWAITING APPROVAL
+APPROVED by lheiiyy on 2026-11-18
+
+## Status
+
+Status: built, awaiting review (Risk: high; Leo taps Merge after the Lead's APPROVED verdict and the proxy `PASS`).
+
+Decisions:
+
+- D086 recorded in `docs/DECISIONS.md` (index row and section); new decisions continue from D087.
+- The allowlist accepts raw JSON text, so a malformed file is a failure, never a crash; a malformed allowlist is not applied at all, so the picomatch advisory then also fails as uncovered.
+- An advisory is keyed by the GHSA id parsed from its `url`; an advisory without a GHSA url is keyed by its url and can never be allowlisted.
+
+Test results observed in the session (Node 22.23.5, npm 10.9.9, after `npm ci`; registry access worked):
+
+- `npm run test:tools`: 55 tests, 55 pass, 0 fail (24 of them in `tools/audit-exceptions.test.mjs`).
+- `npm test`: exit 0 (legacy 325 run, 320 pass, 5 skipped, 0 fail; tools 55 pass; loop 20 OK; status 18 pass; workspaces: shared 109 pass, api 142 pass in 15 suites, web 1 pass).
+- `npm run lint`, `npm run typecheck`, `npm run lint:layers` and `npm run check:deps`: exit 0.
+- `npx prettier --check` on the changed code, JSON, fixture and workflow files: clean. `docs/DECISIONS.md` and this plan were not Prettier-formatted before this change either (docs are outside the `lint` Prettier scope); they are left as they were.
+- `node tools/audit-exceptions.mjs`: exit 0, printing `Ignored GHSA-fc5q-39xc-vjpf (picomatch, high): ... Decision D086; expires 2026-12-18.` and `Audit check passed: no high or critical advisory outside the allowlist (1 ignored).`
+- CI on the exact head is still the proof for the PR.
