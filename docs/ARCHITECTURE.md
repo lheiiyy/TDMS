@@ -442,6 +442,8 @@ One installed time-driven trigger (every 5 minutes, SYSTEM) runs the **worker**.
 
 Jobs hold the script lock only inside each repository write, never across computation, email, Drive, PDF or AI calls. Job rows are deduplicated by (type, key) so a burst of saves coalesces into one refresh.
 
+**New stack (FS-13, 2026-11-18):** the steps above describe the archived Apps Script design. In the NestJS stack the worker runs inside the API process when `JOBS_WORKER_ENABLED=on` (default off): it claims one due job with `FOR UPDATE SKIP LOCKED` in one short statement, runs the handler outside any transaction (no lock across email, file or other I/O), renews a lease through `updated_at` every 30 seconds, fences every later write by `row_version`, retries with back-off 60 s x 2^(attempts - 1) up to 1 hour, and marks a job `Failed` with an `error_log` row when its attempts are used up. A scheduler turns due `job_schedule` rows (`every:<minutes>`, `daily:<HH:MM>` in Asia/Manila) into jobs without double enqueue. Design and decisions: [plan-fs-13](plan-fs-13.md).
+
 ### 10.2 Job catalogue
 
 | Job | Trigger | Content | Source |

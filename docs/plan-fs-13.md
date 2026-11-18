@@ -122,4 +122,13 @@ Files in scope: docs/plan-fs-13.md, docs/PROJECT-STATE.md, docs/CHANGELOG.md, do
 
 Leo's checklist: (1) confirm or change decisions 1 to 5; (2) reply `APPROVED`; (3) after the verdict, the proxy `PASS` and a green CI (after the picomatch fix), tap Merge.
 
-AWAITING APPROVAL
+## Status
+
+APPROVED by lheiiyy on 2026-11-18 (issue #91), with the proxy decisions 1 to 5 confirmed and conditions A to D.
+
+- Status: built on `claude/fs-13` (PR #92), in review. Risk: high: the Lead reviews on Opus, the proxy audits (`PASS` or `FIX`), Leo taps Merge. Merge hold until the picomatch advisory GHSA-fc5q-39xc-vjpf is fixed and CI is green on the exact head.
+- Decisions applied: back-off 60 s x 2^(attempts - 1), cap 1 hour (1); cadence `every:<minutes>` (1 to 1440) and `daily:<HH:MM>` Asia/Manila only, anything else skipped and logged once per process (2); option (a), `JOBS_WORKER_ENABLED` default off (3); coalesce while Running accepted, open item in PROJECT-STATE before J-01 (4); lease 5 min, heartbeat 30 s, grace 20 s, poll 10 s, scheduler 60 s as code constants in `apps/api/src/jobs/job-timings.ts` (5).
+- Conditions: (A) heartbeat and checkpoint touch `updated_at` and `cursor` only, fenced by id, `Running` and the claimed `row_version`; every state change bumps it; tested at repository and worker level after a reclaim. (B) the stale reclaim that ends `Failed` writes the `error_log` row (`LeaseExpired`, `JOB_FAILED`); tested. (C) `main.ts` carries the same `enableShutdownHooks()` line and comment as PR #90, so merging `main` after #90 adds no second call. (D) built on the sonnet task inline; no escalation was needed.
+- Deviation: the build is on the plan branch `claude/fs-13` (PR #92), not a new `claude/fs-13-queue`, so the plan and the code stay in one PR (the loop builds on the plan PR's branch; no stacked PRs).
+- Known limit: the `Failed` update and its `error_log` row are two statements, because `ErrorLogWriter` (outside the files in scope) has no transaction parameter; a crash between them leaves a `Failed` job without its row.
+- Tests (2026-11-18, local PostgreSQL 16): `npm run lint`, `npm run typecheck`, `npm run lint:layers` pass; `npm test` exit 0 (shared 119 pass, api 17 suites 150 tests); `npm run test:db` exit 0 (21 suites, 218 tests, including `jobs.repository.int.spec.ts` and `job-worker.int.spec.ts`).
