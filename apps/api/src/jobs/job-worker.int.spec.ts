@@ -1,7 +1,6 @@
 import 'reflect-metadata';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { errors } from '@tdms/shared';
-import { ErrorLogWriter } from '../database/error-log.writer.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { UnitOfWork } from '../database/unit-of-work.js';
 import { setUpTestDatabase, type TestDatabase } from '../test-support/test-database.js';
@@ -11,7 +10,7 @@ import { JobSchedulerService } from './job-scheduler.service.js';
 import { DEFAULT_JOB_TIMINGS, JOB_TIMINGS, type JobTimings } from './job-timings.js';
 import { JobWorkerService } from './job-worker.service.js';
 import { JobsModule } from './jobs.module.js';
-import { JobsRepository } from './jobs.repository.js';
+import { JobsRepository, type ClaimedJob } from './jobs.repository.js';
 
 // FS-13 T3: the PLAN acceptance items against a real PostgreSQL, with two connections where two
 // workers or two schedulers are needed. The handlers below are the test job type only.
@@ -33,13 +32,7 @@ describe('JobWorkerService and JobSchedulerService (integration, real PostgreSQL
     registry: JobHandlerRegistry,
     timings: Partial<JobTimings> = {},
   ): JobWorkerService =>
-    new JobWorkerService(
-      new JobsRepository(prisma),
-      registry,
-      new ErrorLogWriter(prisma),
-      { ...FAST, ...timings },
-      'test',
-    );
+    new JobWorkerService(new JobsRepository(prisma), registry, { ...FAST, ...timings }, 'test');
 
   const makeScheduler = (prisma: PrismaService): JobSchedulerService =>
     new JobSchedulerService(
@@ -309,13 +302,68 @@ describe('JobWorkerService and JobSchedulerService (integration, real PostgreSQL
     const { id } = await repo.enqueue({ type: 'test.wait' });
     const runA = workerA.runOnce();
     await running;
-    // Another worker reclaims and claims it (as if A had stalled past the lease).
-    await expireLease(id);
-    await repo.reclaimStale(300, 'LeaseExpired');
+    // Another worker reclaims and claims it (as if A had stalled past the lease). A's 25 ms
+    // heartbeat can renew the lease between the expiry and the reclaim, so repeat until the reclaim
+    // really moved the job, and check that before waiting on A.
+    let reclaimed: Awaited<ReturnType<JobsRepository['reclaimStale']>> = [];
+    for (let i = 0; i < 50 && reclaimed.length === 0; i += 1) {
+      await expireLease(id);
+      reclaimed = await repo.reclaimStale(300, 'LeaseExpired', {
+        environment: 'test',
+        code: 'JOB_FAILED',
+        errorClass: 'LeaseExpired',
+      });
+    }
+    expect(reclaimed).toEqual([{ id, type: 'test.wait', status: 'Pending', attempts: 1 }]);
     const b = (await repo.claim())!;
     await runA; // A's next heartbeat finds the fence gone and aborts the handler
     expect(aborted).toBe(true);
     expect(await job(id)).toMatchObject({ status: 'Running', row_version: b.rowVersion });
+  });
+
+  it('a claim in flight when stop() begins is released, not run', async () => {
+    let ran = false;
+    const registry = new JobHandlerRegistry();
+    registry.register('test.echo', () => {
+      ran = true;
+      return Promise.resolve();
+    });
+    const ref: { worker?: JobWorkerService } = {};
+    let stopping: Promise<void> | null = null;
+    class StopDuringClaim extends JobsRepository {
+      override async claim(): Promise<ClaimedJob | null> {
+        const claimed = await super.claim();
+        stopping = ref.worker!.stop(); // shutdown starts while the claim is in flight
+        return claimed;
+      }
+    }
+    const worker = new JobWorkerService(new StopDuringClaim(db.prisma), registry, FAST, 'test');
+    ref.worker = worker;
+    const { id } = await new JobsRepository(observer).enqueue({ type: 'test.echo' });
+    expect(await worker.runOnce()).toBe(false);
+    await stopping;
+    expect(ran).toBe(false);
+    expect(await job(id)).toMatchObject({ status: 'Pending', attempts: 0 });
+  });
+
+  it('a complete() error is not a failed attempt: the job stays Running for the lease reclaim', async () => {
+    let runs = 0;
+    const registry = new JobHandlerRegistry();
+    registry.register('test.echo', () => {
+      runs += 1;
+      return Promise.resolve();
+    });
+    class CompleteThrows extends JobsRepository {
+      override complete(): Promise<boolean> {
+        return Promise.reject(new Error('database down'));
+      }
+    }
+    const worker = new JobWorkerService(new CompleteThrows(db.prisma), registry, FAST, 'test');
+    const { id } = await new JobsRepository(observer).enqueue({ type: 'test.echo' });
+    expect(await worker.runOnce()).toBe(true);
+    expect(runs).toBe(1);
+    expect(await job(id)).toMatchObject({ status: 'Running', attempts: 1, last_error: null });
+    expect(await errorLogs()).toEqual([]);
   });
 
   it('a stale lease with no attempts left becomes Failed and writes error_log (decision B)', async () => {

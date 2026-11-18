@@ -8,7 +8,8 @@ export const JOB_FAILED = 'JOB_FAILED';
 /** error_class for a job whose lease ran out (the worker died or hung). */
 export const LEASE_EXPIRED = 'LeaseExpired';
 
-const LAST_ERROR_MAX_CHARS = 500;
+/** The longest jobs.last_error the table accepts (CHECK in migration 0004). */
+export const LAST_ERROR_MAX_CHARS = 500;
 
 /**
  * The text kept in jobs.last_error: the error class, plus the message only for the app's own typed

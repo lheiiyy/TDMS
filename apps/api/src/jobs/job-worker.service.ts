@@ -1,8 +1,7 @@
 import { Inject, Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { jobs } from '@tdms/shared';
-import { ErrorLogWriter } from '../database/error-log.writer.js';
 import { errorClassOf } from '../observability/error-log-entry.js';
-import { buildJobErrorLogEntry, lastErrorOf, LEASE_EXPIRED } from './job-error.js';
+import { buildJobErrorLogEntry, JOB_FAILED, lastErrorOf, LEASE_EXPIRED } from './job-error.js';
 import {
   JobHandlerRegistry,
   LeaseLostError,
@@ -39,7 +38,6 @@ export class JobWorkerService implements OnModuleDestroy {
   constructor(
     private readonly repo: JobsRepository,
     private readonly registry: JobHandlerRegistry,
-    private readonly errorLog: ErrorLogWriter,
     @Inject(JOB_TIMINGS) private readonly timings: JobTimings,
     @Inject(JOB_ENVIRONMENT) private readonly environment: string,
   ) {}
@@ -139,27 +137,31 @@ export class JobWorkerService implements OnModuleDestroy {
     if (this.stopping) return false;
     const job = await this.repo.claim();
     if (!job) return false;
+    if (this.stopping) {
+      // stop() began while the claim was in flight: hand the job back, do not start it.
+      await this.repo.release({ id: job.id, rowVersion: job.rowVersion });
+      this.logger.warn(`Job ${job.id} released: shutdown began during the claim.`);
+      return false;
+    }
     await this.execute(job);
     return true;
   }
 
-  /** Expired leases: back to Pending, or Failed with an error_log row (decision B). */
+  /**
+   * Expired leases: back to Pending, or Failed. The repository writes each Failed job's error_log
+   * row in the same statement (decision B).
+   */
   private async reclaimExpired(): Promise<void> {
-    const moved = await this.repo.reclaimStale(this.timings.leaseSeconds, LEASE_EXPIRED);
+    const moved = await this.repo.reclaimStale(this.timings.leaseSeconds, LEASE_EXPIRED, {
+      environment: this.environment,
+      code: JOB_FAILED,
+      errorClass: LEASE_EXPIRED,
+    });
     for (const r of moved) {
-      if (r.status !== 'Failed') {
-        this.logger.warn(`Job ${r.id} lease expired; queued again.`);
-        continue;
-      }
-      this.logger.warn(`Job ${r.id} lease expired; attempts used up, Failed.`);
-      await this.errorLog.write(
-        buildJobErrorLogEntry({
-          id: r.id,
-          type: r.type,
-          attempts: r.attempts,
-          errorClass: LEASE_EXPIRED,
-          environment: this.environment,
-        }),
+      this.logger.warn(
+        r.status === 'Failed'
+          ? `Job ${r.id} lease expired; attempts used up, Failed.`
+          : `Job ${r.id} lease expired; queued again.`,
       );
     }
   }
@@ -208,7 +210,19 @@ export class JobWorkerService implements OnModuleDestroy {
       };
       await handler(ctx);
       if (held.lost) return;
-      if (!(await this.repo.complete(held.fence))) markLost();
+      let completed: boolean;
+      try {
+        completed = await this.repo.complete(held.fence);
+      } catch (e) {
+        // The handler succeeded; this is not a failed attempt. Stop the heartbeat (finally) and
+        // leave the job Running: the lease reclaim requeues it.
+        this.logger.error(
+          `Job ${job.id} finished but could not be marked Done: ${errorClassOf(e)}; ` +
+            'the lease reclaim will queue it again.',
+        );
+        return;
+      }
+      if (!completed) markLost();
     } catch (e) {
       if (held.lost) return;
       await this.recordFailure(held, e);
@@ -218,7 +232,7 @@ export class JobWorkerService implements OnModuleDestroy {
     }
   }
 
-  /** A failed attempt: retry after the back-off, or Failed with one error_log row. */
+  /** A failed attempt: retry after the back-off, or Failed with its error_log row (one statement). */
   private async recordFailure(held: Held, thrown: unknown): Promise<void> {
     const { job, fence } = held;
     const lastError = lastErrorOf(thrown);
@@ -228,16 +242,14 @@ export class JobWorkerService implements OnModuleDestroy {
       this.logger.warn(`Job ${job.id} attempt ${job.attempts} failed; retry in ${delay} s.`);
       return;
     }
-    if (!(await this.repo.fail(fence, lastError))) return;
+    const log = buildJobErrorLogEntry({
+      id: job.id,
+      type: job.type,
+      attempts: job.attempts,
+      thrown,
+      environment: this.environment,
+    });
+    if (!(await this.repo.fail(fence, lastError, log))) return;
     this.logger.error(`Job ${job.id} failed after ${job.attempts} attempts.`);
-    await this.errorLog.write(
-      buildJobErrorLogEntry({
-        id: job.id,
-        type: job.type,
-        attempts: job.attempts,
-        thrown,
-        environment: this.environment,
-      }),
-    );
   }
 }

@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
+import type { ErrorLogEntry } from '../database/error-log.writer.js';
 import type { Transaction } from '../database/transaction.js';
+import { LAST_ERROR_MAX_CHARS } from './job-error.js';
 
 /** What a caller asks to run (FS-13). A null or missing dedupeKey is never deduplicated. */
 export interface EnqueueInput {
@@ -56,8 +58,20 @@ interface ClaimRow {
 
 type Executor = PrismaService | Transaction;
 
-/** The longest last_error the table accepts (CHECK in migration 0004). */
-export const LAST_ERROR_MAX_CHARS = 500;
+/** The error_log fields a reclaim gives each job it turns Failed; entity_ref and payload come per row. */
+export interface ReclaimFailedLog {
+  environment: string;
+  code: string;
+  errorClass: string;
+}
+
+/** The error_log insert fed by a CTE `f` that returns the Failed job; $3..$15 are the entry. */
+const INSERT_ERROR_LOG_FROM_F = `insert into error_log
+         (request_id, environment, method, route, http_status, code, error_class, message, stack,
+          duration_ms, user_id, entity_ref, payload)
+       select $3::text, $4::text, $5::text, $6::text, $7::integer, $8::text, $9::text, $10::text,
+              $11::text, $12::integer, $13::text, $14::text, $15::jsonb
+       from f`;
 
 const FENCE = `id = $1::bigint and status = 'Running' and row_version = $2`;
 
@@ -190,14 +204,35 @@ export class JobsRepository {
     return n === 1;
   }
 
-  /** Running to Failed (the attempts are used up). The caller then writes the error_log row. */
-  async fail(f: JobFence, lastError: string): Promise<boolean> {
+  /**
+   * Running to Failed (the attempts are used up) and its error_log row, in ONE statement (decision B):
+   * the row is written only when the fenced update matched, and a failed insert undoes the update, so
+   * a job is never Failed without its row. `log` is built by buildJobErrorLogEntry (privacy rules).
+   */
+  async fail(f: JobFence, lastError: string, log: ErrorLogEntry): Promise<boolean> {
     const n = await this.prisma.$executeRawUnsafe(
-      `update jobs set status = 'Failed', last_error = $3, updated_at = now(),
-         row_version = row_version + 1
-       where ${FENCE}`,
+      `with f as (
+         update jobs set status = 'Failed', last_error = $16, updated_at = now(),
+           row_version = row_version + 1
+         where ${FENCE}
+         returning id
+       )
+       ${INSERT_ERROR_LOG_FROM_F}`,
       f.id,
       f.rowVersion,
+      log.requestId,
+      log.environment,
+      log.method,
+      log.route,
+      log.httpStatus,
+      log.code,
+      log.errorClass,
+      log.message,
+      log.stack,
+      log.durationMs,
+      log.userId,
+      log.entityRef,
+      log.payload,
       lastError.slice(0, LAST_ERROR_MAX_CHARS),
     );
     return n === 1;
@@ -222,22 +257,42 @@ export class JobsRepository {
    * Running jobs with no heartbeat for `leaseSeconds` are treated as crashed: back to Pending (cursor
    * kept, due now), or Failed when the attempts are used up. Each moved row gets a new row_version,
    * so the old holder's later writes match nothing. A row whose heartbeat lands first is skipped
-   * (the update re-checks updated_at after any lock wait).
+   * (the update re-checks updated_at after any lock wait). Every job turned Failed gets its
+   * error_log row in the same statement (decision B), one row each: all or nothing. The row's
+   * payload is only the job type and attempts (the same keys buildJobErrorLogEntry passes through
+   * redact(), none of them sensitive); the job payload is never copied.
    */
-  async reclaimStale(leaseSeconds: number, lastError: string): Promise<ReclaimedJob[]> {
+  async reclaimStale(
+    leaseSeconds: number,
+    lastError: string,
+    failedLog: ReclaimFailedLog,
+  ): Promise<ReclaimedJob[]> {
     const rows = await this.prisma.$queryRawUnsafe<
       { id: string; type: string; status: 'Pending' | 'Failed'; attempts: number }[]
     >(
-      `update jobs
-       set status = case when attempts >= max_attempts then 'Failed' else 'Pending' end,
-           run_after = case when attempts >= max_attempts then run_after else now() end,
-           last_error = $2,
-           updated_at = now(),
-           row_version = row_version + 1
-       where status = 'Running' and updated_at < now() - make_interval(secs => $1::integer)
-       returning id::text as id, type, status, attempts`,
+      `with r as (
+         update jobs
+         set status = case when attempts >= max_attempts then 'Failed' else 'Pending' end,
+             run_after = case when attempts >= max_attempts then run_after else now() end,
+             last_error = $2,
+             updated_at = now(),
+             row_version = row_version + 1
+         where status = 'Running' and updated_at < now() - make_interval(secs => $1::integer)
+         returning id, type, status, attempts
+       ),
+       l as (
+         insert into error_log (environment, code, error_class, entity_ref, payload)
+         select $3::text, $4::text, $5::text, 'job:' || r.id::text,
+                jsonb_build_object('job_type', r.type, 'attempts', r.attempts)
+         from r
+         where r.status = 'Failed'
+       )
+       select id::text as id, type, status, attempts from r order by id`,
       leaseSeconds,
       lastError.slice(0, LAST_ERROR_MAX_CHARS),
+      failedLog.environment,
+      failedLog.code,
+      failedLog.errorClass,
     );
     return rows.map((r) => ({
       id: r.id,
