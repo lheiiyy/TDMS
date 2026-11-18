@@ -74,3 +74,6 @@ jobs:
           test "$code" -ne 0
           echo "$out" | grep -q 'DATABASE_URL: is missing or blank'
           echo "$out" | grep -q 'APP_ENV: is missing or blank'
+          # The API's runtime modules (Prisma client, @tdms/shared build) load inside the image, so a
+          # missing module fails CI, not the staging start.
+          docker run --rm --entrypoint node tdms-api:ci --input-type=module -e "await import('./apps/api/dist/app.module.js')"
