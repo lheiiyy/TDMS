@@ -1,1 +1,74 @@
 @import 'tailwindcss';
+
+/*
+ * TDMS theme tokens (FS-15). Every colour, spacing and focus-ring token lives in this file only.
+ * Light and dark follow the system setting (prefers-color-scheme); there is no manual switch.
+ * Text pairs keep a contrast of 4.5:1 or better and the focus ring 3:1 or better
+ * (checked by src/theme.test.ts).
+ */
+:root {
+  color-scheme: light;
+  --tdms-canvas: #ffffff;
+  --tdms-surface: #f3f4f6;
+  --tdms-ink: #111827;
+  --tdms-ink-muted: #4b5563;
+  --tdms-line: #d1d5db;
+  --tdms-accent: #1d4ed8;
+  --tdms-on-accent: #ffffff;
+  --tdms-accent-soft: #dbeafe;
+  --tdms-on-accent-soft: #1e3a8a;
+  --tdms-focus: #b45309;
+  --tdms-scrim: rgb(17 24 39 / 0.5);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --tdms-canvas: #0f172a;
+    --tdms-surface: #1e293b;
+    --tdms-ink: #f1f5f9;
+    --tdms-ink-muted: #cbd5e1;
+    --tdms-line: #475569;
+    --tdms-accent: #93c5fd;
+    --tdms-on-accent: #0f172a;
+    --tdms-accent-soft: #1e3a8a;
+    --tdms-on-accent-soft: #ffffff;
+    --tdms-focus: #fbbf24;
+    --tdms-scrim: rgb(0 0 0 / 0.6);
+  }
+}
+
+@theme inline {
+  --color-canvas: var(--tdms-canvas);
+  --color-surface: var(--tdms-surface);
+  --color-ink: var(--tdms-ink);
+  --color-ink-muted: var(--tdms-ink-muted);
+  --color-line: var(--tdms-line);
+  --color-accent: var(--tdms-accent);
+  --color-on-accent: var(--tdms-on-accent);
+  --color-accent-soft: var(--tdms-accent-soft);
+  --color-on-accent-soft: var(--tdms-on-accent-soft);
+  --color-focus: var(--tdms-focus);
+  --color-scrim: var(--tdms-scrim);
+}
+
+@theme {
+  /* 44 px: the smallest touch target (WCAG 2.5.5). */
+  --spacing-touch: 2.75rem;
+  --spacing-rail: 4.5rem;
+  --spacing-rail-open: 15rem;
+  --spacing-sidebar: 16rem;
+  --spacing-bar: 4rem;
+}
+
+@layer base {
+  body {
+    background-color: var(--tdms-canvas);
+    color: var(--tdms-ink);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--tdms-focus);
+    outline-offset: 2px;
+  }
+}

@@ -2,7 +2,7 @@
 
 Runbook for the TDMS staging environment (slice FS-04, issue #86). It names every setting and where it lives, never a value. Secrets live only in the host settings pages; never in git, an issue, a chat, a log or this file.
 
-Hosting (D082, amended for staging by D087): API on a Render free web service (Singapore), web on a Render free static site, PostgreSQL 16 on Neon free (AWS Singapore). Staging holds no real data of any kind (D082, FS-33).
+Hosting (D082, amended for staging by D090): API on a Render free web service (Singapore), web on a Render free static site, PostgreSQL 16 on Neon free (AWS Singapore). Staging holds no real data of any kind (D082, FS-33).
 
 ## Addresses
 
@@ -72,7 +72,7 @@ One action per line. Stop after each step and reply on the issue with what the s
 5. Settings > Build & Deploy > Auto-Deploy: After CI Checks Pass. (Added after the review on 2026-11-18; Leo sets it by hand.)
 6. Worked when: `https://tdms-web-staging.onrender.com` shows the web page over HTTPS and Auto-Deploy shows "After CI Checks Pass". Stop.
 
-Cloudflare Pages was tried first and failed on every attempt with "Failed: an internal error occurred" before the build started; see D087.
+Cloudflare Pages was tried first and failed on every attempt with "Failed: an internal error occurred" before the build started; see D090.
 
 ### L4 Allowed web origin
 

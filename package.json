@@ -20,7 +20,7 @@
     "test:workspaces": "npm run build -w packages/shared && npm run test --workspaces --if-present",
     "test:legacy": "node --test --test-reporter=spec \"archive/apps-script/tests/**/*.test.js\"",
     "check:deps": "node --test tools/check-deps.test.mjs && node tools/check-deps.mjs",
-    "test:tools": "node --test tools/migrate.test.mjs tools/layers.test.mjs",
+    "test:tools": "node --test tools/migrate.test.mjs tools/layers.test.mjs tools/audit-exceptions.test.mjs",
     "test:status": "node --test tools/status-dashboard/core.test.mjs",
     "test:loop": "python3 -m unittest discover -s .claude/skills/github-loop/evals -p \"test_*.py\"",
     "test:db": "node --env-file-if-exists=.env --test tools/migrate.int.test.mjs && npm run test:db -w apps/api",
@@ -37,5 +37,8 @@
     "prettier": "3.9.10",
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.1"
+  },
+  "overrides": {
+    "effect": "3.22.5"
   }
 }

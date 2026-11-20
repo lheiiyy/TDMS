@@ -1,6 +1,13 @@
 {
-  "_note": "Dependencies approved by Leo for slice FS-02 (2026-11-07) and FS-03 (2026-11-07), exact pins. @tdms/shared is the internal workspace link, not a third-party package. Any change is a scope change and needs Leo's OK.",
+  "_note": "Dependencies approved by Leo for slice FS-02 (2026-11-07), FS-03 (2026-11-07) and FS-15 (2026-11-18, @playwright/test for the web shell checks), exact pins. @tdms/shared is the internal workspace link, not a third-party package. Any change is a scope change and needs Leo's OK.",
   "node": ">=22.12",
+  "overrides": {
+    "effect": {
+      "version": "3.22.5",
+      "reason": "GHSA-7589-6fvf-x4pw (effect <= 3.22.0, ReDoS). prisma 7.10.1 -> @prisma/config 7.10.1 pins effect 3.20.0. The two-week age rule is waived for this one pin by Leo's decision of 2026-11-20. Remove when prisma ships a release whose @prisma/config depends on effect >= 3.22.5.",
+      "decision": "D089"
+    }
+  },
   "packages": {
     "package.json": {
       "dependencies": {},
@@ -46,6 +53,7 @@
         "react-dom": "19.3.1"
       },
       "devDependencies": {
+        "@playwright/test": "1.63.0",
         "@tailwindcss/vite": "4.3.3",
         "@types/react": "19.3.0",
         "@types/react-dom": "19.3.0",

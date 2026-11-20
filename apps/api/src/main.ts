@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
+import { startJobsIfEnabled } from './jobs/jobs.startup.js';
 import { configureApp } from './observability/configure-app.js';
 import { loadConfigOrExit } from './startup/load-config.js';
 import { enableWebCors } from './startup/cors.js';
@@ -14,6 +15,8 @@ async function bootstrap(): Promise<void> {
   configureApp(app);
   enableWebCors(app, config.webOrigin);
   await app.listen(config.port);
+  // FS-13: the job worker and scheduler run only when JOBS_WORKER_ENABLED=on (default off).
+  startJobsIfEnabled(app, config);
 }
 
 void bootstrap();
