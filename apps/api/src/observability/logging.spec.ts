@@ -87,7 +87,7 @@ describe('structured logs and request id (HTTP)', () => {
   it('writes one JSON line per request, and every line of the request carries its id', async () => {
     await fetch(`${base}/probe/echo?token=query-seed`, {
       method: 'POST',
-      headers: { 'x-request-id': 'trace-req-0002' },
+      headers: { 'x-request-id': 'trace-req-0002', 'x-tdms-csrf': '1' },
     });
     const mine = cap.lines().filter((l) => l.requestId === 'trace-req-0002');
     expect(mine.find((l) => l.msg === 'handler')).toBeDefined();
@@ -108,6 +108,7 @@ describe('structured logs and request id (HTTP)', () => {
         authorization: 'Bearer auth-seed',
         cookie: 'sid=cookie-seed',
         'x-request-id': 'trace-req-0003',
+        'x-tdms-csrf': '1',
       },
       body: JSON.stringify({ password: 'P@ssw0rd-seed' }),
     });

@@ -4,6 +4,10 @@ describe('redact (by key name, case-insensitive, any depth)', () => {
   const sensitive = [
     'password',
     'passwd',
+    'password_hash',
+    'token_hash',
+    'current_password',
+    'new_password',
     'token',
     'accessToken',
     'secret',

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
-import { APP_FILTER } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { CsrfGuard } from './auth/csrf.guard.js';
 import { AuthModule } from './auth/auth.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { ReadinessRepository } from './database/readiness.repository.js';
@@ -28,6 +29,7 @@ import { WorkingDaysModule } from './working-days/working-days.module.js';
     ReadinessRepository,
     ReadinessService,
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
+    { provide: APP_GUARD, useClass: CsrfGuard },
   ],
 })
 export class AppModule {}

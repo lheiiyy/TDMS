@@ -14,6 +14,20 @@ interface HttpRequestLike {
 
 const log = new JsonLogger();
 
+/**
+ * HTTP status of an AppError that is answered with the failure envelope (FS-09 CONFLICT, FS-14 the
+ * auth and validation codes). Any other AppError keeps the earlier default handling.
+ */
+const ENVELOPE_STATUS: Readonly<Record<string, number>> = {
+  CONFLICT: 409,
+  AUTH_FAILED: 401,
+  AUTH_REQUIRED: 401,
+  SESSION_EXPIRED: 401,
+  AUTH_LOCKED: 429,
+  FORBIDDEN: 403,
+  VALIDATION: 400,
+};
+
 /** Statuses that get an error_log row (FS-08, Leo's proxy decision 2026-11-13). */
 export function recordsErrorLog(status: number): boolean {
   return status >= 500 || status === 401 || status === 403 || status === 409;
@@ -36,9 +50,11 @@ export class AllExceptionsFilter extends BaseExceptionFilter {
 
   override catch(exception: unknown, host: ArgumentsHost): void {
     const req = host.switchToHttp().getRequest<HttpRequestLike>();
-    const isConflict = exception instanceof errors.AppError && exception.code === 'CONFLICT';
+    const envelopeStatus =
+      exception instanceof errors.AppError ? ENVELOPE_STATUS[exception.code] : undefined;
+    const isConflict = envelopeStatus !== undefined;
     const status = isConflict
-      ? 409
+      ? envelopeStatus
       : exception instanceof HttpException
         ? exception.getStatus()
         : 500;
@@ -52,7 +68,7 @@ export class AllExceptionsFilter extends BaseExceptionFilter {
       status,
       errorClass: errorClassOf(exception),
     });
-    if (isConflict) this.replyConflict(exception, host, requestId);
+    if (isConflict) this.replyEnvelope(exception, host, requestId, envelopeStatus);
     if (!recordsErrorLog(status)) {
       if (!isConflict) super.catch(exception, host);
       return;
@@ -70,8 +86,13 @@ export class AllExceptionsFilter extends BaseExceptionFilter {
     this.record(entry);
   }
 
-  /** A stale write (row_version) answers 409 with the failure envelope and the current record (FS-09). */
-  private replyConflict(exception: unknown, host: ArgumentsHost, requestId: string | undefined) {
+  /** Answers with the failure envelope: a stale write is 409 with the current record (FS-09); FS-14 adds the auth codes. */
+  private replyEnvelope(
+    exception: unknown,
+    host: ArgumentsHost,
+    requestId: string | undefined,
+    status: number,
+  ) {
     const now = new Date().toISOString();
     const body = envelope.fromError(exception, {
       requestId: requestId ?? 'unknown',
@@ -82,7 +103,7 @@ export class AllExceptionsFilter extends BaseExceptionFilter {
     host
       .switchToHttp()
       .getResponse<{ status(n: number): { json(b: unknown): void } }>()
-      .status(409)
+      .status(status)
       .json(body);
   }
 

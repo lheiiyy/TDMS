@@ -6,6 +6,7 @@ export const REDACTED = '[REDACTED]';
  */
 const SENSITIVE_KEY_PARTS = [
   'password',
+  'hash',
   'passwd',
   'token',
   'secret',
