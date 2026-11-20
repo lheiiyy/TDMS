@@ -90,6 +90,7 @@ Not approved items (draft proposals, open questions) are **not** here: see [ISSU
 | D084 | Auto-merge for Risk: normal PRs: the per-PR merge phrase is switched off (`merge_phrase: null` in `.github/github-loop.json`). Code merges a Risk: normal PR (merge commit, never squash) after the Lead's APPROVED verdict on the exact head, green CI and every `loop_gh.py merge` gate, and after confirming the D083 lines (see entry below). A Risk: high PR still waits for Leo's own Merge tap | Decider: Leo, 2026-11-12 (LOOP-AUTO-MERGE, issue #53). Amends D073; supersedes none. Context, decision and consequences below |
 | D086 | One dated audit exception: GHSA-fc5q-39xc-vjpf (picomatch <= 4.0.7, high, ReDoS, no patched release, dev tools only) is allowed by `tools/audit-exceptions.json` until 2026-12-18; the CI step "Audit all dependencies" runs `tools/audit-exceptions.mjs`. Future exceptions: dev only, no patched release, one advisory per entry, expiry at most 30 days, Leo's OK each time and for each renewal | Decider: Leo, 2026-11-18 (issue #95, FS-04). Supersedes none. Context, decision and consequences below |
 | D088 | Closes D086: the audit exception for GHSA-fc5q-39xc-vjpf (picomatch) ended on 2026-11-19, before its 2026-12-18 expiry, because the advisory is no longer reported; `tools/audit-exceptions.json` is now an empty allowlist. The script, the CI step and the fail-closed checks stay; D086's rule for future exceptions is unchanged | Decider: Leo, 2026-11-19 (issue #99, FS-04). Ends D086; supersedes none. Context, decision and consequences below |
+| D089 | Override the transitive package `effect` to exactly 3.22.5 (npm `overrides` in the root `package.json`) to clear the production audit advisory GHSA-7589-6fvf-x4pw; the two-week age rule is waived for this one pin; the override is recorded and checked in `tools/approved-dependencies.json` and `npm run check:deps` | Decider: Leo, 2026-11-20 (issue #101, FS-04). Supersedes none; prisma is not changed. Context, decision and removal rule below |
 
 ## D071 · Batch approval per slice (2026-10-16, Leo)
 
@@ -212,11 +213,21 @@ Summary only; see [ADR-0002](adr/0002-stack-choice.md). TypeScript on both sides
 
 **Consequences.** Any high or critical advisory now fails CI at once. D086's rule for future exceptions is unchanged: a new entry needs Leo's OK at the time, recorded as a decision. D086's text is kept as history.
 
+## D089 · Override of effect for GHSA-7589-6fvf-x4pw (2026-11-20, Leo)
+
+**Context.** The advisory GHSA-7589-6fvf-x4pw (effect <= 3.22.0, high, ReDoS in `Schema.TemplateLiteral`) fails the CI step "Audit production dependencies (any advisory fails)". The chain is prisma 7.10.1 -> @prisma/config 7.10.1 -> effect 3.20.0 (exact pin by @prisma/config). The app does not use effect directly and no user input reaches it. Prisma 7.10.1 is the latest 7.x and has no release with a fixed effect; `npm audit fix --force` would install prisma 6.12.0, a breaking downgrade, and is not used. effect 3.22.5 was published on 2026-11-19; its dependencies (`fast-check ^3.23.1`, `@standard-schema/spec ^1.0.0`) are the same as in 3.20.0.
+
+**Decision.** The root `package.json` gets `"overrides": { "effect": "3.22.5" }` (exact pin). The lockfile changes for effect only (`version`, `resolved`, `integrity`). `tools/approved-dependencies.json` gains an `overrides` record (version, reason, decision id) and `tools/check-deps.mjs` fails when the root overrides differ from it or are not exact pins. The two-week age rule for new pins is waived for this one pin only, because it is a security fix (Leo, 2026-11-20). The production audit step stays with no exception; D086 and D088 are unchanged.
+
+**Removal rule.** Delete the override (and its record in the approved list) when prisma ships a release whose @prisma/config depends on effect >= 3.22.5, or when prisma drops effect, by a lockfile update in its own approved slice.
+
+**Consequences.** `npm audit --omit=dev` reports 0 advisories again. effect 3.22.5 runs under an @prisma/config that pins 3.20.0; build, `prisma generate` and all tests are the proof. The advisory's "first patched" field was not verifiable in the build session; it is implied by the range <= 3.22.0 and the 0-advisory audit.
+
 ## Not in force (not approved; kept out of the record)
 D019 visit "Next action" (on hold) · D051 training memo (proposed) · Audit W14 Admin loses approval rights · "Other activity" log · single employee profile hub.
 
 ## Rules for this file
-New decisions continue from D089. Longer decisions may live in `docs/adr/` and are listed here. Record the date, the decider and the superseded ID. A decision is reopened only by explicit request, a documented contradiction, a technical blocker, or a later decision; the reason is recorded first.
+New decisions continue from D090. Longer decisions may live in `docs/adr/` and are listed here. Record the date, the decider and the superseded ID. A decision is reopened only by explicit request, a documented contradiction, a technical blocker, or a later decision; the reason is recorded first.
 
 ## Older sources superseded by approved decisions (traceability)
 Several purposes per visit → D017 · Plan §6 risk formula → D029 · 5 roles → Handover §3 (7 roles) · Employee ID `EMP-000000` → D024, D049 · Roles-spec "certify = approve" → D067 · Roles-spec promotion Manager/Senior → D031 · Trainee page 14-day/4 equal parts/pass 85 → D043, D052, D054, D055 · repo `TddProjectai/TDMS_Project` and SVMI schema base → D041 · calendar-only planning (D018) → D061.

@@ -78,6 +78,11 @@ Owner checklist: reply `APPROVED` (or `REVISE:`); after the Lead's Opus verdict 
 
 ## Status
 
-Plan written 2026-11-20 by the Lead (sonnet). No code changed.
+Built 2026-11-20 by Code. Tasks 1-5 done.
 
-AWAITING APPROVAL
+- T1: `git diff package-lock.json` = effect `version`, `resolved`, `integrity` only (3 lines). `npm ls effect`: 3.22.5 (overridden), single copy. `npm audit --omit=dev`: found 0 vulnerabilities, exit 0. `node tools/audit-exceptions.mjs`: exit 0.
+- T2: `npm run check:deps` exit 0; `node --test tools/check-deps.test.mjs`: 10 pass; with the old checker 3 of the new tests fail.
+- T3: `npm ci`, lint, typecheck, lint:layers, `npm run build` (includes `prisma generate`), `npm test` all exit 0. `npm run test:db`: UNVERIFIED locally (no Postgres in this session); CI is the evidence.
+- T4: D089, PROJECT-STATE open item and merge order, CHANGELOG line.
+
+APPROVED by Leo on 2026-11-20
