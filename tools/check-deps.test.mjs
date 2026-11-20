@@ -54,3 +54,38 @@ test('only the root .env.example may be committed', () => {
   assert.match(text, /\.env: only/);
   assert.match(text, /apps\/api\/\.env\.example: only/);
 });
+
+const withOverride = () => {
+  const c = ok();
+  c.approved = {
+    ...approved,
+    packages: { ...approved.packages, 'package.json': { dependencies: {}, devDependencies: {} } },
+    overrides: { e: { version: '3.0.0', reason: 'r', decision: 'D089' } },
+  };
+  c.manifests['package.json'] = { overrides: { e: '3.0.0' } };
+  return c;
+};
+
+test('an approved, exactly pinned override has no problems', () => {
+  assert.deepEqual(findProblems(withOverride()), []);
+});
+
+test('an unapproved override is reported', () => {
+  const c = withOverride();
+  c.manifests['package.json'].overrides.f = '1.0.0';
+  assert.match(findProblems(c).join('\n'), /override "f" is not approved/);
+});
+
+test('a missing approved override is reported', () => {
+  const c = withOverride();
+  c.manifests['package.json'].overrides = {};
+  assert.match(findProblems(c).join('\n'), /approved override "e" is missing/);
+});
+
+test('an override with a different version or a range is reported', () => {
+  const c = withOverride();
+  c.manifests['package.json'].overrides.e = '3.0.1';
+  assert.match(findProblems(c).join('\n'), /override e is 3\.0\.1, approved 3\.0\.0/);
+  c.manifests['package.json'].overrides.e = '^3.0.0';
+  assert.match(findProblems(c).join('\n'), /override "e" is not an exact pin/);
+});
