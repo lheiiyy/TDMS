@@ -36,6 +36,21 @@ export function findProblems({ approved, manifests, trackedFiles, hasLockfile })
       }
     }
   }
+  // npm "overrides" in the root package.json: each must be approved with the same exact pin.
+  const wantOv = approved.overrides ?? {};
+  const haveOv = manifests['package.json']?.overrides ?? {};
+  for (const [name, version] of Object.entries(haveOv)) {
+    if (typeof version !== 'string' || !EXACT.test(version))
+      problems.push(`package.json: override "${name}" is not an exact pin`);
+    else if (!(name in wantOv)) problems.push(`package.json: override "${name}" is not approved`);
+    else if (wantOv[name].version !== version)
+      problems.push(
+        `package.json: override ${name} is ${version}, approved ${wantOv[name].version}`,
+      );
+  }
+  for (const name of Object.keys(wantOv)) {
+    if (!(name in haveOv)) problems.push(`package.json: approved override "${name}" is missing`);
+  }
   if (!hasLockfile) problems.push('package-lock.json is missing');
   for (const f of trackedFiles) {
     if (/(^|\/)\.env(\.|$)/.test(f) && f !== '.env.example') {
