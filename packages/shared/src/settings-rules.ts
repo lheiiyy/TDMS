@@ -124,3 +124,14 @@ export function parseWorkingWeekdays(value: unknown): number[] | null {
   if (workingWeekdaysRule(value).length > 0) return null;
   return JSON.parse(value as string) as number[];
 }
+
+/**
+ * CFG-001, CFG-002 and CFG-003 (idle minutes, wrong passwords before pause, pause minutes): the stored
+ * text is a whole number of 1 or more. The CFG-001 range 5 to 240 is "not approved" in CONFIGURATION,
+ * so it is not enforced here (Leo, issue #103, decision 5). Returns the problems found.
+ */
+export function positiveIntegerRule(value: unknown): FieldProblem[] {
+  if (typeof value !== 'string' || !/^[0-9]+$/.test(value) || Number(value) < 1)
+    return [{ path: 'value', code: 'FORMAT', message: 'Must be a whole number of 1 or more.' }];
+  return [];
+}
