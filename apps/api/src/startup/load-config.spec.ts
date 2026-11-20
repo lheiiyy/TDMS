@@ -46,6 +46,7 @@ describe('loadConfigOrExit (FS-04 startup validation)', () => {
       databaseUrl: STAGING.DATABASE_URL,
       webOrigin: STAGING.WEB_ORIGIN,
       port: 10000,
+      jobsWorkerEnabled: false,
     });
     expect(io.lines).toEqual([]);
   });
@@ -70,6 +71,19 @@ describe('loadConfigOrExit (FS-04 startup validation)', () => {
     expect(out).toContain('POOLED_HOST');
     for (const part of [SECRET, 'ep-example', 'example.tech', 'tdms-staging'])
       expect(out).not.toContain(part);
+  });
+
+  it('JOBS_WORKER_ENABLED=on turns the job worker on; a value other than on or off exits 1 without the value (FS-13)', () => {
+    expect(
+      loadConfigOrExit({ ...STAGING, JOBS_WORKER_ENABLED: 'on' }, fakeIo()).jobsWorkerEnabled,
+    ).toBe(true);
+    const io = fakeIo();
+    expect(exitCode(() => loadConfigOrExit({ ...STAGING, JOBS_WORKER_ENABLED: 'maybe' }, io))).toBe(
+      1,
+    );
+    const out = io.lines.join('\n');
+    expect(out).toContain('JOBS_WORKER_ENABLED');
+    expect(out).not.toContain('maybe');
   });
 
   it('exits 1 for production (refused until FS-40)', () => {

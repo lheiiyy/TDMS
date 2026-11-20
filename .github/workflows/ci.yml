@@ -39,8 +39,8 @@ jobs:
         run: npm run test:db
       - name: Audit production dependencies (any advisory fails)
         run: npm audit --omit=dev
-      - name: Audit all dependencies (high or critical fails)
-        run: npm audit --audit-level=high
+      - name: Audit all dependencies (high or critical fails; allowlist in tools/audit-exceptions.json)
+        run: node tools/audit-exceptions.mjs
       # Proves docker-compose.yml works: it validates, starts Postgres 16 and becomes ready.
       # Uses port 5433 because the service container above already holds 5432.
       - name: Compose file works (config, up, pg_isready)
@@ -74,3 +74,6 @@ jobs:
           test "$code" -ne 0
           echo "$out" | grep -q 'DATABASE_URL: is missing or blank'
           echo "$out" | grep -q 'APP_ENV: is missing or blank'
+          # The API's runtime modules (Prisma client, @tdms/shared build) load inside the image, so a
+          # missing module fails CI, not the staging start.
+          docker run --rm --entrypoint node tdms-api:ci --input-type=module -e "await import('./apps/api/dist/app.module.js')"

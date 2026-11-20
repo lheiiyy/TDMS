@@ -38,12 +38,27 @@ export const API_SETTINGS: readonly ConfigSetting[] = [
   { name: 'PORT', secret: false, description: 'Port to listen on, 1 to 65535.' },
 ];
 
+/**
+ * Optional API settings: each has a safe default when unset, and any value other than the allowed
+ * ones refuses the start (FS-13).
+ */
+export const OPTIONAL_API_SETTINGS: readonly ConfigSetting[] = [
+  {
+    name: 'JOBS_WORKER_ENABLED',
+    secret: false,
+    description:
+      'on or off (default off): run the job worker and scheduler inside the API process (FS-13).',
+  },
+];
+
 /** The checked configuration, ready for the API. */
 export interface ApiConfig {
   appEnv: AppEnv;
   databaseUrl: string;
   webOrigin: string;
   port: number;
+  /** JOBS_WORKER_ENABLED=on. False when unset. */
+  jobsWorkerEnabled: boolean;
 }
 
 /** A refused setting: its name, a code and a fixed message. Never the value. */
@@ -73,7 +88,7 @@ function parseUrl(value: string): URL | null {
 
 /**
  * Checks the environment and returns the configuration or every problem found, in the order of
- * API_SETTINGS. Development and test may use a local database and an http origin; every other
+ * API_SETTINGS, then OPTIONAL_API_SETTINGS. Development and test may use a local database and an http origin; every other
  * APP_ENV value (including an unknown one) gets the strict checks, so the rule fails closed.
  */
 export function validateConfig(env: Readonly<Record<string, string | undefined>>): ConfigResult {
@@ -162,6 +177,13 @@ export function validateConfig(env: Readonly<Record<string, string | undefined>>
     else add('PORT', 'NOT_ALLOWED', 'must be a whole number from 1 to 65535.');
   }
 
+  // FS-13: optional; unset or blank means off. Only the exact words on and off are accepted.
+  const jobsRaw = env['JOBS_WORKER_ENABLED']?.trim() ?? '';
+  let jobsWorkerEnabled = false;
+  if (jobsRaw === 'on') jobsWorkerEnabled = true;
+  else if (jobsRaw !== '' && jobsRaw !== 'off')
+    add('JOBS_WORKER_ENABLED', 'NOT_ALLOWED', 'must be on or off (default off).');
+
   if (
     problems.length > 0 ||
     appEnv === null ||
@@ -170,5 +192,5 @@ export function validateConfig(env: Readonly<Record<string, string | undefined>>
     port === null
   )
     return { ok: false, problems };
-  return { ok: true, config: { appEnv, databaseUrl, webOrigin, port } };
+  return { ok: true, config: { appEnv, databaseUrl, webOrigin, port, jobsWorkerEnabled } };
 }

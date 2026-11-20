@@ -1,7 +1,12 @@
 // FS-04 PR 1: startup configuration rule (plan decisions 1 and 3, Leo's "-pooler" correction).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { API_SETTINGS, validateConfig, type ConfigProblem } from './config-rules.js';
+import {
+  API_SETTINGS,
+  OPTIONAL_API_SETTINGS,
+  validateConfig,
+  type ConfigProblem,
+} from './config-rules.js';
 
 // Placeholders only: no real host, password or ID.
 const STAGING_DB =
@@ -44,6 +49,7 @@ test('a valid staging and a valid development configuration are accepted', () =>
       databaseUrl: STAGING_DB,
       webOrigin: 'https://tdms-staging.example.dev',
       port: 10000,
+      jobsWorkerEnabled: false,
     });
   assert.equal(validateConfig(DEV).ok, true);
   assert.equal(validateConfig({ ...DEV, APP_ENV: 'test' }).ok, true);
@@ -202,5 +208,35 @@ test('no message ever contains a value (secret or not)', () => {
       const text = JSON.stringify(p);
       for (const part of secretParts) assert.ok(!text.includes(part), `${text} leaks ${part}`);
     }
+  }
+});
+
+// FS-13: the job worker switch (plan task 4, decision 3).
+test('JOBS_WORKER_ENABLED is optional: unset, blank or off is off; on is on', () => {
+  assert.deepEqual(
+    OPTIONAL_API_SETTINGS.map((s) => s.name),
+    ['JOBS_WORKER_ENABLED'],
+  );
+  const enabled = (value: string | undefined): boolean | null => {
+    const r = validateConfig({ ...STAGING, JOBS_WORKER_ENABLED: value });
+    return r.ok ? r.config.jobsWorkerEnabled : null;
+  };
+  assert.equal(enabled(undefined), false);
+  assert.equal(enabled(''), false);
+  assert.equal(enabled('off'), false);
+  assert.equal(enabled(' off '), false);
+  assert.equal(enabled('on'), true);
+  assert.equal(enabled(' on '), true);
+});
+
+test('any other JOBS_WORKER_ENABLED value refuses the start, naming the setting but never the value', () => {
+  for (const bad of ['true', 'ON', 'yes', '1', 'enabled', 'placeholder-secret']) {
+    const ps = problems({ ...STAGING, JOBS_WORKER_ENABLED: bad });
+    assert.deepEqual(
+      ps.map((p) => `${p.name}:${p.code}`),
+      ['JOBS_WORKER_ENABLED:NOT_ALLOWED'],
+      bad,
+    );
+    assert.ok(!JSON.stringify(ps).includes(bad), `leaks ${bad}`);
   }
 });

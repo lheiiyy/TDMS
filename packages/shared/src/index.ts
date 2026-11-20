@@ -20,3 +20,4 @@ export * as ids from './ids.js';
 export * as scope from './scope.js';
 export * as settingsRules from './settings-rules.js';
 export * as configRules from './config-rules.js';
+export * as jobs from './jobs.js';
