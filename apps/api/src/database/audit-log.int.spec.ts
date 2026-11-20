@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { errors } from '@tdms/shared';
 import { setUpTestDatabase, type TestDatabase } from '../test-support/test-database.js';
+import { insertTestUser } from '../test-support/test-user.js';
 import { AuditWriter } from './audit.writer.js';
 
 // FS-08 PR 1 against the real migrations (db/migrations): audit_log is append-only and is written
@@ -16,6 +17,7 @@ describe('audit_log (integration, real PostgreSQL)', () => {
 
   beforeAll(async () => {
     db = await setUpTestDatabase();
+    await insertTestUser(db.prisma);
     // A stand-in business table for the transaction tests (test database only; no real schema).
     await db.prisma.$executeRawUnsafe(
       'create table probe_business (id text primary key, name text not null)',

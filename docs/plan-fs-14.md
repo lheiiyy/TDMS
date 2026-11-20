@@ -152,4 +152,13 @@ Leo's checklist (by hand):
 2. After PR 4 merges, run the bootstrap yourself on staging with a temporary password you choose (never paste it in a chat or issue), then sign in and change it.
 3. Before FS-16, choose the staging same-site plan (decision 3 open item).
 
-AWAITING APPROVAL
+APPROVED by Leo on 2026-11-20
+
+## Status
+
+PR 1 (schema and shared rules): built; `npm run test:db` 22 suites, 229 tests green, and tools/migrate.int.test.mjs 8 of 8.
+
+Scope additions for PR 1, approved by Leo's proxy on issue #103 (test-only, no production code, no test weakened):
+- `tools/migrate.int.test.mjs`: `0007_auth`, tables `roles`, `sessions`, `users`, version `0007` added to its lists.
+- `apps/api/src/database/audit-log.int.spec.ts`, `apps/api/src/holidays/holidays.service.int.spec.ts`, `apps/api/src/lookups/lookup.service.int.spec.ts`: a synthetic `users` row is inserted before audit rows are written, because `audit_log.user_id -> users` is now enforced.
+- `apps/api/src/test-support/test-user.ts`: the shared helper that inserts that row (synthetic values only).
