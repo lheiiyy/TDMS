@@ -5,6 +5,7 @@ import { IdCounterRepository } from '../database/id-counter.repository.js';
 import { IdService } from '../database/id.service.js';
 import { UnitOfWork } from '../database/unit-of-work.js';
 import { setUpTestDatabase, type TestDatabase } from '../test-support/test-database.js';
+import { insertTestUser } from '../test-support/test-user.js';
 import { HolidaysRepository } from './holidays.repository.js';
 import { HolidayService } from './holidays.service.js';
 
@@ -27,6 +28,7 @@ describe('HolidayService (integration, real PostgreSQL; FS-11 PR 2)', () => {
 
   beforeAll(async () => {
     db = await setUpTestDatabase();
+    await insertTestUser(db.prisma);
     svc = build(new AuditWriter());
   });
   afterAll(async () => {

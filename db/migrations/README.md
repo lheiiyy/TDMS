@@ -2,7 +2,17 @@
 
 The SQL files here are the single schema source (PLAN section 3). Prisma is only the query client: `apps/api/prisma/schema.prisma` is generated from a migrated database with `npm run db:pull -w apps/api` and is never used to change the schema.
 
-FS-03 shipped the tool; the tables arrive from FS-08 on, each slice with Leo's schema OK. `0001_audit_and_error_log` (FS-08 PR 1) creates `audit_log` (append-only, enforced by a trigger) and `error_log`; `0002_history_tables` (FS-08 PR 2) creates `status_history` and `record_history`, append-only the same way; `0003_settings_lookups_holidays` (PR 3) creates `settings` (insert-only), `lookups` and `holidays`; `0004_files_jobs` (PR 4) creates `files` (MUT), `jobs` and `job_schedule`; `0005_id_counters` (FS-09 PR 1) creates `id_counters` (SYS), the ID allocator's counters; `0006_settings_bundles` (FS-12 PR 1) creates `settings_bundles` (VER) and `settings_bundle_members` (APP), both insert-only, and extends the `id_counters` CHECK with `SBV` and `SBM`.
+FS-03 shipped the tool; the tables arrive from FS-08 on, each slice with Leo's schema OK. `0001_audit_and_error_log` (FS-08 PR 1) creates `audit_log` (append-only, enforced by a trigger) and `error_log`; `0002_history_tables` (FS-08 PR 2) creates `status_history` and `record_history`, append-only the same way; `0003_settings_lookups_holidays` (PR 3) creates `settings` (insert-only), `lookups` and `holidays`; `0004_files_jobs` (PR 4) creates `files` (MUT), `jobs` and `job_schedule`; `0005_id_counters` (FS-09 PR 1) creates `id_counters` (SYS), the ID allocator's counters; `0006_settings_bundles` (FS-12 PR 1) creates `settings_bundles` (VER) and `settings_bundle_members` (APP), both insert-only, and extends the `id_counters` CHECK with `SBV` and `SBM`.; `0007_auth` (FS-14 PR 1) creates `roles` (seed), `users` (MUT) and `sessions`, and gives `audit_log.user_id` its foreign key.
+
+## Notes on `0007_auth`
+
+- DATA-MODEL ENT-024, ENT-025 and ENT-030. Schema OK: Leo, issue #103 (plan decision 2 of `docs/plan-fs-14.md`).
+- `users.person_id` is nullable with no foreign key (`persons` does not exist yet). `USR` stays 4 digits (`USR-0001`). The `id_counters` CHECK already lists `USR`, so it is not changed.
+- `users` carries the throttle counters (`failed_attempts`, `cooldown_until`) and `must_change_password`; `password_hash` is an argon2id PHC string. `short_name` and `email` are unique among active users (partial unique indexes).
+- `sessions.token_hash` is the 32-byte SHA-256 of the token; the token itself is never stored. `sessions.id` is a bigint identity (a named lint exception, like `jobs`). `ended_at` and `ended_reason` are set together or not at all.
+- `roles` has the primary key `role_code` and no `id` column (a named lint exception); `up` inserts the seven fixed roles.
+- `audit_log_user_fk` is added to `audit_log`; it fails if an existing audit row holds a user id that is not a user. `down` drops the key, then `sessions`, `users` and `roles`; audit rows are kept.
+- The other user-reference columns (`created_by`, `updated_by`, `set_by`, `uploaded_by` and `user_id` on the earlier tables) still have no key; the schema lint lists them as pending.
 
 ## Notes on `0006_settings_bundles`
 

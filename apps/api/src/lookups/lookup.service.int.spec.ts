@@ -5,6 +5,7 @@ import { IdCounterRepository } from '../database/id-counter.repository.js';
 import { IdService } from '../database/id.service.js';
 import { UnitOfWork } from '../database/unit-of-work.js';
 import { setUpTestDatabase, type TestDatabase } from '../test-support/test-database.js';
+import { insertTestUser } from '../test-support/test-user.js';
 import { LookupReferenceCheck, NotReferencedCheck } from './lookup-reference-check.port.js';
 import { LookupService } from './lookup.service.js';
 import { LookupsRepository } from './lookups.repository.js';
@@ -38,6 +39,7 @@ describe('LookupService (integration, real PostgreSQL; FS-11 PR 1)', () => {
 
   beforeAll(async () => {
     db = await setUpTestDatabase();
+    await insertTestUser(db.prisma);
     stub = new StubCheck();
     audit = new AuditWriter();
     svc = build(stub, audit);

@@ -1,0 +1,18 @@
+import { SETTING_DEFINITIONS, SettingRegistry, TOTAL_100_GROUPS } from './setting-registry.js';
+
+// FS-14: CFG-001 (idle minutes), CFG-002 (wrong passwords before pause), CFG-003 (pause minutes).
+describe('CFG-001 to CFG-003 registration (FS-14)', () => {
+  const registry = new SettingRegistry(SETTING_DEFINITIONS, TOTAL_100_GROUPS);
+  it.each([
+    ['CFG-001', '30'],
+    ['CFG-002', '5'],
+    ['CFG-003', '15'],
+  ])('%s has the documented default %s and the whole-number rule', (key, dflt) => {
+    const def = registry.get(key)!;
+    expect(def.valueType).toBe('integer');
+    expect(def.defaultValue).toBe(dflt);
+    expect(def.rule!('1')).toEqual([]);
+    expect(def.rule!('0')).toHaveLength(1);
+    expect(def.rule!('2.5')).toHaveLength(1);
+  });
+});

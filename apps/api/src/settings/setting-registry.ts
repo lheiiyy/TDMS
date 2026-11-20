@@ -2,8 +2,8 @@ import { settingsRules } from '@tdms/shared';
 
 /**
  * Setting definitions (FS-10 plan decision 2). Real keys come from CONFIGURATION in the slices that
- * own them, so nothing is invented here. A key that is not registered is refused. FS-11 registers
- * CFG-108 and nothing else.
+ * own them, so nothing is invented here. A key that is not registered is refused. FS-11 registered
+ * CFG-108; FS-14 registers CFG-001 to CFG-003 (sign-in throttle and idle sign-out).
  */
 export interface SettingDefinition {
   key: string;
@@ -62,6 +62,29 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
     group: 'master-data',
     defaultValue: settingsRules.WORKING_WEEKDAYS_DEFAULT,
     rule: settingsRules.workingWeekdaysRule,
+  },
+  // FS-14: sign-in security (CONFIGURATION CFG-001 to CFG-003). Documented defaults 30, 5 and 15 are
+  // seed data only; a missing row gives CONFIG_MISSING and sign-in fails closed.
+  {
+    key: 'CFG-001',
+    valueType: 'integer',
+    group: 'security',
+    defaultValue: '30',
+    rule: settingsRules.positiveIntegerRule,
+  },
+  {
+    key: 'CFG-002',
+    valueType: 'integer',
+    group: 'security',
+    defaultValue: '5',
+    rule: settingsRules.positiveIntegerRule,
+  },
+  {
+    key: 'CFG-003',
+    valueType: 'integer',
+    group: 'security',
+    defaultValue: '15',
+    rule: settingsRules.positiveIntegerRule,
   },
 ];
 
