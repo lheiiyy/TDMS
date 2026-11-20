@@ -7,13 +7,13 @@ import { setUpTestDatabase, type TestDatabase } from '../test-support/test-datab
 // columns that wait for a foreign key to users (FS-14).
 
 /** Named exceptions (Leo, issue #59): identity ids, not registry IDs. */
-const IDENTITY_TABLES = ['error_log', 'jobs', 'job_schedule'];
-/** Named exception (FS-09, DATA-MODEL ENT-002): no id column; the key is (prefix, year) and the table is SYS. */
-const KEYED_TABLES = ['id_counters'];
+const IDENTITY_TABLES = ['error_log', 'jobs', 'job_schedule', 'sessions'];
+/** Named exceptions: no id column; the key is named here (id_counters, FS-09 ENT-002; roles, FS-14 ENT-025). */
+const KEYED_TABLES: Record<string, string> = { id_counters: 'prefix,year', roles: 'role_code' };
 /** Counter table: UPDATE may only raise last_value; DELETE and TRUNCATE are rejected (migration 0005). */
 const COUNTER_TABLES = ['id_counters'];
 /** Tables that carry row_version: the MUT profile (DATA-MODEL §1.1) plus `jobs`, which is APP-like (plan FS-08) but versioned. */
-const MUT_TABLES = ['files', 'holidays', 'job_schedule', 'jobs', 'lookups'];
+const MUT_TABLES = ['files', 'holidays', 'job_schedule', 'jobs', 'lookups', 'users'];
 /** Append-only tables: UPDATE, DELETE and TRUNCATE are rejected by a trigger. */
 const APPEND_ONLY_TABLES = [
   'audit_log',
@@ -27,9 +27,15 @@ const APPEND_ONLY_TABLES = [
 const INSERT_GUARDS: Record<string, string> = {
   settings_bundle_members: 'settings_bundle_members_insert_guard',
 };
-/** Columns that hold a user id and get a foreign key when users exists (FS-14). */
-const PENDING_FK = [
+/** User-reference columns that got their foreign key to users in FS-14 migration 0007. */
+const RESOLVED_FK = [
   'audit_log.user_id',
+  'sessions.user_id',
+  'users.created_by',
+  'users.updated_by',
+];
+/** Columns that hold a user id and wait for their foreign key to users (later slices). */
+const PENDING_FK = [
   'error_log.user_id',
   'files.created_by',
   'files.updated_by',
@@ -69,13 +75,13 @@ describe('schema lint (integration, real PostgreSQL)', () => {
     const all = await tables();
     expect(all.length).toBeGreaterThan(0);
     for (const t of all) {
-      if (KEYED_TABLES.includes(t)) {
+      if (t in KEYED_TABLES) {
         const pk = await q<{ cols: string }>(
           `select string_agg(a.attname, ',' order by a.attnum) as cols from pg_constraint c
            join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any (c.conkey)
            where c.conrelid = 'public.${t}'::regclass and c.contype = 'p'`,
         );
-        expect({ t, pk: pk[0]!.cols }).toEqual({ t, pk: 'prefix,year' });
+        expect({ t, pk: pk[0]!.cols }).toEqual({ t, pk: KEYED_TABLES[t] });
         continue;
       }
       const idCol = await q<{ data_type: string; is_identity: string }>(
@@ -237,12 +243,21 @@ describe('schema lint (integration, real PostgreSQL)', () => {
       );
       expect({ ref, fk: fk[0]!.n }).toEqual({ ref, fk: 0 });
     }
+    for (const ref of RESOLVED_FK) {
+      const [t, c] = ref.split('.');
+      const fk = await q<{ parent: string }>(
+        `select k.confrelid::regclass::text as parent from pg_constraint k
+         join pg_attribute a on a.attrelid = k.conrelid and a.attnum = any (k.conkey)
+         where k.contype = 'f' and k.conrelid = 'public.${t}'::regclass and a.attname = '${c}'`,
+      );
+      expect({ ref, fk }).toEqual({ ref, fk: [{ parent: 'users' }] });
+    }
     // Any user-reference column not on the list means a table was added without the lint knowing.
     const found = await q<{ r: string }>(
       `select table_name || '.' || column_name as r from information_schema.columns
        where table_schema = 'public' and table_name <> '_meta'
          and (column_name = 'user_id' or column_name like '%\\_by') order by 1`,
     );
-    expect(found.map((x) => x.r)).toEqual([...PENDING_FK].sort());
+    expect(found.map((x) => x.r)).toEqual([...PENDING_FK, ...RESOLVED_FK].sort());
   });
 });
