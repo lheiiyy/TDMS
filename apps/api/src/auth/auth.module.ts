@@ -1,0 +1,19 @@
+import { Module } from '@nestjs/common';
+import { DatabaseModule } from '../database/database.module.js';
+import { SettingsModule } from '../settings/settings.module.js';
+import { AuthService } from './auth.service.js';
+import { Argon2idHasher, PasswordHasher } from './password-hasher.js';
+import { SessionsRepository } from './sessions.repository.js';
+import { UsersRepository } from './users.repository.js';
+
+@Module({
+  imports: [DatabaseModule, SettingsModule],
+  providers: [
+    { provide: PasswordHasher, useClass: Argon2idHasher },
+    UsersRepository,
+    SessionsRepository,
+    AuthService,
+  ],
+  exports: [AuthService, PasswordHasher, UsersRepository],
+})
+export class AuthModule {}

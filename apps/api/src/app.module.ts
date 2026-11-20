@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
+import { AuthModule } from './auth/auth.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { ReadinessRepository } from './database/readiness.repository.js';
 import { HealthController } from './health.controller.js';
@@ -16,6 +17,7 @@ import { WorkingDaysModule } from './working-days/working-days.module.js';
   imports: [
     DatabaseModule,
     SettingsModule,
+    AuthModule,
     LookupsModule,
     HolidaysModule,
     WorkingDaysModule,
