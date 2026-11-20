@@ -74,7 +74,7 @@ Leo's checklist: (1) OK or change the dependency list (decision 1); (2) pick opt
 
 ## Status
 
-- Status: built on 2026-11-18, in review (one PR, Risk: high, Leo's own Merge tap). Merge on hold until npm audit GHSA-7589-6fvf-x4pw (effect via prisma, issue #101) is fixed (the picomatch advisory GHSA-fc5q-39xc-vjpf was closed by D088) and CI is green on the exact head.
+- Status: built on 2026-11-18, in review (one PR, Risk: high, Leo's own Merge tap). The merge holds are cleared (picomatch closed by D088; effect GHSA-7589-6fvf-x4pw overridden to 3.22.5 by D089, #102); the merge waits for CI green on the exact head and Leo's Merge tap.
 - Decisions as approved by Leo (2026-11-18):
   1. Dependency: `@playwright/test` `1.63.0`, exact pin, devDependency of `apps/web` only, recorded in `tools/approved-dependencies.json`. No router, icon or test-library package. `npm view @playwright/test@1.63.0` checked before the install; after it, `npm audit --audit-level=high` shows only GHSA-fc5q-39xc-vjpf (picomatch, high) plus the existing moderate glob and minimatch advisories. The package adds `playwright` and `playwright-core` 1.63.0 to the lockfile.
   2. WebKit and CI: option A. No `.github` change; `npm run e2e -w apps/web` is not part of `npm test`. A follow-up slice adds the Playwright browser install and the e2e step (Chromium and WebKit) to CI after PR #90 merges.
