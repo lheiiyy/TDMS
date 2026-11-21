@@ -22,7 +22,11 @@ const PLAN = read('../../docs/PLAN.md');
 const STATE = read('../../docs/PROJECT-STATE.md');
 const EXCERPT = read('fixtures/state-excerpt.md');
 const KNOWN = ['FS-01', 'FS-14', 'FS-16', 'FS-17', 'FS-30'];
-const OPTS = { builtAt: '2026-11-21T10:00:00.000Z', sha: 'abcdef1234567890', styleHash: 'sha256-x' };
+const OPTS = {
+  builtAt: '2026-11-21T10:00:00.000Z',
+  sha: 'abcdef1234567890',
+  styleHash: 'sha256-x',
+};
 
 const table = (rows) =>
   ['## Slice status', '', '| ID | Status | Note |', '| --- | --- | --- |', ...rows, ''].join('\n');
@@ -70,7 +74,8 @@ test('parseOpenItems: numbered §15 items, struck-through ones skipped, markdown
 });
 
 test('parseOpenItems: stops at the next heading', () => {
-  const md = '## 15. Open items for Leo\n\n1. A\n2. ~~B~~ Done.\n3. C `x`\n\n## 16. Next\n\n1. Not this\n';
+  const md =
+    '## 15. Open items for Leo\n\n1. A\n2. ~~B~~ Done.\n3. C `x`\n\n## 16. Next\n\n1. Not this\n';
   assert.deepEqual(parseOpenItems(md), ['A', 'C x']);
 });
 
@@ -105,9 +110,14 @@ test('buildModel: missing rows are Not started; progress and milestones', () => 
   const plan =
     '### 11.1 A\n\n| ID | Feature | AC | Blocked by | Size | Workflow |\n| --- | --- | --- | --- | --- | --- |\n' +
     '| FS-01 | One | ac | none | S | w |\n| FS-02 | Two | ac | none | S | w |\n' +
-    '### 11.2 B\n\n| FS-03 | Three | ac | FS-02, G-06 | M | w |\n| FS-04 | Four | ac | Leo\'s security OK | M | w |\n\n' +
+    "### 11.2 B\n\n| FS-03 | Three | ac | FS-02, G-06 | M | w |\n| FS-04 | Four | ac | Leo's security OK | M | w |\n\n" +
     '## 12. Milestones\n\n| M | After | What works |\n| --- | --- | --- |\n| M1 | FS-02 | demo |\n';
-  const state = table(['| FS-01 | Done | PR #1 |', '| FS-02 | Blocked | waits on CD-01 |', '| FS-03 | Next | |', '| FS-04 | Next | |']);
+  const state = table([
+    '| FS-01 | Done | PR #1 |',
+    '| FS-02 | Blocked | waits on CD-01 |',
+    '| FS-03 | Next | |',
+    '| FS-04 | Next | |',
+  ]);
   const m = buildModel({ plan, state });
   assert.equal(m.total, 4);
   assert.equal(m.done, 1);
@@ -122,12 +132,17 @@ test('buildModel: missing rows are Not started; progress and milestones', () => 
   assert.equal(m.phases[0].slices[1].milestone, 'M1');
   assert.deepEqual(
     m.needsLeo.map((n) => n.text),
-    ['FS-02 is blocked: waits on CD-01', 'FS-03 waits on: FS-02, G-06', "FS-04 waits on: Leo's security OK"],
+    [
+      'FS-02 is blocked: waits on CD-01',
+      'FS-03 waits on: FS-02, G-06',
+      "FS-04 waits on: Leo's security OK",
+    ],
   );
 });
 
 test('buildModel: a Next row blocked only by other slices is not a Leo item', () => {
-  const plan = '### 11.1 A\n\n| FS-01 | One | ac | none | S | w |\n| FS-02 | Two | ac | FS-01 | S | w |\n';
+  const plan =
+    '### 11.1 A\n\n| FS-01 | One | ac | none | S | w |\n| FS-02 | Two | ac | FS-01 | S | w |\n';
   const m = buildModel({ plan, state: table(['| FS-02 | Next | |']) });
   assert.deepEqual(m.needsLeo, []);
   assert.equal(m.phases[0].slices[0].status, 'Not started');
@@ -138,12 +153,16 @@ test('buildModel: a PLAN with no FS rows fails instead of showing 0%', () => {
 });
 
 test('escapeHtml and plainText', () => {
-  assert.equal(escapeHtml(`<a href="x">'&'</a>`), '&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;');
+  assert.equal(
+    escapeHtml(`<a href="x">'&'</a>`),
+    '&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;',
+  );
   assert.equal(plainText('**Bold** `code` ~~old~~ [link](x.md)'), 'Bold code old link');
 });
 
 test('renderHtml: escapes doc text, shows progress, SHA and time', () => {
-  const plan = '### 11.1 A\n\n| FS-01 | <script>alert(1)</script> | ac | none | S | w |\n| FS-02 | Two | ac | none | S | w |\n';
+  const plan =
+    '### 11.1 A\n\n| FS-01 | <script>alert(1)</script> | ac | none | S | w |\n| FS-02 | Two | ac | none | S | w |\n';
   const m = buildModel({ plan, state: table(['| FS-01 | Done | <img src=x> |']) });
   const html = renderHtml(m, OPTS);
   assert.ok(!html.includes('<script'));
