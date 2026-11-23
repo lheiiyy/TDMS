@@ -1,0 +1,44 @@
+# TDMS-ROADMAP-PAGE: build the read-only roadmap page on every push to main that changes its sources.
+# This workflow only checks that the page builds and keeps a copy as an artifact.
+# It never deploys, pushes or comments, and it uses no stored value: Cloudflare Pages builds and hosts
+# the page itself through its Git integration (tools/roadmap-page/README.md).
+name: Roadmap page
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/PLAN.md
+      - docs/PROJECT-STATE.md
+      - tools/roadmap-page/**
+      - tools/status-dashboard/core.js
+      - .github/workflows/roadmap.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: roadmap-page
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # No npm install: the parser, its tests and the build use Node built-ins only.
+      - run: node --test tools/roadmap-page/core.test.mjs
+      - run: node tools/roadmap-page/build.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: roadmap-page
+          path: dist/roadmap/index.html
+          retention-days: 30
+          if-no-files-found: error
