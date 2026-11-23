@@ -119,22 +119,21 @@ describe('error_log (integration, real PostgreSQL)', () => {
         'content-type': 'application/json',
         authorization: 'Bearer tok-seed',
         'x-request-id': 'trace-int-0002',
+        'x-tdms-csrf': '1',
       },
       body: JSON.stringify({ password: 'P@ssw0rd-seed', token: 'tok-seed', mobile: '09171234567' }),
     });
-    expect(res.status).toBe(500); // AppError is not mapped to an HTTP status before the FS-06 wiring
-    const row = await rowFor('trace-int-0002');
-    expect(row.route).toBe('/probe/invalid');
-    expect(row.code).toBe('VALIDATION');
-    expect(row.message).toBe('Invalid sign-up.');
-    expect(row.payload).toEqual({
-      fields: [
-        { path: 'password', code: null },
-        { path: 'token', code: null },
-        { path: 'mobile', code: null },
-      ],
-    });
-    for (const seed of SEEDS) expect(row.row_text).not.toContain(seed);
+    expect(res.status).toBe(400); // FS-14: a VALIDATION AppError answers 400 with the failure envelope
+    // FS-14: a 400 is not an error_log status (FS-08: 5xx, 401, 403, 409 only), so no row is written
+    // for it. The payload shaping of a VALIDATION error is covered by error-log-entry.spec.ts.
+    await new Promise((r) => setTimeout(r, 200));
+    const rows = await db.prisma.$queryRaw<{ n: number; text: string }[]>`
+      select count(*)::int as n, coalesce(string_agg(row_to_json(e)::text, ' '), '') as text
+      from error_log e where request_id = 'trace-int-0002'`;
+    expect(rows[0]!.n).toBe(0);
+    const all = await db.prisma.$queryRaw<{ text: string }[]>`
+      select coalesce(string_agg(row_to_json(e)::text, ' '), '') as text from error_log e`;
+    for (const seed of SEEDS) expect(all[0]!.text).not.toContain(seed);
   });
 
   it('cuts an AppError message to 500 characters', async () => {

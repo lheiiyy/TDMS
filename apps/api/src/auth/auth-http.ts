@@ -1,0 +1,28 @@
+import { envelope } from '@tdms/shared';
+import { currentRequestId } from '../observability/request-context.js';
+import type { Clock } from '../settings/clock.port.js';
+import type { CurrentSession } from './auth.service.js';
+
+/** The parts of the HTTP request and response the auth layer uses (no framework types needed). */
+export interface AuthRequest {
+  method?: string;
+  headers: Record<string, string | string[] | undefined>;
+  authSession?: CurrentSession;
+}
+
+export interface AuthResponse {
+  setHeader(name: string, value: string): unknown;
+}
+
+export const CSRF_HEADER = 'x-tdms-csrf';
+
+/** The success envelope (API-CONTRACT section 2) for a controller result. */
+export function successEnvelope(data: unknown, clock: Clock): envelope.SuccessEnvelope {
+  const now = clock.now();
+  return envelope.success(data, {
+    requestId: currentRequestId() ?? 'unknown',
+    serverTime: now.toISOString(),
+    serverDate: clock.today(),
+    build: process.env.BUILD_ID ?? 'dev',
+  });
+}

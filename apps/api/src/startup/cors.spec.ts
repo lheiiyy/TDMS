@@ -22,10 +22,10 @@ describe('CORS for WEB_ORIGIN only (FS-04)', () => {
     await app.close();
   });
 
-  it('gives the allowed origin the CORS header, without credentials', async () => {
+  it('gives the allowed origin the CORS header, with the session cookie allowed (FS-14)', async () => {
     const res = await fetch(`${base}/health`, { headers: { Origin: ALLOWED } });
     expect(res.headers.get('access-control-allow-origin')).toBe(ALLOWED);
-    expect(res.headers.get('access-control-allow-credentials')).toBeNull();
+    expect(res.headers.get('access-control-allow-credentials')).toBe('true');
   });
 
   it('gives another origin no CORS header', async () => {
