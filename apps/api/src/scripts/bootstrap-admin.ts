@@ -3,9 +3,8 @@ import { authRules, configRules } from '@tdms/shared';
 import { PasswordHasher, Argon2idHasher } from '../auth/password-hasher.js';
 import { UsersRepository } from '../auth/users.repository.js';
 import { AuditWriter } from '../database/audit.writer.js';
-import { IdCounterRepository } from '../database/id-counter.repository.js';
 import { IdService } from '../database/id.service.js';
-import { PrismaService } from '../database/prisma.service.js';
+import { openDatabase } from '../database/open-database.js';
 import { UnitOfWork } from '../database/unit-of-work.js';
 import { Clock, SystemClock } from '../settings/clock.port.js';
 import { SETTING_DEFINITIONS, SettingRegistry } from '../settings/setting-registry.js';
@@ -122,10 +121,7 @@ export interface CliRuntime {
 
 /** Builds the real services over one database connection. */
 export function createRuntime(databaseUrl: string): CliRuntime {
-  const prisma = new PrismaService(databaseUrl);
-  const uow = new UnitOfWork(prisma);
-  const ids = new IdService(new IdCounterRepository());
-  const audit = new AuditWriter();
+  const { uow, ids, audit, close } = openDatabase(databaseUrl);
   const clock = new SystemClock();
   const settings = new SettingsService(
     uow,
@@ -145,7 +141,7 @@ export function createRuntime(databaseUrl: string): CliRuntime {
       audit,
       ids,
     },
-    close: () => prisma.$disconnect(),
+    close,
   };
 }
 
