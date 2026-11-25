@@ -2,7 +2,12 @@ import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common'
 import { errors } from '@tdms/shared';
 import { Clock } from '../settings/clock.port.js';
 import { PublicAuthEndpoint, SessionOnlyEndpoint } from './auth-endpoint.js';
-import { successEnvelope, type AuthRequest, type AuthResponse } from './auth-http.js';
+import {
+  configuredAppEnv,
+  successEnvelope,
+  type AuthRequest,
+  type AuthResponse,
+} from './auth-http.js';
 import { AuthService, type AuthUser, type CurrentSession } from './auth.service.js';
 import { clearedCookie, cookieSettings, sessionCookie } from './session-cookie.js';
 
@@ -59,7 +64,7 @@ export class AuthController {
   async signIn(@Body() body: unknown, @Res({ passthrough: true }) res: AuthResponse) {
     const { hr_employee_no, password } = textFields(body, ['hr_employee_no', 'password']);
     const result = await this.auth.signIn(hr_employee_no, password);
-    res.setHeader('Set-Cookie', sessionCookie(cookieSettings(process.env.APP_ENV), result.token));
+    res.setHeader('Set-Cookie', sessionCookie(cookieSettings(configuredAppEnv()), result.token));
     return successEnvelope(userBody(result.user), this.clock);
   }
 
@@ -68,7 +73,7 @@ export class AuthController {
   @SessionOnlyEndpoint({ allowWhileMustChange: true })
   async signOut(@Req() req: AuthRequest, @Res({ passthrough: true }) res: AuthResponse) {
     await this.auth.signOut(req.authSession as CurrentSession);
-    res.setHeader('Set-Cookie', clearedCookie(cookieSettings(process.env.APP_ENV)));
+    res.setHeader('Set-Cookie', clearedCookie(cookieSettings(configuredAppEnv())));
     return successEnvelope({ signed_out: true }, this.clock);
   }
 

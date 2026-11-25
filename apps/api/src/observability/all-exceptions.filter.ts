@@ -16,7 +16,7 @@ const log = new JsonLogger();
 
 /**
  * HTTP status of an AppError that is answered with the failure envelope (FS-09 CONFLICT, FS-14 the
- * auth and validation codes). Any other AppError keeps the earlier default handling.
+ * auth, validation and CONFIG_MISSING codes). Any other AppError keeps the earlier default handling.
  */
 const ENVELOPE_STATUS: Readonly<Record<string, number>> = {
   CONFLICT: 409,
@@ -26,6 +26,8 @@ const ENVELOPE_STATUS: Readonly<Record<string, number>> = {
   AUTH_LOCKED: 429,
   FORBIDDEN: 403,
   VALIDATION: 400,
+  // FS-14: a required setting is unset (for example CFG-001 to CFG-003 before the bootstrap). Fails closed.
+  CONFIG_MISSING: 503,
 };
 
 /** Statuses that get an error_log row (FS-08, Leo's proxy decision 2026-11-13). */
