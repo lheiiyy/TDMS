@@ -92,6 +92,7 @@ Not approved items (draft proposals, open questions) are **not** here: see [ISSU
 | D088 | Closes D086: the audit exception for GHSA-fc5q-39xc-vjpf (picomatch) ended on 2026-11-19, before its 2026-12-18 expiry, because the advisory is no longer reported; `tools/audit-exceptions.json` is now an empty allowlist. The script, the CI step and the fail-closed checks stay; D086's rule for future exceptions is unchanged | Decider: Leo, 2026-11-19 (issue #99, FS-04). Ends D086; supersedes none. Context, decision and consequences below |
 | D089 | Override the transitive package `effect` to exactly 3.22.5 (npm `overrides` in the root `package.json`) to clear the production audit advisory GHSA-7589-6fvf-x4pw; the two-week age rule is waived for this one pin; the override is recorded and checked in `tools/approved-dependencies.json` and `npm run check:deps` | Decider: Leo, 2026-11-20 (issue #101, FS-04). Supersedes none; prisma is not changed. Context, decision and removal rule below |
 | D090 | Staging web host: the staging web runs as a Render free static site (`tdms-web-staging`) instead of Cloudflare Pages; API and database unchanged (Render free web service, Neon free). Staging only; the production web host is decided later (FS-40) | Decider: Leo, 2026-11-18 (FS-04, issue #86). Amends D082 (1) for staging only. Context below; steps in [STAGING](STAGING.md) |
+| D091 | CI runs once per PR push: `ci.yml` triggers `push` on `main` only plus `pull_request`, with a concurrency group that cancels superseded `pull_request` runs (never a `main` run); no job or step changes | Decider: Leo, 2026-11-20 (option 1, reduce CI), issue #107 (LOOP-CI-MIN). Context below |
 
 ## D071 · Batch approval per slice (2026-10-16, Leo)
 
@@ -232,11 +233,19 @@ Summary only; see [ADR-0002](adr/0002-stack-choice.md). TypeScript on both sides
 
 **Consequences.** Amends D082 (1) for staging only; the production web host is decided later (FS-40). The code stays host-neutral (a static `dist` folder and one build variable). The web and the API are on different `onrender.com` sites, so the cross-site cookie risk recorded for FS-14 still holds. Steps and rollback: [STAGING](STAGING.md).
 
+## D091 · Reduce CI minutes (2026-11-25, Leo, issue #107, LOOP-CI-MIN)
+
+**Context.** On 2026-11-20 the account had used 1,801 of 2,000 included Actions minutes (90%) with 11 days left in the cycle, and about 1,270 workflow runs that month. `ci.yml` ran on `push` (every branch) and on `pull_request`, so each push to a PR branch ran the full job (about 4 minutes) twice. The Loop fire workflow is about 10 seconds a run and is not the cause.
+
+**Decision.** Triggers are `push` with `branches: [main]` and `pull_request` (no branch filter). A top-level `concurrency` group `ci-${{ github.workflow }}-${{ github.ref }}` has `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`, so a newer push to a PR branch cancels the older run and a `main` run is never cancelled. Every job, step, name and permission is unchanged, including the job name `test`.
+
+**Consequences.** One CI run per PR push (event `pull_request`, on the exact head); `main` still runs CI after every merge. The merge gate in `loop_gh.py` (`checks_on`) reads the check runs of the PR head commit and does not need a separate `push` run, so no gate changed. A hard stop on spending is Leo's own optional step: set a $0 Actions budget in GitHub billing. The minutes cycle resets on December 1.
+
 ## Not in force (not approved; kept out of the record)
 D019 visit "Next action" (on hold) · D051 training memo (proposed) · Audit W14 Admin loses approval rights · "Other activity" log · single employee profile hub.
 
 ## Rules for this file
-New decisions continue from D091. Longer decisions may live in `docs/adr/` and are listed here. Record the date, the decider and the superseded ID. A decision is reopened only by explicit request, a documented contradiction, a technical blocker, or a later decision; the reason is recorded first.
+New decisions continue from D092. Longer decisions may live in `docs/adr/` and are listed here. Record the date, the decider and the superseded ID. A decision is reopened only by explicit request, a documented contradiction, a technical blocker, or a later decision; the reason is recorded first.
 
 ## Older sources superseded by approved decisions (traceability)
 Several purposes per visit → D017 · Plan §6 risk formula → D029 · 5 roles → Handover §3 (7 roles) · Employee ID `EMP-000000` → D024, D049 · Roles-spec "certify = approve" → D067 · Roles-spec promotion Manager/Senior → D031 · Trainee page 14-day/4 equal parts/pass 85 → D043, D052, D054, D055 · repo `TddProjectai/TDMS_Project` and SVMI schema base → D041 · calendar-only planning (D018) → D061.
