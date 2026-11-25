@@ -519,16 +519,18 @@ The envelope (section 2) and the error codes (section 4) are unchanged. Every bo
 | Route | Method in section 5 | Needs | Body in | `data` out | Errors |
 | --- | --- | --- | --- | --- | --- |
 | `POST /api/v1/auth/sign-in` | `auth.signIn` | CSRF header; no session (PUBLIC) | `hr_employee_no`, `password` | `{user{user_id, hr_employee_no, short_name, role_code}, must_change_password}`; sets the cookie | `AUTH_FAILED` 401 (unknown ID, wrong password and deactivated user look the same), `AUTH_LOCKED` 429 with `retry_after`, `VALIDATION` 400, `FORBIDDEN` 403 (CSRF) |
-| `POST /api/v1/auth/sign-out` | `auth.signOut` | CSRF header, session | none | `{signed_out: true}`; clears the cookie | `AUTH_REQUIRED`, `SESSION_EXPIRED` 401 |
+| `POST /api/v1/auth/sign-out` | `auth.signOut` | CSRF header, session | none | `{signed_out: true}`; clears the cookie | `AUTH_REQUIRED`, `SESSION_EXPIRED` 401, `FORBIDDEN` 403 (CSRF) |
 | `GET /api/v1/auth/me` | `auth.me` | session | none | same user block | `AUTH_REQUIRED`, `SESSION_EXPIRED` 401 |
-| `POST /api/v1/auth/change-password` | `auth.changePassword` | CSRF header, session | `current_password`, `new_password` | `{changed: true, must_change_password: false}`; other sessions of the user end | `AUTH_FAILED` 401 (wrong current password, counted like a wrong sign-in), `AUTH_LOCKED` 429, `VALIDATION` 400 (rule FX-002) |
+| `POST /api/v1/auth/change-password` | `auth.changePassword` | CSRF header, session | `current_password`, `new_password` | `{changed: true, must_change_password: false}`; other sessions of the user end | `AUTH_FAILED` 401 (wrong current password, counted like a wrong sign-in), `AUTH_LOCKED` 429, `VALIDATION` 400 (rule FX-002), `FORBIDDEN` 403 (CSRF) |
 
-HTTP status per code: `AUTH_FAILED`, `AUTH_REQUIRED`, `SESSION_EXPIRED` 401; `FORBIDDEN` 403; `VALIDATION` 400; `AUTH_LOCKED` 429; `CONFLICT` 409.
+HTTP status per code: `AUTH_FAILED`, `AUTH_REQUIRED`, `SESSION_EXPIRED` 401; `FORBIDDEN` 403; `VALIDATION` 400; `AUTH_LOCKED` 429; `CONFLICT` 409; `CONFIG_MISSING` 503 (a required setting such as CFG-001 to CFG-003 is not set yet; sign-in fails closed until the first-Admin bootstrap or an Admin sets it).
 
 **Cookie.** Staging and production: `__Host-tdms_session=<token>; Path=/; HttpOnly; SameSite=Lax; Secure` (no `Domain`, no `Max-Age`; the limit is the server-side idle rule CFG-001, checked at the next request). Development and test: `tdms_session`, without `Secure`. The token is 32 random bytes in base64url; only its SHA-256 is stored.
 
 **CSRF.** Every `POST`, `PUT`, `PATCH` and `DELETE`, sign-in included, must send `X-TDMS-CSRF: 1`; when an `Origin` header is present it must equal `WEB_ORIGIN`. Otherwise `FORBIDDEN` and nothing changes. CORS allows `WEB_ORIGIN` only, with credentials, and the headers `Content-Type`, `X-TDMS-CSRF` and `X-Request-Id`. The web client (FS-16) must send `credentials: 'include'` on every call and the CSRF header on every write.
 
-**Forced change.** While `must_change_password` is set, every endpoint except `me`, `change-password` and `sign-out` returns `FORBIDDEN`.
+**Forced change.** While `must_change_password` is set, every endpoint except `me`, `change-password` and `sign-out` returns `FORBIDDEN`. Rule for FS-18: the session check and this gate must be the default for every new route (a route opts out only by an explicit public marker, listed in CLAUDE.md), because today the gate is attached only by `@SessionOnlyEndpoint`.
+
+**Expired session on sign-out (note for FS-16).** `sign-out` with an expired or ended session returns `SESSION_EXPIRED` or `AUTH_REQUIRED` 401 and does not clear the cookie; the web client treats any 401 as signed out and drops its own state.
 
 **Open item for FS-16.** The staging API and web are on two `onrender.com` hosts, which are different sites, so a `SameSite=Lax` cookie is not sent on their cross-site calls; the same-site plan (for example one custom domain) is decided before FS-16.

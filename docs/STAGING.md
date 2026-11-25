@@ -8,25 +8,25 @@ Hosting (D082, amended for staging by D090): API on a Render free web service (S
 
 These are public addresses, not secrets.
 
-| Part | Render name | Address |
-| --- | --- | --- |
-| API | `tdms-api-staging` (Blueprint `tdms-staging`) | `https://tdms-api-staging.onrender.com` (`/health` returns `{"status":"ok"}`) |
-| Web | `tdms-web-staging` (static site) | `https://tdms-web-staging.onrender.com` |
-| Database | Neon project `tdms-staging` | none (reached only through `DATABASE_URL`) |
+| Part     | Render name                                   | Address                                                                       |
+| -------- | --------------------------------------------- | ----------------------------------------------------------------------------- |
+| API      | `tdms-api-staging` (Blueprint `tdms-staging`) | `https://tdms-api-staging.onrender.com` (`/health` returns `{"status":"ok"}`) |
+| Web      | `tdms-web-staging` (static site)              | `https://tdms-web-staging.onrender.com`                                       |
+| Database | Neon project `tdms-staging`                   | none (reached only through `DATABASE_URL`)                                    |
 
 ## Settings
 
 The API reads one list of settings (`API_SETTINGS` in `packages/shared/src/config-rules.ts`). At start the API checks them and stops with exit code 1 if one is missing or wrong; the message names the setting and the reason, never the value.
 
-| Setting | Where it lives | Secret | Rule outside development and test |
-| --- | --- | --- | --- |
-| `APP_ENV` | Render, `tdms-api-staging`, Environment | no | `staging` (`production` is refused until FS-40) |
-| `DATABASE_URL` | Render, `tdms-api-staging`, Environment | yes | `postgresql://`, `sslmode=require`, not `localhost`, host without `-pooler` |
-| `WEB_ORIGIN` | Render, `tdms-api-staging`, Environment | no | `https://` origin with no path, not `localhost`; the only origin CORS allows |
-| `PORT` | set by Render itself; do not add it | no | whole number from 1 to 65535 |
-| `NODE_ENV` | set to `production` in the image (`apps/api/Dockerfile`) | no | `development` or `test` `APP_ENV` is refused under it |
-| `VITE_API_BASE_URL` | Render, `tdms-web-staging`, Environment (read at build time) | no, public | `https://` origin with no path |
-| `NODE_VERSION` | Render, `tdms-web-staging`, Environment | no | `22.12.0` |
+| Setting             | Where it lives                                               | Secret     | Rule outside development and test                                            |
+| ------------------- | ------------------------------------------------------------ | ---------- | ---------------------------------------------------------------------------- |
+| `APP_ENV`           | Render, `tdms-api-staging`, Environment                      | no         | `staging` (`production` is refused until FS-40)                              |
+| `DATABASE_URL`      | Render, `tdms-api-staging`, Environment                      | yes        | `postgresql://`, `sslmode=require`, not `localhost`, host without `-pooler`  |
+| `WEB_ORIGIN`        | Render, `tdms-api-staging`, Environment                      | no         | `https://` origin with no path, not `localhost`; the only origin CORS allows |
+| `PORT`              | set by Render itself; do not add it                          | no         | whole number from 1 to 65535                                                 |
+| `NODE_ENV`          | set to `production` in the image (`apps/api/Dockerfile`)     | no         | `development` or `test` `APP_ENV` is refused under it                        |
+| `VITE_API_BASE_URL` | Render, `tdms-web-staging`, Environment (read at build time) | no, public | `https://` origin with no path                                               |
+| `NODE_VERSION`      | Render, `tdms-web-staging`, Environment                      | no         | `22.12.0`                                                                    |
 
 `render.yaml` lists `APP_ENV`, `DATABASE_URL` and `WEB_ORIGIN` with `sync: false`, so it holds no value; Render asks for them once when the Blueprint is created.
 
@@ -85,6 +85,22 @@ Cloudflare Pages was tried first and failed on every attempt with "Failed: an in
 1. Post the two public addresses on the issue (they are not secrets). Done on #86.
 2. Worked when: both addresses are on the issue and each opens over HTTPS. Stop.
 
+## First Admin on staging (run by Leo only)
+
+FS-14 adds a script that creates the first Admin account. Only Leo runs it. Claude and CI never run it. Staging holds a synthetic Admin only: no real employee data before FS-33.
+
+What it does: creates one user with the role Admin and "must change password" on, writes one audit row (`AUTH.BOOTSTRAP`) and adds the sign-in settings CFG-001 (30), CFG-002 (5) and CFG-003 (15) if they are not set. It prints only the new user ID. It refuses when the database already holds any user, when `CI` is set and when `APP_ENV` is `production`.
+
+Steps:
+
+1. Open `tdms-api-staging` in Render, then Shell. The API settings (`APP_ENV`, `DATABASE_URL`, `WEB_ORIGIN`, `PORT`) are already there.
+2. Run `node apps/api/dist/scripts/bootstrap-admin.js --employee-no 900001 --short-name "Staging Admin"` (from `/app`). Use a made-up Employee ID (digits only), not a real one.
+3. The script asks for the temporary password twice and does not show it. Choose one that has at least 8 characters, with letters and numbers. Never paste it in a chat, an issue or a commit. (Without a terminal, set `BOOTSTRAP_ADMIN_PASSWORD` for that one command only, then remove it.)
+4. The script prints the new user ID, for example `USR-0001`. If it prints a refusal, nothing was saved; read the line and stop.
+5. Sign in with `POST /api/v1/auth/sign-in` (the web screen comes with FS-16), then call `POST /api/v1/auth/change-password`. Until the password is changed, every other endpoint answers `FORBIDDEN`.
+
+Worked when: the script printed one user ID, sign-in works and the temporary password no longer does after the change. To start over on staging, ask Leo's Claude session for a reset plan; do not edit the database by hand.
+
 ## Rollback
 
 - API: in Render, `tdms-api-staging`, Events, pick the previous successful deploy and roll back to it (or Manual Deploy of the previous commit). A rollback is the only manual deploy action.
@@ -94,7 +110,7 @@ Cloudflare Pages was tried first and failed on every attempt with "Failed: an in
 
 ## Known risks and open items
 
-- Cookies (FS-14, FS-16): the web and the API are on different `onrender.com` subdomains. `onrender.com` is a public suffix, so they are different sites and a session cookie set by the API is a third-party cookie that iOS Safari blocks. FS-14 and FS-16 must choose a custom domain or a header token. This slice sets no cookie.
+- Cookies (FS-14, FS-16): the web and the API are on different `onrender.com` subdomains. `onrender.com` is a public suffix, so they are different sites and a session cookie set by the API is a third-party cookie that iOS Safari blocks. FS-14 now sets the session cookie (`SameSite=Lax`, `Secure`, `__Host-` prefix), which a cross-site call does not carry, so sign-in works from the web only when both are on one site. Recommendation: one custom domain with `app` and `api` subdomains. Leo decides before FS-16.
 - TLS mode: the startup rule asks for `sslmode=require`; the `pg` driver warns that `require` will be weaker in `pg` 9. The rule should also accept `sslmode=verify-full` (open item in `docs/PROJECT-STATE.md`).
 - Staging deploys wait for green CI on `main`; see the open items in `docs/PROJECT-STATE.md`.
 - Production hosting is not decided (FS-40).
