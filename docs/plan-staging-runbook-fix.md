@@ -34,4 +34,8 @@ Model plan: build sonnet; review opus (authority document docs/DECISIONS.md, so 
 
 Readiness: repository, labels, CI and merge method are READY; secrets, hosting changes, database changes, browser tests and external APIs are NOT REQUIRED; branch rules are UNVERIFIED (private repo on a free plan, the loop's `merge` is the only gate). Owner checklist: reply `APPROVED`; after the Lead's verdict and the Opus audit, tap Merge yourself.
 
-AWAITING APPROVAL
+APPROVED by lheiiyy on 2026-11-25
+
+## Status
+
+Built on sonnet; tests below.
