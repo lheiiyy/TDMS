@@ -68,4 +68,26 @@ export class UsersRepository {
         row_version = row_version + 1
       where id = ${id}`;
   }
+
+  /**
+   * Locks the whole table against concurrent writes and counts the rows (FS-14 PR 4, the bootstrap).
+   * Two bootstrap runs at once cannot both see an empty table.
+   */
+  async lockAndCount(tx: Transaction): Promise<number> {
+    assertTransaction(tx, 'UsersRepository.lockAndCount');
+    await tx.$executeRawUnsafe('lock table users in exclusive mode');
+    const rows = await tx.$queryRaw<{ n: number }[]>`select count(*)::int as n from users`;
+    return rows[0]?.n ?? 0;
+  }
+
+  /** The first Admin: forced password change on, no creator (there is no user yet). */
+  async insertBootstrapAdmin(
+    tx: Transaction,
+    row: { id: string; hrEmployeeNo: string; shortName: string; passwordHash: string },
+  ): Promise<void> {
+    assertTransaction(tx, 'UsersRepository.insertBootstrapAdmin');
+    await tx.$executeRaw`
+      insert into users (id, hr_employee_no, short_name, role_code, password_hash, must_change_password)
+      values (${row.id}, ${row.hrEmployeeNo}, ${row.shortName}, 'admin', ${row.passwordHash}, true)`;
+  }
 }
