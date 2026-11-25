@@ -91,6 +91,78 @@ FS-14 adds a script that creates the first Admin account. Only Leo runs it. Clau
 
 What it does: creates one user with the role Admin and "must change password" on, writes one audit row (`AUTH.BOOTSTRAP`) and adds the sign-in settings CFG-001 (30), CFG-002 (5) and CFG-003 (15) if they are not set. It prints only the new user ID. It refuses when the database already holds any user, when `CI` is set and when `APP_ENV` is `production`.
 
+Render free web services have no Shell and no one-off jobs, so Leo runs the script on his own computer against the staging database. Nothing is written to a file in the repository.
+
+Steps:
+
+1. On your computer, with Node 22 and a clone of the repository, run `npm ci`, then `npm run build -w @tdms/api`.
+2. In a terminal, set these variables for the one command only. Never put them in a file in the repository, a chat, an issue or a commit:
+   - `APP_ENV=staging`
+   - `DATABASE_URL=<the Neon staging connection string>` from the Neon dashboard. Use the direct, non-pooled host with `sslmode=require` (the same rule as the API).
+   - `WEB_ORIGIN=https://tdms-web-staging.onrender.com`
+   - `CI` must not be set.
+3. Run `node apps/api/dist/scripts/bootstrap-admin.js --employee-no <made-up digits> --short-name "<name>"`. Use a made-up Employee ID (digits only), not a real one.
+4. The script asks for the temporary password twice and does not show it. Choose one that has at least 8 characters, with letters and numbers. Never paste it in a chat, an issue or a commit.
+5. The script prints the new user ID, for example `USR-0001`. Note it. If it prints a refusal, nothing was saved; read the line, see the list below and stop.
+6. Sign in with `POST /api/v1/auth/sign-in` (the web screen comes with FS-16), then call `POST /api/v1/auth/change-password`. Until the password is changed, every other endpoint answers `FORBIDDEN`.
+
+Notes:
+
+- The Neon free database wakes slowly: the first connection can take several seconds.
+- Migrations ran at the last staging deploy (the API applies them at start). The script needs migration 0007. If it is missing, the script prints only the generic line below. The usual cause is a database that has not been migrated, so first check that the last staging deploy succeeded, then run the script again.
+- Render's paid Shell is another way to run the script. It costs money, so it is Leo's decision. This runbook does not need it.
+- The first Admin is needed only from FS-16.
+
+Messages the script can print (nothing is saved after any of them):
+
+- `Refused: the database already holds a user.` A user already exists; the bootstrap only creates the first one.
+- `Refused: no password. Set BOOTSTRAP_ADMIN_PASSWORD, or run in a terminal to be asked for it.` There is no terminal to type the password in.
+- `Refused: the two passwords did not match.` The two typed passwords differ; run it again.
+- `Refused: the bootstrap does not run in CI.` The `CI` variable is set; unset it.
+- `Refused: configuration is missing or invalid.` followed by problem lines: a variable in step 2 is missing or wrong.
+- `Bootstrap failed (<error name>). Nothing was saved.` A generic failure, for example a database that cannot be reached or has not been migrated (see the notes).
+
+Worked when: you hold a connection string whose host has no `-pooler` and ends with `sslmode=require`. Stop.
+
+### L2 Render API
+
+1. Render: connect GitHub and allow this repository.
+2. After connecting GitHub, Render opens the "new web service" page by default. Go back and use New > Blueprint instead.
+3. If an old service named `tdms-api-staging` exists, delete it first.
+4. Pick this repository. Type the Blueprint name `tdms-staging`. Render reads the service from `render.yaml`.
+5. `DATABASE_URL`: paste the string from L1.
+6. `APP_ENV`: `staging`.
+7. `WEB_ORIGIN`: a placeholder `https://` origin until L4.
+8. Worked when: the deploy log shows the migrations applied and `https://tdms-api-staging.onrender.com/health` returns `{"status":"ok"}`. Stop.
+
+### L3 Web static site
+
+1. Render: New > Static Site, this repository, name `tdms-web-staging`, branch `main`.
+2. Build command: `npm ci && npm run build -w packages/shared && npm run build -w apps/web`
+3. Publish directory: `apps/web/dist`
+4. Environment: `NODE_VERSION` = `22.12.0`; `VITE_API_BASE_URL` = the API address from the table above.
+5. Settings > Build & Deploy > Auto-Deploy: After CI Checks Pass. (Added after the review on 2026-11-18; Leo sets it by hand.)
+6. Worked when: `https://tdms-web-staging.onrender.com` shows the web page over HTTPS and Auto-Deploy shows "After CI Checks Pass". Stop.
+
+Cloudflare Pages was tried first and failed on every attempt with "Failed: an internal error occurred" before the build started; see D090.
+
+### L4 Allowed web origin
+
+1. Render, `tdms-api-staging`, Environment: set `WEB_ORIGIN` to the web address from the table above.
+2. Save; Render redeploys the API.
+3. Worked when: the redeploy is live and `/health` still returns `{"status":"ok"}`. Stop.
+
+### L5 Report
+
+1. Post the two public addresses on the issue (they are not secrets). Done on #86.
+2. Worked when: both addresses are on the issue and each opens over HTTPS. Stop.
+
+## First Admin on staging (run by Leo only)
+
+FS-14 adds a script that creates the first Admin account. Only Leo runs it. Claude and CI never run it. Staging holds a synthetic Admin only: no real employee data before FS-33.
+
+What it does: creates one user with the role Admin and "must change password" on, writes one audit row (`AUTH.BOOTSTRAP`) and adds the sign-in settings CFG-001 (30), CFG-002 (5) and CFG-003 (15) if they are not set. It prints only the new user ID. It refuses when the database already holds any user, when `CI` is set and when `APP_ENV` is `production`.
+
 Steps:
 
 1. Open `tdms-api-staging` in Render, then Shell. The API settings (`APP_ENV`, `DATABASE_URL`, `WEB_ORIGIN`, `PORT`) are already there.
