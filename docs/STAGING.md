@@ -95,13 +95,32 @@ Render free web services have no Shell and no one-off jobs, so Leo runs the scri
 
 Steps:
 
-1. On your computer, with Node 22 and a clone of the repository, run `npm ci`, then `npm run build -w @tdms/api`.
-2. In a terminal, set these variables for the one command only. Never put them in a file in the repository, a chat, an issue or a commit:
-   - `APP_ENV=staging`
-   - `DATABASE_URL=<the Neon staging connection string>` from the Neon dashboard. Use the direct, non-pooled host with `sslmode=require` (the same rule as the API).
-   - `WEB_ORIGIN=https://tdms-web-staging.onrender.com`
-   - `CI` must not be set.
-3. Run `node apps/api/dist/scripts/bootstrap-admin.js --employee-no <made-up digits> --short-name "<name>"`. Use a made-up Employee ID (digits only), not a real one.
+1. On your computer, with Node 22 and a clone of the repository, run these three commands in order. The API imports the shared package from its built files, so the shared package must be built first:
+   ```
+   npm ci
+   npm run build -w @tdms/shared
+   npm run build -w @tdms/api
+   ```
+2. Set these variables for the one run only. Never put them in a file in the repository, a chat, an issue or a commit. `CI` must not be set. `DATABASE_URL` is the Neon staging connection string from the Neon dashboard; use the direct, non-pooled host with `sslmode=require` (the same rule as the API).
+3. Run the script with a made-up Employee ID (digits only), not a real one. Use the block that matches your terminal; placeholders only, replace them on your own computer.
+
+   macOS or Linux (bash):
+   ```
+   APP_ENV=staging DATABASE_URL='<neon staging connection string>' WEB_ORIGIN='https://tdms-web-staging.onrender.com' node apps/api/dist/scripts/bootstrap-admin.js --employee-no <made-up digits> --short-name "<name>"
+   ```
+
+   Windows PowerShell:
+   ```
+   $env:APP_ENV = 'staging'
+   $env:DATABASE_URL = '<neon staging connection string>'
+   $env:WEB_ORIGIN = 'https://tdms-web-staging.onrender.com'
+   node apps/api/dist/scripts/bootstrap-admin.js --employee-no <made-up digits> --short-name "<name>"
+   Remove-Item Env:DATABASE_URL
+   Remove-Item Env:APP_ENV
+   Remove-Item Env:WEB_ORIGIN
+   ```
+
+   Close the terminal afterwards. Do not save the connection string in a file or in the shell history file if it can be avoided.
 4. The script asks for the temporary password twice and does not show it. Choose one that has at least 8 characters, with letters and numbers. Never paste it in a chat, an issue or a commit.
 5. The script prints the new user ID, for example `USR-0001`. Note it. If it prints a refusal, nothing was saved; read the line, see the list below and stop.
 6. Sign in with `POST /api/v1/auth/sign-in` (the web screen comes with FS-16), then call `POST /api/v1/auth/change-password`. Until the password is changed, every other endpoint answers `FORBIDDEN`.
@@ -113,7 +132,7 @@ Notes:
 - Render's paid Shell is another way to run the script. It costs money, so it is Leo's decision. This runbook does not need it.
 - The first Admin is needed only from FS-16.
 
-Messages the script can print (nothing is saved after any of them):
+Main messages the script can print (nothing is saved after any of them):
 
 - `Refused: the database already holds a user.` A user already exists; the bootstrap only creates the first one.
 - `Refused: no password. Set BOOTSTRAP_ADMIN_PASSWORD, or run in a terminal to be asked for it.` There is no terminal to type the password in.
