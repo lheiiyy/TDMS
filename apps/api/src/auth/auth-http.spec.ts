@@ -68,6 +68,16 @@ describe('CsrfGuard (plan decision 3, option A)', () => {
     ).toBe(true);
     expect(guard.canActivate(ctx('POST', { 'x-tdms-csrf': '1' }))).toBe(true);
   });
+  it('reads WEB_ORIGIN trimmed, like CORS: a stray space does not refuse the real origin', () => {
+    process.env.WEB_ORIGIN = ' https://web.example.test ';
+    expect(
+      guard.canActivate(ctx('POST', { 'x-tdms-csrf': '1', origin: 'https://web.example.test' })),
+    ).toBe(true);
+    expect(() =>
+      guard.canActivate(ctx('POST', { 'x-tdms-csrf': '1', origin: 'https://evil.example.test' })),
+    ).toThrow();
+    process.env.WEB_ORIGIN = 'https://web.example.test';
+  });
 });
 
 describe('PERM placeholders on the four auth routes', () => {

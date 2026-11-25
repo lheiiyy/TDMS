@@ -2,7 +2,7 @@ import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/com
 import { Reflector } from '@nestjs/core';
 import { errors } from '@tdms/shared';
 import { AUTH_ENDPOINT_KEY, type AuthEndpointMeta } from './auth-endpoint-meta.js';
-import type { AuthRequest } from './auth-http.js';
+import { configuredAppEnv, type AuthRequest } from './auth-http.js';
 import { AuthService } from './auth.service.js';
 import { cookieSettings, readCookie } from './session-cookie.js';
 
@@ -24,7 +24,7 @@ export class SessionGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
-    const token = readCookie(req.headers.cookie, cookieSettings(process.env.APP_ENV).name);
+    const token = readCookie(req.headers.cookie, cookieSettings(configuredAppEnv()).name);
     const session = await this.auth.getSession(token);
     if (session.user.mustChangePassword && meta?.allowWhileMustChange !== true)
       throw errors.forbidden('The password must be changed first.');

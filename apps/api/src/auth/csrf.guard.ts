@@ -1,6 +1,6 @@
 import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/common';
 import { errors } from '@tdms/shared';
-import { CSRF_HEADER, type AuthRequest } from './auth-http.js';
+import { CSRF_HEADER, configuredWebOrigin, type AuthRequest } from './auth-http.js';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -18,7 +18,7 @@ export class CsrfGuard implements CanActivate {
     if (SAFE_METHODS.has(method)) return true;
     if (req.headers[CSRF_HEADER] !== '1') throw errors.forbidden('The request was refused.');
     const origin = req.headers.origin;
-    if (origin !== undefined && origin !== process.env.WEB_ORIGIN)
+    if (origin !== undefined && origin !== configuredWebOrigin())
       throw errors.forbidden('The request was refused.');
     return true;
   }

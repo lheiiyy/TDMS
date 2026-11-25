@@ -16,6 +16,13 @@ export interface AuthResponse {
 
 export const CSRF_HEADER = 'x-tdms-csrf';
 
+/**
+ * WEB_ORIGIN and APP_ENV as the startup check read them: trimmed (FS-04 `validateConfig` trims). The
+ * guards, the cookie and CORS must all see the same value, so a stray space cannot split them.
+ */
+export const configuredWebOrigin = (): string => (process.env.WEB_ORIGIN ?? '').trim();
+export const configuredAppEnv = (): string => (process.env.APP_ENV ?? '').trim();
+
 /** The success envelope (API-CONTRACT section 2) for a controller result. */
 export function successEnvelope(data: unknown, clock: Clock): envelope.SuccessEnvelope {
   const now = clock.now();
