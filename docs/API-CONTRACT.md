@@ -107,7 +107,7 @@ If `google.script.run` itself fails (network loss, 6-minute limit), the client r
 | `CONFLICT` | `row_version` mismatch, or VER head ≠ `supersedes_id`; `current` returned | after reload | "Changed by X, reload" |
 | `LOCKED` | Closed month or closed record; `rule_id` | no | Explain lock; offer the note path (WF-006) |
 | `BLOCKED_BY_RULE` | A business rule or state machine refuses the action; `rule_id` | no | Show rule text |
-| `CONFIG_MISSING` | A required setting is still REQUIRES DECISION / unset (CONFIGURATION R14) | no | "Needs setup (Admin)" |
+| `CONFIG_MISSING` | A required setting is still REQUIRES DECISION / unset (CONFIGURATION R14); HTTP 503 with the failure envelope; fails closed | no | "Needs setup (Admin)" |
 | `BUSY` | Script lock wait timed out; `retry_after` | reads yes; writes after user confirms | "Try again" |
 | `QUOTA` | An Apps Script service quota was hit | later | "Try again shortly" |
 | `EXTERNAL` | Mail, Drive or AI call failed; the business write is not lost (queued) | automatic | Show job status |

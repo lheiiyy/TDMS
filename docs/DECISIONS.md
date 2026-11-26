@@ -239,7 +239,7 @@ Summary only; see [ADR-0002](adr/0002-stack-choice.md). TypeScript on both sides
 
 **Decision.** Triggers are `push` with `branches: [main]` and `pull_request` (no branch filter). A top-level `concurrency` group `ci-${{ github.workflow }}-${{ github.ref }}` has `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`, so a newer push to a PR branch cancels the older run and a `main` run is never cancelled. Every job, step, name and permission is unchanged, including the job name `test`.
 
-**Consequences.** One CI run per PR push (event `pull_request`, on the exact head); `main` still runs CI after every merge. The merge gate in `loop_gh.py` (`checks_on`) reads the check runs of the PR head commit and does not need a separate `push` run, so no gate changed. A hard stop on spending is Leo's own optional step: set a $0 Actions budget in GitHub billing. The minutes cycle resets on December 1.
+**Consequences.** One CI run per PR push (event `pull_request`, on the exact head); `main` still runs CI after every merge. A running `main` CI is never cancelled. GitHub keeps only one pending run per concurrency group, so the middle one of several quick pushes to `main` can be replaced by the newest. The merge gate in `loop_gh.py` (`checks_on`) reads the check runs of the PR head commit and does not need a separate `push` run, so no gate changed. A hard stop on spending is Leo's own optional step: set a $0 Actions budget in GitHub billing. The minutes cycle resets on December 1.
 
 ## Not in force (not approved; kept out of the record)
 D019 visit "Next action" (on hold) · D051 training memo (proposed) · Audit W14 Admin loses approval rights · "Other activity" log · single employee profile hub.
