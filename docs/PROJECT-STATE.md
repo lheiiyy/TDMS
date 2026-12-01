@@ -23,7 +23,7 @@
 | FS-13 | Done    | PR #92                                                                                     |
 | FS-14 | Done    | PRs #105, #106, #108 and the bootstrap PR (PR 4 of 4)                                      |
 | FS-15 | Done    | PR #94; CI e2e step (Chromium and WebKit) is a follow-up                                   |
-| FS-16 | Built   | Issue #114, in review (Risk: high, Leo's Merge tap); Leo's staging test steps in STAGING |
+| FS-16 | In progress | Issue #114, PR in review (Risk: high, Leo's Merge tap); Leo's staging test steps in STAGING |
 | FS-17 | Blocked | Email provider and sender address (CD-01, PLAN §15 item 4)                                 |
 
 **Phase:** PH-0 Repository and environments. TDMS-0-001, 0-002 (tooling) and 0-003 merged. TDMS-0-004 (live shell), email configurability (CFG-107, ARC-13), the Windows deploy fix and the G-08 spelling are merged. Slice 0-005 (spikes S-06 and S-08) is done: results recorded 2026-10-15 in [spikes/S-06-S-08](spikes/S-06-S-08.md) and the test web app deployment archived. Slice 0-011 (spike S-09): **done 2026-10-19, T1 to T14 recorded** ([spikes/S-09](spikes/S-09.md)). Slice 0-006 (spikes S-01 and S-05): **S-01 done, S-05 Android done, iOS open** (results recorded 2026-10-15 in [spikes/S-01-S-05](spikes/S-01-S-05.md); the iPhone could not be used). The Apps Script projects (dev, test, live) and their Script Properties exist ([runbook](../archive/apps-script/runbooks/dev-environment.md)). Roadmap: [ROADMAP](ROADMAP.md) v1.0.
