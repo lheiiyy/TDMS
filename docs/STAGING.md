@@ -143,6 +143,21 @@ Main messages the script can print (nothing is saved after any of them):
 
 Worked when: the script printed one user ID, sign-in works and the temporary password no longer does after the change. To start over on staging, ask Leo's Claude session for a reset plan; do not edit the database by hand.
 
+## FS-16 web sign-in: Leo's steps and test checklist
+
+Do this after the FS-16 PR is merged and the staging web has redeployed.
+
+1. Render, `tdms-web-staging`, Environment: set `VITE_API_BASE_URL` to `https://tdms-web-staging.onrender.com` (the web's own address, not the API address). Confirm the rewrite rule `/api/*` to `https://tdms-api-staging.onrender.com/api/*` (Redirects/Rewrites tab, action Rewrite). Save and redeploy; a Vite build variable is read at build time.
+2. Run the first-Admin bootstrap on your own computer (section "First Admin on staging" above). Use a synthetic Employee ID and a temporary password you type yourself; never put them in chat, git or a log.
+3. On a phone, a tablet and a desktop, open `https://tdms-web-staging.onrender.com` and check:
+   - Sign in with the synthetic ID and the temporary password: the change-password screen is the only screen shown.
+   - Change the password (a wrong current password shows the same message as a wrong sign-in; a weak new password shows the rule).
+   - The shell appears with the short name and a Sign out button; reload the page: you stay signed in.
+   - Sign out: the sign-in screen returns; reload: still signed out.
+   - Wrong password: "The Employee ID or password is not correct." Repeat until paused: "Too many attempts. Try again in N minutes."
+   - No sideways scrolling at any width; buttons are easy to tap.
+4. If the page returns to sign-in right after a successful sign-in, the browser did not keep the session: stop and report BLOCKED.
+
 ## Rollback
 
 - API: in Render, `tdms-api-staging`, Events, pick the previous successful deploy and roll back to it (or Manual Deploy of the previous commit). A rollback is the only manual deploy action.
@@ -152,7 +167,7 @@ Worked when: the script printed one user ID, sign-in works and the temporary pas
 
 ## Known risks and open items
 
-- Cookies (FS-14, FS-16): the web and the API are on different `onrender.com` subdomains. `onrender.com` is a public suffix, so they are different sites and a session cookie set by the API is a third-party cookie that iOS Safari blocks. FS-14 now sets the session cookie (`SameSite=Lax`, `Secure`, `__Host-` prefix), which a cross-site call does not carry, so sign-in works from the web only when both are on one site. Recommendation: one custom domain with `app` and `api` subdomains. Leo decides before FS-16.
+- Cookies (FS-14, FS-16, D092): staging is same-origin through the Render rewrite `/api/*` on `tdms-web-staging`. That the session cookie passes through the proxy is proven only by the FS-16 checklist above; if it fails, stop and report BLOCKED (the custom domain option is Leo's cost decision).
 - TLS mode: the startup rule asks for `sslmode=require`; the `pg` driver warns that `require` will be weaker in `pg` 9. The rule should also accept `sslmode=verify-full` (open item in `docs/PROJECT-STATE.md`).
 - Staging deploys wait for green CI on `main`; see the open items in `docs/PROJECT-STATE.md`.
 - Production hosting is not decided (FS-40).
