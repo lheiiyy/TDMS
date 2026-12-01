@@ -241,11 +241,19 @@ Summary only; see [ADR-0002](adr/0002-stack-choice.md). TypeScript on both sides
 
 **Consequences.** One CI run per PR push (event `pull_request`, on the exact head); `main` still runs CI after every merge. A running `main` CI is never cancelled. GitHub keeps only one pending run per concurrency group, so the middle one of several quick pushes to `main` can be replaced by the newest. The merge gate in `loop_gh.py` (`checks_on`) reads the check runs of the PR head commit and does not need a separate `push` run, so no gate changed. A hard stop on spending is Leo's own optional step: set a $0 Actions budget in GitHub billing. The minutes cycle resets on December 1.
 
+## D092 · Staging is same-origin through a Render rewrite (2026-11-26, Leo, issue #114, FS-16)
+
+**Context.** The staging web and API are on two `onrender.com` hosts, which are different sites, so the `SameSite=Lax` session cookie would not be sent on cross-site calls (D090).
+
+**Decision.** The web static site `tdms-web-staging` has a Render rewrite `/api/*` to `https://tdms-api-staging.onrender.com/api/*`. The browser sees one origin. `VITE_API_BASE_URL` on the web service is the web staging origin (`https://tdms-web-staging.onrender.com`); the API's `WEB_ORIGIN` stays that same URL so the CSRF Origin check passes. No change to the API or to the base-URL rules in `apps/web/src/api-base.ts`.
+
+**Consequences.** Not yet proven in a browser: that Set-Cookie and Cookie pass through the proxy; Leo proves it with the FS-16 checklist in STAGING. If it fails, FS-16 stops as BLOCKED and the fallback, a custom domain, is Leo's cost decision. Production hosting stays open (FS-40).
+
 ## Not in force (not approved; kept out of the record)
 D019 visit "Next action" (on hold) · D051 training memo (proposed) · Audit W14 Admin loses approval rights · "Other activity" log · single employee profile hub.
 
 ## Rules for this file
-New decisions continue from D092. Longer decisions may live in `docs/adr/` and are listed here. Record the date, the decider and the superseded ID. A decision is reopened only by explicit request, a documented contradiction, a technical blocker, or a later decision; the reason is recorded first.
+New decisions continue from D093. Longer decisions may live in `docs/adr/` and are listed here. Record the date, the decider and the superseded ID. A decision is reopened only by explicit request, a documented contradiction, a technical blocker, or a later decision; the reason is recorded first.
 
 ## Older sources superseded by approved decisions (traceability)
 Several purposes per visit → D017 · Plan §6 risk formula → D029 · 5 roles → Handover §3 (7 roles) · Employee ID `EMP-000000` → D024, D049 · Roles-spec "certify = approve" → D067 · Roles-spec promotion Manager/Senior → D031 · Trainee page 14-day/4 equal parts/pass 85 → D043, D052, D054, D055 · repo `TddProjectai/TDMS_Project` and SVMI schema base → D041 · calendar-only planning (D018) → D061.

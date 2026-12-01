@@ -1,8 +1,9 @@
+import { AccountControls, type Account } from './AccountControls';
 import { NavLink } from './NavLink';
 import { NAV_GROUPS, type NavItem } from './nav';
 
 /** Desktop navigation (1024 px and up): every item, under its group heading. */
-export function Sidebar({ active }: { active: NavItem }) {
+export function Sidebar({ active, account }: { active: NavItem; account?: Account }) {
   return (
     <nav
       aria-label="Main navigation"
@@ -27,6 +28,11 @@ export function Sidebar({ active }: { active: NavItem }) {
           </ul>
         </section>
       ))}
+      {account && (
+        <div className="mt-auto border-t border-line px-3 pt-3">
+          <AccountControls account={account} />
+        </div>
+      )}
     </nav>
   );
 }

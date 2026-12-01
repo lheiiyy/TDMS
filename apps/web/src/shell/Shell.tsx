@@ -1,5 +1,6 @@
 import type { MouseEvent } from 'react';
 import { PlaceholderPage } from '../pages/PlaceholderPage';
+import { AccountControls, type Account } from './AccountControls';
 import { BottomBar } from './BottomBar';
 import { findItem } from './nav';
 import { Rail } from './Rail';
@@ -15,9 +16,10 @@ function skipToMain(event: MouseEvent<HTMLAnchorElement>) {
 
 /**
  * The responsive shell: sidebar on a desktop (lg), rail on a tablet (md), bottom bar on a phone.
- * Mock navigation only; no data, no API call, no permission logic (FS-18 adds permissions).
+ * Mock navigation only; no data, no permission logic (FS-18 adds permissions). The account block
+ * (FS-16) shows the signed-in short name and the Sign out button.
  */
-export function Shell({ path }: { path: string }) {
+export function Shell({ path, account }: { path: string; account?: Account }) {
   const active = findItem(path);
   return (
     <div className="min-h-dvh bg-canvas text-ink md:flex">
@@ -28,11 +30,12 @@ export function Shell({ path }: { path: string }) {
       >
         Skip to main content
       </a>
-      <Sidebar active={active} />
+      <Sidebar active={active} account={account} />
       <Rail active={active} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex min-h-touch items-center border-b border-line px-4 lg:hidden">
+        <header className="flex min-h-touch items-center justify-between gap-2 border-b border-line px-4 lg:hidden">
           <p className="text-lg font-semibold">TDMS</p>
+          {account && <AccountControls account={account} />}
         </header>
         <main
           id={MAIN_ID}
