@@ -3,11 +3,10 @@ import { renderToString } from 'react-dom/server';
 import { App } from './App';
 
 describe('App', () => {
-  it('renders the shell on the Dashboard by default', () => {
+  it('starts in the loading state: no shell and no sign-in form until GET /auth/me answers', () => {
     const html = renderToString(<App />);
-    expect(html).toContain('TDMS');
-    expect(html).toContain('Skip to main content');
-    expect(html).toMatch(/<h1[^>]*>Dashboard<\/h1>/);
-    expect(html).toContain('This module is not built yet.');
+    expect(html).toContain('Loading');
+    expect(html).not.toContain('Skip to main content');
+    expect(html).not.toContain('type="password"');
   });
 });
