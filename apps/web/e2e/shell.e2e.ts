@@ -1,4 +1,5 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import type { Locator, Page } from '@playwright/test';
 
 // FS-15 acceptance: usable at 360, 768 and 1280 px; focus visible; no horizontal scroll;
 // touch targets at least 44 by 44 px; screenshots.
