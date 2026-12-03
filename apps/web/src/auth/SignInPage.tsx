@@ -1,21 +1,28 @@
 import { useState, type FormEvent } from 'react';
+import { STARTING_MESSAGE } from './errors';
 import { PasswordField, PRIMARY_BUTTON, TextField } from './fields';
+import { useSlowAfter } from './useSlowAfter';
 
 /**
  * The sign-in screen. The same message shows for a wrong ID and a wrong password (the API gives one
  * code). The password stays in this form's state only and is cleared after every attempt.
+ * FS-16-FIX: a sign-in that is still pending after the delay says the server is starting.
+ * `startingDelayMs` is for tests only (default STARTING_MESSAGE_DELAY_MS).
  */
 export function SignInPage({
   notice,
   onSignIn,
+  startingDelayMs,
 }: {
   notice?: string;
   onSignIn: (employeeNo: string, password: string) => Promise<string | undefined>;
+  startingDelayMs?: number;
 }) {
   const [employeeNo, setEmployeeNo] = useState('');
   const [password, setPassword] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
+  const slow = useSlowAfter(pending, startingDelayMs);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -72,6 +79,9 @@ export function SignInPage({
         <button type="submit" disabled={pending} className={PRIMARY_BUTTON}>
           {pending ? 'Signing in' : 'Sign in'}
         </button>
+        <p role="status" aria-live="polite" className="text-sm text-ink-muted">
+          {slow ? STARTING_MESSAGE : ''}
+        </p>
       </form>
     </main>
   );

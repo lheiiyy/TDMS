@@ -3,26 +3,33 @@ import { renderToString } from 'react-dom/server';
 import { AuthGate } from './AuthGate';
 import { ChangePasswordPage } from './ChangePasswordPage';
 import { SignInPage } from './SignInPage';
+import { Shell } from '../shell/Shell';
+import { startSlowTimer } from './useSlowAfter';
+import type { Timers } from './client';
 import { AuthContext, type AuthApi } from './useAuth';
 import type { SessionState } from './session';
 
 const user = { user_id: 'USR-1', hr_employee_no: '1001', short_name: 'Ana', role_code: 'ADMIN' };
 const noop = () => Promise.resolve(undefined);
 
-function gate(state: SessionState): string {
+function gate(state: SessionState, startingDelayMs?: number): string {
   const api: AuthApi = {
     state,
     signIn: noop,
     changePassword: () => Promise.resolve({ ok: true }),
-    signOut: () => Promise.resolve(),
+    signOut: noop,
+    retry: () => undefined,
     reportError: () => undefined,
   };
   return renderToString(
     <AuthContext.Provider value={api}>
-      <AuthGate path="#/dashboard" />
+      <AuthGate path="#/dashboard" startingDelayMs={startingDelayMs} />
     </AuthContext.Provider>,
   );
 }
+
+const STARTING = 'The server is starting. This can take up to a minute.';
+const POLITE_STATUS = /role="status" aria-live="polite"|aria-live="polite" role="status"/;
 
 /** Every <input> id has a <label for>. */
 function expectLabelled(html: string) {
@@ -57,6 +64,88 @@ describe('AuthGate', () => {
   });
 });
 
+describe('AuthGate: slow start and unreachable (FS-16-FIX)', () => {
+  it('shows only "Loading" first, in a polite status region', () => {
+    const html = gate({ status: 'loading' });
+    expect(html).toMatch(POLITE_STATUS);
+    expect(html).toContain('Loading');
+    expect(html).not.toContain(STARTING);
+  });
+  it('adds the starting message inside the same region once the delay has passed', () => {
+    const html = gate({ status: 'loading' }, 0);
+    expect(html).toMatch(
+      /aria-live="polite"[^>]*>(?:(?!<\/div>).)*Loading(?:(?!<\/div>).)*The server is starting/,
+    );
+  });
+  it('shows the retry screen with the exact text and a 44 px Try again button', () => {
+    const html = gate({ status: 'unreachable' });
+    expect(html).toContain('The server could not be reached. Try again in a moment.');
+    expect(html).toMatch(/<p role="alert"[^>]*>The server could not be reached/);
+    const button = html.match(/<button[^>]*>Try again<\/button>/)?.[0] ?? '';
+    expect(button).toContain('type="button"');
+    expect(button).toMatch(/\bmin-h-touch\b/);
+    expect(button).toMatch(/\bmin-w-touch\b/);
+    expect(html).not.toContain('Skip to main content');
+    expect(html).not.toContain('Sign in');
+    expect(html).not.toContain('Loading');
+  });
+});
+
+describe('startSlowTimer', () => {
+  function fakeTimers() {
+    const pending = new Map<number, { handler: () => void; ms: number }>();
+    let next = 1;
+    const timers: Timers = {
+      setTimeout: (handler, ms) => {
+        pending.set(next, { handler, ms });
+        return next++;
+      },
+      clearTimeout: (id) => {
+        pending.delete(id as number);
+      },
+    };
+    return { timers, pending };
+  }
+
+  it('marks the wait slow only after the 5 s delay, and not after a cancel', () => {
+    const clock = fakeTimers();
+    let slow = false;
+    startSlowTimer(
+      5_000,
+      () => {
+        slow = true;
+      },
+      clock.timers,
+    );
+    expect(slow).toBe(false);
+    expect([...clock.pending.values()].map((t) => t.ms)).toEqual([5_000]);
+    for (const timer of clock.pending.values()) timer.handler();
+    expect(slow).toBe(true);
+
+    const other = fakeTimers();
+    let late = false;
+    const cancel = startSlowTimer(
+      5_000,
+      () => {
+        late = true;
+      },
+      other.timers,
+    );
+    cancel();
+    expect(other.pending.size).toBe(0);
+    expect(late).toBe(false);
+  });
+});
+
+describe('write messages in the shell (FS-16-FIX)', () => {
+  it('has an alert line for a sign-out message when signed in', () => {
+    const html = renderToString(
+      <Shell path="#/dashboard" account={{ shortName: 'Ana', onSignOut: noop }} />,
+    );
+    expect(html).toMatch(/<main[^>]*>(?:(?!<\/main>).)*<p role="alert"/);
+  });
+});
+
 describe('SignInPage', () => {
   const html = renderToString(<SignInPage onSignIn={noop} />);
   it('labels every input and sets the mobile attributes', () => {
@@ -73,6 +162,10 @@ describe('SignInPage', () => {
   it('renders no password value', () => {
     expect(html).not.toMatch(/value="[^"]+"/);
   });
+  it('has an empty polite status line for the starting message while nothing is pending', () => {
+    expect(html).toMatch(POLITE_STATUS);
+    expect(html).not.toContain(STARTING);
+  });
 });
 
 describe('ChangePasswordPage', () => {
@@ -80,7 +173,7 @@ describe('ChangePasswordPage', () => {
     <ChangePasswordPage
       shortName="Ana"
       onChange={() => Promise.resolve({ ok: true })}
-      onSignOut={() => Promise.resolve()}
+      onSignOut={noop}
     />,
   );
   it('labels every input and uses new-password autocomplete', () => {

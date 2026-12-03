@@ -1,10 +1,12 @@
-import { expect, test, type Page, type Request } from '@playwright/test';
+import { expect, test, type Page, type Request, type Route } from '@playwright/test';
 
 // FS-16 acceptance in the browser: sign in, forced change and sign out, with the API mocked at
 // /api/v1/auth/*. Runs against the Vite dev server (see playwright.config.ts), so the calls are
 // same-origin like staging. Screenshots go to test-results/ by default; set FS16_UPDATE_SCREENS=1 to
 // refresh the committed ones in docs/screens/fs-16/.
 const UPDATE_SCREENS = process.env.FS16_UPDATE_SCREENS === '1';
+// FS-16-FIX: set FS16FIX_UPDATE_SCREENS=1 to refresh the retry-screen shots in docs/screens/fs-16-fix/.
+const UPDATE_FIX_SCREENS = process.env.FS16FIX_UPDATE_SCREENS === '1';
 const BASE = 'http://127.0.0.1:4174';
 const SECRET_PASSWORD = 'Zx9-unique-secret-value';
 const NEW_PASSWORD = 'Nw8-unique-new-value';
@@ -269,5 +271,173 @@ test.describe('requests and messages', () => {
     await page.getByRole('button', { name: 'Change password' }).click();
     await expect(page.getByRole('alert')).toHaveText('The Employee ID or password is not correct.');
     await expect(page.getByRole('heading', { name: 'Change your password' })).toBeVisible();
+  });
+});
+
+// FS-16-FIX: a sleeping server. The time limits come from setTimeout in the page, so the page clock
+// (page.clock) drives them; the mocked routes hold their reply until the test releases it, or never
+// answer, so the client's own abort is what ends the call. The dev server runs React StrictMode,
+// which starts the start-up check twice (the first one is dropped), so the tests count the me calls
+// made after a point in time rather than from zero.
+const ME_TIMEOUT_MS = 90_000;
+const REQUEST_TIMEOUT_MS = 30_000;
+const STARTING_MESSAGE_DELAY_MS = 5_000;
+const RETRY_DELAY_MS = 3_000;
+const STARTING = 'The server is starting. This can take up to a minute.';
+const UNREACHABLE = 'The server could not be reached. Try again in a moment.';
+const TIMEOUT_TEXT = 'The request took too long. Check your connection and try again.';
+
+type Answer = (route: Route) => Promise<void>;
+const json =
+  (reply: Reply): Answer =>
+  (route) =>
+    route.fulfill({
+      status: reply.status,
+      contentType: 'application/json',
+      body: JSON.stringify(reply.body),
+    });
+/** Never answers: the page's own time limit has to end the call. */
+const hang: Answer = () => new Promise<void>(() => undefined);
+const gatewayPage: Answer = (route) =>
+  route.fulfill({
+    status: 502,
+    contentType: 'text/html',
+    body: '<html><body>502 Bad Gateway</body></html>',
+  });
+
+/** Routes one auth call to whatever `answer.current` is when the call arrives; counts the calls. */
+async function routeCall(page: Page, name: string, first: Answer) {
+  const state = { current: first, count: 0 };
+  await page.route(`**/api/v1/auth/${name}`, async (route) => {
+    state.count += 1;
+    await state.current(route);
+  });
+  return state;
+}
+
+for (const { width, height } of WIDTHS) {
+  test.describe(`slow server at ${String(width)} px`, () => {
+    test.use({ viewport: { width, height }, colorScheme: 'light' });
+
+    test('a timed-out me is retried once, then the retry screen; Try again signs in', async ({
+      page,
+    }, testInfo) => {
+      await page.clock.install();
+      const me = await routeCall(page, 'me', hang);
+      await page.goto('/');
+      await expect(page.getByText('Loading')).toBeVisible();
+      await expect.poll(() => me.count).toBeGreaterThan(0);
+
+      await page.clock.runFor(ME_TIMEOUT_MS);
+      await expect(page.getByText('Loading')).toBeVisible();
+      await expect(page.getByText(UNREACHABLE)).toHaveCount(0);
+      const beforeRetry = me.count;
+
+      await page.clock.runFor(RETRY_DELAY_MS);
+      await expect.poll(() => me.count).toBe(beforeRetry + 1);
+      await expect(page.getByText(UNREACHABLE)).toHaveCount(0);
+
+      await page.clock.runFor(REQUEST_TIMEOUT_MS);
+      await expect(page.getByRole('alert')).toHaveText(UNREACHABLE);
+      await expect(page.getByRole('heading', { name: 'Sign in' })).toHaveCount(0);
+      await expect(page.getByText('Skip to main content')).toHaveCount(0);
+      // Exactly one automatic retry: no further call, however long the screen stays.
+      await page.clock.runFor(ME_TIMEOUT_MS);
+      expect(me.count).toBe(beforeRetry + 1);
+
+      const button = page.getByRole('button', { name: 'Try again' });
+      const box = await button.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(43.5);
+      expect(box?.width ?? 0).toBeGreaterThanOrEqual(43.5);
+      await noHorizontalScroll(page);
+      await page.screenshot({
+        path: UPDATE_FIX_SCREENS
+          ? `../../docs/screens/fs-16-fix/retry-${String(width)}.png`
+          : testInfo.outputPath(`retry-${testInfo.project.name}-${String(width)}.png`),
+        fullPage: true,
+      });
+
+      me.current = json(signedIn);
+      await button.click();
+      await expect(page.getByText('Skip to main content')).toBeAttached();
+      await expect(page.locator('[data-account-name]:visible')).toHaveText('Test User');
+    });
+  });
+}
+
+test.describe('slow server: messages and writes', () => {
+  test.use({ viewport: { width: 360, height: 780 } });
+
+  test('a slow me shows Loading, then the starting message, then the app', async ({ page }) => {
+    await page.clock.install();
+    const held: Route[] = [];
+    const me = await routeCall(page, 'me', (route) => {
+      held.push(route);
+      return Promise.resolve();
+    });
+    await page.goto('/');
+    await expect(page.getByRole('status')).toContainText('Loading');
+    await expect(page.getByText(STARTING)).toHaveCount(0);
+    await expect.poll(() => me.count).toBeGreaterThan(0);
+
+    await page.clock.runFor(STARTING_MESSAGE_DELAY_MS);
+    await expect(page.getByRole('status')).toContainText(STARTING);
+    await expect(page.getByRole('status')).toHaveAttribute('aria-live', 'polite');
+
+    for (const route of held) await json(signedIn)(route);
+    await expect(page.getByText('Skip to main content')).toBeAttached();
+  });
+
+  test('a 502 gateway page at start is retried, never signed out, then signs in', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    const me = await routeCall(page, 'me', gatewayPage);
+    await page.goto('/');
+    await expect.poll(() => me.count).toBeGreaterThan(0);
+    await expect(page.getByText('Loading')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toHaveCount(0);
+    const before = me.count;
+
+    me.current = json(signedIn);
+    await page.clock.runFor(RETRY_DELAY_MS);
+    await expect(page.getByText('Skip to main content')).toBeAttached();
+    expect(me.count).toBe(before + 1);
+  });
+
+  test('a sign-in timeout shows the write message and sends no second request', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await routeCall(page, 'me', json(signedOut));
+    const signIn = await routeCall(page, 'sign-in', hang);
+    await page.goto('/');
+    await fillSignIn(page);
+    await expect(page.getByRole('button', { name: 'Signing in' })).toBeDisabled();
+    await expect.poll(() => signIn.count).toBe(1);
+
+    await page.clock.runFor(STARTING_MESSAGE_DELAY_MS);
+    await expect(page.getByRole('status')).toHaveText(STARTING);
+
+    await page.clock.runFor(REQUEST_TIMEOUT_MS - STARTING_MESSAGE_DELAY_MS);
+    await expect(page.getByRole('alert')).toHaveText(TIMEOUT_TEXT);
+    await expect(page.getByRole('status')).toHaveText('');
+    await expect(page.getByLabel('Password', { exact: true })).toHaveValue('');
+    await page.clock.runFor(ME_TIMEOUT_MS);
+    expect(signIn.count).toBe(1);
+  });
+
+  test('a sign-out timeout keeps the person signed in and says so', async ({ page }) => {
+    await page.clock.install();
+    await routeCall(page, 'me', json(signedIn));
+    const signOut = await routeCall(page, 'sign-out', hang);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect.poll(() => signOut.count).toBe(1);
+    await page.clock.runFor(REQUEST_TIMEOUT_MS);
+    await expect(page.getByRole('alert')).toHaveText(TIMEOUT_TEXT);
+    await expect(page.getByText('Skip to main content')).toBeAttached();
+    await expect(page.locator('[data-account-name]:visible')).toHaveText('Test User');
+    expect(signOut.count).toBe(1);
   });
 });
