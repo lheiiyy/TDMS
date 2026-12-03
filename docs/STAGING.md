@@ -35,6 +35,7 @@ The API reads one list of settings (`API_SETTINGS` in `packages/shared/src/confi
 - Both Render services build from `main` and wait for green checks: each redeploys on a merge to `main` only after the commit's CI checks pass. While CI on `main` is red, neither service moves.
 - API: `autoDeployTrigger: checksPass` in `render.yaml`.
 - Web: the Auto-Deploy setting "After CI Checks Pass" on the static site's Settings page (L3 step 5).
+- The CI job `e2e` (Chromium and WebKit) is one of those checks, so a merge to `main` deploys only after `e2e` passes (it adds about 4 minutes before a deploy starts). On a failed run the Playwright report and traces are the `playwright-report` artifact of that workflow run (kept 7 days).
 - A rollback (Manual Deploy of the previous commit, see Rollback) is the only manual deploy action.
 - The API container runs, in order: the settings check (`check-config.js`), `node tools/migrate.mjs up`, then the API. A failed check or migration stops the start, and the previous deploy keeps serving.
 - The web static site is not in `render.yaml`, so its Auto-Deploy setting lives only on its own Settings page in Render.

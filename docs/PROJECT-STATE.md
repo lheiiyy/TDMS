@@ -4,14 +4,15 @@
 
 **Recently merged:** FS-16 (PR #115, merge `0afa102`); FS-16-FIX (PR #119, merge `92dcbf0`); PR #117, LOOP-AUDIT-01 (merge `3d63d80`, lockfile-only bump of `cross-spawn` to 7.1.2, advisory GHSA-ghv9-86vm-4v8m, no code change); PR #110, FS-14 PR 4 (merge `2c58771`, first-Admin bootstrap script, the staging runbook section and review fold-ins).
 
-**Next slices (agreed order):** (1) CI-E2E; (2) FS-15-FIX (theme); (3) small slices: `sslmode=verify-full` in the startup rule, a Render Blueprint entry for the web site, bootstrap without `PORT`; (4) M2 decision pack; (5) FS-18. Each needs its own plan and Leo's OK.
+**Next slices (agreed order):** (1) FS-15-FIX (theme); (2) small slices: `sslmode=verify-full` in the startup rule, a Render Blueprint entry for the web site, bootstrap without `PORT`; (3) M2 decision pack; (4) FS-18. Each needs its own plan and Leo's OK.
 
 **Open follow-ups (one line each, with the owner):**
 
-- FS-15 items 1 and 2 (Playwright browser install, e2e step with WebKit in CI, `.prettierignore` entries): CI-E2E slice; owner Leo (plan OK), built by Code.
+- FS-15 items 1 and 2 (Playwright browser install, e2e step with WebKit in CI, `.prettierignore` entries): done by FS-15-E2E (the `e2e` job in `ci.yml`; in review, PR #124, Leo taps Merge). Check name for branch protection: `e2e` (no setting changed). Render deploys `main` only after the checks pass, so `e2e` on `main` gates staging deploys.
+- WebKit finding (FS-15-E2E): WebKit does not expose the `Cookie` header on a request that `page.route` fulfils (no network). A local echo server (`apps/web/e2e/echo-server.mjs`, reached through an e2e-only Vite proxy) receives the `tdms_session` cookie and the `X-TDMS-CSRF` header in both Chromium and WebKit, so WebKit does send them. The mocked-request Cookie assertion therefore runs in Chromium only; both browsers assert cookie and CSRF through the echo server.
 - FS-04 item (a), accept `sslmode=verify-full`: small slice after FS-15-FIX; owner Leo (plan OK), built by Code.
 - Cold-start test of FS-16-FIX on staging (leave it idle for 15 minutes, then open the web site and expect the starting message): not done; owner Leo.
-- iPhone (iOS Safari) test of the staging sign-in: not done; owner Leo.
+- iPhone (iOS Safari) test of the staging sign-in: not done; deferred by Leo on 2026-12-04; required before real users (FS-33 gate); owner Leo. (CI WebKit is the same engine but is not a real iPhone.)
 - claude.ai Project instructions: updated by Leo on 2026-12-03 (Leo's report; not checkable from the repository).
 - G-08 two-step verification: Leo reports it is on for GitHub, Render, Neon and Cloudflare (2026-12-03). Not yet recorded in [DECISION-GATE](DECISION-GATE.md); it is recorded only on Leo's word; owner Leo.
 

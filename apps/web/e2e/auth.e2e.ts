@@ -185,6 +185,7 @@ test.describe('requests and messages', () => {
   test('sign-in sends the cookie and the CSRF header, and nothing secret leaks', async ({
     page,
     context,
+    browserName,
   }) => {
     await context.addCookies([{ name: 'tdms_session', value: 'test-cookie', url: BASE }]);
     const seen = await mockAuth(page, {
@@ -197,10 +198,13 @@ test.describe('requests and messages', () => {
     await fillSignIn(page);
     await expect(page.getByText('Skip to main content')).toBeAttached();
     const post = seen.find((request) => request.method() === 'POST');
-    // allHeaders(), not headers(): WebKit leaves cookie-related headers out of headers().
     const postHeaders = await post?.allHeaders();
     expect(postHeaders?.['x-tdms-csrf']).toBe('1');
-    expect(postHeaders?.cookie).toContain('tdms_session=test-cookie');
+    // WebKit does not expose Cookie on a request that page.route fulfils (the real-server check below
+    // proves WebKit does send it), so this header is asserted on the mocked request in Chromium only.
+    if (browserName === 'chromium') {
+      expect(postHeaders?.cookie).toContain('tdms_session=test-cookie');
+    }
     expect(post?.postDataJSON()).toEqual({ hr_employee_no: '9001', password: SECRET_PASSWORD });
     for (const request of seen) expect(request.url()).not.toContain(SECRET_PASSWORD);
     const stored = await page.evaluate(() =>

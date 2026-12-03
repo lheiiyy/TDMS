@@ -55,16 +55,20 @@ Files in scope: .github/workflows/ci.yml, .prettierignore, .gitignore, apps/web/
 
 Readiness (scan on 2026-12-03):
 
-| Item | Status | Note |
-|---|---|---|
-| Repository, labels, skill, issue form | READY | found |
-| CI workflows | READY | `ci.yml` exists; a job is added |
-| Playwright 1.63.0 | READY | already approved; no new dependency |
-| Browsers and system packages on `ubuntu-latest` | UNVERIFIED | installed in the job; WebKit never run in a cloud session |
-| CI minutes | NEEDS SETUP | Free plan, D091; Leo may set a $0 Actions budget as a hard stop |
-| Branch protection and rulesets | NOT REQUIRED | private free plan; no setting changed here |
-| Secrets, database, hosting, external APIs | NOT REQUIRED | e2e uses mocked `/api/v1` calls and local servers |
+| Item                                            | Status       | Note                                                            |
+| ----------------------------------------------- | ------------ | --------------------------------------------------------------- |
+| Repository, labels, skill, issue form           | READY        | found                                                           |
+| CI workflows                                    | READY        | `ci.yml` exists; a job is added                                 |
+| Playwright 1.63.0                               | READY        | already approved; no new dependency                             |
+| Browsers and system packages on `ubuntu-latest` | UNVERIFIED   | installed in the job; WebKit never run in a cloud session       |
+| CI minutes                                      | NEEDS SETUP  | Free plan, D091; Leo may set a $0 Actions budget as a hard stop |
+| Branch protection and rulesets                  | NOT REQUIRED | private free plan; no setting changed here                      |
+| Secrets, database, hosting, external APIs       | NOT REQUIRED | e2e uses mocked `/api/v1` calls and local servers               |
 
 Owner checklist: (1) reply `APPROVED`; (2) after the build, read the measured minutes in the result; (3) wait for the owner audit `PASS`, then tap Merge; (4) add the check `e2e` to branch protection only if you ever enable it.
 
-AWAITING APPROVAL
+APPROVED by Leo (owner approval on Leo's delegation) on 2026-12-03
+
+## Status
+
+Built; e2e job passes in Chromium and WebKit (104 checks, about 3 min 50 s on the first run of the head). Decision (owner CONTINUE, 2026-12-04): echo server proves WebKit sends the cookie and CSRF header; the Cookie assertion on a `page.route`-fulfilled request runs in Chromium only; no skip, no retry. Scope addition approved: `apps/web/e2e/echo-server.mjs`, `apps/web/vite.config.ts`.
