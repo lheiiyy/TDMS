@@ -67,4 +67,12 @@ Files in scope: docs/plan-fs-16-fix.md, docs/PROJECT-STATE.md, docs/CHANGELOG.md
 
 Leo's steps: reply `APPROVED`; later tap Merge after the Lead's APPROVED verdict, green CI and the proxy audit `PASS`; after the merge, redeploy the web staging service and test a cold start (leave the app idle 15 minutes, open it, expect the starting message, then the sign-in screen).
 
-AWAITING APPROVAL
+## Status
+
+- 2026-12-03: approved by Leo with two amendments, now part of this plan: (1) the automatic retry of the start-up `me` waits `RETRY_DELAY_MS = 3_000` (also after a network failure) and uses `REQUEST_TIMEOUT_MS` (30 s), not 90 s, so the worst case is 90 s + 3 s + 30 s before the retry screen; (2) on the start-up `me`, a 502, 503 or 504 without a TDMS envelope, or any reply that is not a TDMS envelope (`BAD_RESPONSE`), is handled like `NETWORK` (one retry, then `unreachable`), never signed out; a 503 with the envelope (`CONFIG_MISSING`) keeps the FS-16 message; on a write the same reply shows "The server could not be reached. Try again in a moment." with no automatic retry.
+- Tasks 2 to 6 built on `claude/fs-16-fix`: `client.ts` (time limits, `TIMEOUT`), `errors.ts` (`isUnreachableError`, messages), `session.ts` (`unreachable`, `retry`), new `startup.ts` (start-up check and sign-out outcome, pure apart from the injected calls), `AuthProvider.tsx`, `useAuth.ts`, new `useSlowAfter.ts`, `AuthGate.tsx`, `SignInPage.tsx`, `ChangePasswordPage.tsx`, and the shell's alert line for a sign-out message (`Shell.tsx`, `AccountControls.tsx` type only).
+- Behaviour changes to FS-16, as this plan requires: a reply that is not an envelope now reads "The server could not be reached. Try again in a moment." (before: "Something went wrong. Try again." or, for a 503 page, "The service is not ready. Try again later."); such a reply never counts as signed out, even with status 401; a sign-out without an answer (timeout, no reply, gateway page) keeps the person signed in (before: signed out locally). A 401 on sign-out still signs out.
+- Deviation from the Risks line: `page.clock` does drive the time limits, because the client aborts from its own `setTimeout` (not `AbortSignal.timeout`), so the browser tests use the page clock with held or never-answered routes instead of real delays.
+- Open: WebKit UNVERIFIED; a real cold start of Render and Neon UNVERIFIED until Leo's staging test.
+
+APPROVED by Leo on 2026-12-03
