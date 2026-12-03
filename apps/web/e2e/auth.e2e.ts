@@ -210,6 +210,27 @@ test.describe('requests and messages', () => {
     expect(logs.join('\n')).not.toContain(SECRET_PASSWORD);
   });
 
+  test('sign-in reaches a real server with the cookie and the CSRF header', async ({
+    page,
+    context,
+  }) => {
+    // Only /me is mocked; the sign-in call is proxied to the local echo server (no page.route).
+    await context.addCookies([{ name: 'tdms_session', value: 'test-cookie', url: BASE }]);
+    await page.route('**/api/v1/auth/me', (route) =>
+      route.fulfill({
+        status: 401,
+        contentType: 'application/json',
+        body: JSON.stringify(fail('AUTH_REQUIRED')),
+      }),
+    );
+    await page.goto('/');
+    const reply = page.waitForResponse((r) => r.url().endsWith('/api/v1/auth/sign-in'));
+    await fillSignIn(page);
+    const body = await (await reply).json();
+    expect(body.meta).toEqual({ cookie_seen: true, csrf_header: '1', method: 'POST' });
+    await expect(page.getByText('Skip to main content')).toBeAttached();
+  });
+
   test('a wrong password and a wrong ID give the same message', async ({ page }) => {
     await mockAuth(page, { me: signedOut, 'sign-in': { status: 401, body: fail('AUTH_FAILED') } });
     await page.goto('/');
