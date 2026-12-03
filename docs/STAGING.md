@@ -38,7 +38,7 @@ The API reads one list of settings (`API_SETTINGS` in `packages/shared/src/confi
 - A rollback (Manual Deploy of the previous commit, see Rollback) is the only manual deploy action.
 - The API container runs, in order: the settings check (`check-config.js`), `node tools/migrate.mjs up`, then the API. A failed check or migration stops the start, and the previous deploy keeps serving.
 - The web static site is not in `render.yaml`, so its Auto-Deploy setting lives only on its own Settings page in Render.
-- Render free services sleep after idle time. The first request after a sleep can take up to about a minute. This is expected on staging.
+- Render free services sleep after idle time, and the Neon free database sleeps too. The first load after a sleep takes 30 to 60 seconds. This is expected on staging. Since FS-16-FIX the web app shows a "server is starting" message while it waits, and a retry screen with a Try again button if the server still does not answer; wait a moment and tap Try again.
 
 ## Leo's steps (done 2026-11-18)
 
@@ -68,7 +68,7 @@ One action per line. Stop after each step and reply on the issue with what the s
 1. Render: New > Static Site, this repository, name `tdms-web-staging`, branch `main`.
 2. Build command: `npm ci && npm run build -w packages/shared && npm run build -w apps/web`
 3. Publish directory: `apps/web/dist`
-4. Environment: `NODE_VERSION` = `22.12.0`; `VITE_API_BASE_URL` = the API address from the table above.
+4. Environment: `NODE_VERSION` = `22.12.0`; `VITE_API_BASE_URL` = the web site's own address from the table above (same-origin setup, D092; the API address is not used here).
 5. Settings > Build & Deploy > Auto-Deploy: After CI Checks Pass. (Added after the review on 2026-11-18; Leo sets it by hand.)
 6. Worked when: `https://tdms-web-staging.onrender.com` shows the web page over HTTPS and Auto-Deploy shows "After CI Checks Pass". Stop.
 
@@ -101,33 +101,43 @@ Steps:
    npm run build -w @tdms/shared
    npm run build -w @tdms/api
    ```
-2. Set these variables for the one run only. Never put them in a file in the repository, a chat, an issue or a commit. `CI` must not be set. `DATABASE_URL` is the Neon staging connection string from the Neon dashboard; use the direct, non-pooled host with `sslmode=require` (the same rule as the API).
+2. Set these variables for the one run only: `APP_ENV`, `DATABASE_URL`, `WEB_ORIGIN` and `PORT`. The settings check runs in the script too, so `PORT` is needed even though Render sets it for the API itself; any whole number from 1 to 65535 will do (the script opens no port), for example `3000`. Never put them in a file in the repository, a chat, an issue or a commit. `CI` must not be set. `DATABASE_URL` is the Neon staging connection string from the Neon dashboard; use the direct host (no `-pooler`) with `sslmode=require` (the same rule as the API).
 3. Run the script with a made-up Employee ID (digits only), not a real one. Use the block that matches your terminal; placeholders only, replace them on your own computer.
 
    macOS or Linux (bash):
+
    ```
-   APP_ENV=staging DATABASE_URL='<neon staging connection string>' WEB_ORIGIN='https://tdms-web-staging.onrender.com' node apps/api/dist/scripts/bootstrap-admin.js --employee-no <made-up digits> --short-name "<name>"
+   APP_ENV=staging PORT=3000 DATABASE_URL='<neon staging connection string>' WEB_ORIGIN='https://tdms-web-staging.onrender.com' node apps/api/dist/scripts/bootstrap-admin.js --employee-no <made-up digits> --short-name "<name>"
    ```
 
    Windows PowerShell:
+
    ```
    $env:APP_ENV = 'staging'
+   $env:PORT = '3000'
    $env:DATABASE_URL = '<neon staging connection string>'
    $env:WEB_ORIGIN = 'https://tdms-web-staging.onrender.com'
    node apps/api/dist/scripts/bootstrap-admin.js --employee-no <made-up digits> --short-name "<name>"
    Remove-Item Env:DATABASE_URL
    Remove-Item Env:APP_ENV
+   Remove-Item Env:PORT
    Remove-Item Env:WEB_ORIGIN
    ```
 
    Close the terminal afterwards. Do not save the connection string in a file or in the shell history file if it can be avoided.
+
 4. The script asks for the temporary password twice and does not show it. Choose one that has at least 8 characters, with letters and numbers. Never paste it in a chat, an issue or a commit.
 5. The script prints the new user ID, for example `USR-0001`. Note it. If it prints a refusal, nothing was saved; read the line, see the list below and stop.
 6. Sign in with `POST /api/v1/auth/sign-in` (the web screen comes with FS-16), then call `POST /api/v1/auth/change-password`. Until the password is changed, every other endpoint answers `FORBIDDEN`.
 
+Windows notes (found when Leo ran this on Windows):
+
+- PowerShell may refuse to run `npm` with a message that `npm.ps1` cannot be loaded because running scripts is disabled. Either run this once: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, or type `npm.cmd` instead of `npm` in step 1.
+- The `argon2` native module needs the Microsoft Visual C++ Redistributable (x64) on Windows. If the script stops with a message that a DLL or the module cannot be loaded, install it from Microsoft and run the script again.
+
 Notes:
 
-- The Neon free database wakes slowly: the first connection can take several seconds.
+- The Neon free database sleeps when idle, and the first connection can take several seconds. A first connection to a sleeping database can fail once with a connection error: run the same command again.
 - Migrations ran at the last staging deploy (the API applies them at start). The script needs migration 0007. If it is missing, the script prints only the generic line below. The usual cause is a database that has not been migrated, so first check that the last staging deploy succeeded, then run the script again.
 - Render's paid Shell is another way to run the script. It costs money, so it is Leo's decision. This runbook does not need it.
 - The first Admin is needed only from FS-16.
