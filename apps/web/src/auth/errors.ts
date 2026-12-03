@@ -4,6 +4,11 @@
 import type { ApiError } from './client';
 
 export const SESSION_ENDED = 'Your session has ended. Sign in again.';
+/** The retry screen, and a write that got a gateway page (or any reply that is not an envelope). */
+export const UNREACHABLE_MESSAGE = 'The server could not be reached. Try again in a moment.';
+/** Shown after STARTING_MESSAGE_DELAY_MS while the start-up check or a sign-in is pending. */
+export const STARTING_MESSAGE = 'The server is starting. This can take up to a minute.';
+export const TIMEOUT_MESSAGE = 'The request took too long. Check your connection and try again.';
 
 /** Whole minutes, rounded up, at least 1. */
 export function retryMinutes(retryAfterSeconds: number | undefined): number {
@@ -11,9 +16,23 @@ export function retryMinutes(retryAfterSeconds: number | undefined): number {
   return Math.max(1, Math.ceil(retryAfterSeconds / 60));
 }
 
-/** True for the codes that mean the person is not signed in (any 401). */
+/**
+ * True for the codes that mean the person is not signed in (any 401 from the API). A reply that is
+ * not a TDMS envelope is not an answer from the API, so it never signs the person out.
+ */
 export function isSignedOutError(error: ApiError): boolean {
+  if (isUnreachableError(error)) return false;
   return error.code === 'AUTH_REQUIRED' || error.code === 'SESSION_EXPIRED' || error.status === 401;
+}
+
+/**
+ * True when the API did not answer: the time limit passed (TIMEOUT), no reply came (NETWORK), or the
+ * reply is not a TDMS envelope (BAD_RESPONSE: a 502, 503 or 504 page of the hosting gateway while
+ * the API starts, or any other foreign page). A 503 with the envelope (CONFIG_MISSING) is a real
+ * API answer and is not included. Such an error never means signed in or signed out.
+ */
+export function isUnreachableError(error: ApiError): boolean {
+  return error.code === 'TIMEOUT' || error.code === 'NETWORK' || error.code === 'BAD_RESPONSE';
 }
 
 export function messageForError(error: ApiError): string {
@@ -37,6 +56,10 @@ export function messageForError(error: ApiError): string {
       return 'The service is not ready. Try again later.';
     case 'NETWORK':
       return 'The server could not be reached.';
+    case 'TIMEOUT':
+      return TIMEOUT_MESSAGE;
+    case 'BAD_RESPONSE':
+      return UNREACHABLE_MESSAGE;
     default:
       if (error.status === 503) return 'The service is not ready. Try again later.';
       return 'Something went wrong. Try again.';

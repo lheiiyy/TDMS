@@ -2,7 +2,40 @@
 // It sends the session cookie with every call, sends the CSRF header on every write, unwraps the
 // envelope (API-CONTRACT section 2.2) and never throws on an API or network error: it returns a
 // typed result. No password, token or cookie value is kept, logged or put in an error.
+// FS-16-FIX: every call has a time limit; when it passes, the call is aborted and returns TIMEOUT.
 import { apiBaseUrl } from '../api-base';
+
+/**
+ * Time limit of the start-up `GET /auth/me` check. Staging runs on free hosting: a cold start of
+ * the API plus a wake-up of the database takes about 60 s, so 90 s leaves a margin without hanging
+ * forever.
+ */
+export const ME_TIMEOUT_MS = 90_000;
+/**
+ * Time limit of every other call (and of the automatic retry of `me`). By then the server is awake,
+ * and 30 s is far longer than any normal reply.
+ */
+export const REQUEST_TIMEOUT_MS = 30_000;
+/** "The server is starting" shows after 5 s: long enough to stay hidden on a normal, fast reply. */
+export const STARTING_MESSAGE_DELAY_MS = 5_000;
+/**
+ * Wait before the one automatic retry of the start-up `me` check (also after a network failure),
+ * so a server that is still starting gets a moment and the retry is not sent at once.
+ */
+export const RETRY_DELAY_MS = 3_000;
+
+/** The timer functions a call uses. Tests inject a fake one; nothing really waits. */
+export interface Timers {
+  setTimeout(handler: () => void, ms: number): unknown;
+  clearTimeout(id: unknown): void;
+}
+
+export const browserTimers: Timers = {
+  setTimeout: (handler, ms) => globalThis.setTimeout(handler, ms),
+  clearTimeout: (id) => {
+    globalThis.clearTimeout(id as ReturnType<typeof globalThis.setTimeout>);
+  },
+};
 
 export interface FieldProblem {
   readonly path: string;
@@ -11,7 +44,10 @@ export interface FieldProblem {
 }
 
 export interface ApiError {
-  /** An envelope code (API-CONTRACT section 4), or a client-side code: NETWORK, BAD_RESPONSE. */
+  /**
+   * An envelope code (API-CONTRACT section 4), or a client-side code: NETWORK (no reply),
+   * TIMEOUT (the time limit passed; status 0) or BAD_RESPONSE (a reply that is not a TDMS envelope).
+   */
   readonly code: string;
   readonly status: number;
   /** AUTH_LOCKED and BUSY: seconds. */
@@ -31,6 +67,10 @@ export interface RequestOptions {
   readonly fetchImpl?: FetchLike;
   /** For tests only: replaces the base URL from the build variable. */
   readonly baseUrl?: string;
+  /** The time limit of this call in milliseconds (default REQUEST_TIMEOUT_MS). */
+  readonly timeoutMs?: number;
+  /** For tests only: replaces the browser timers. */
+  readonly timers?: Timers;
 }
 
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -99,6 +139,14 @@ export async function request<T>(
     init.body = JSON.stringify(options.body);
   }
   const doFetch: FetchLike = options.fetchImpl ?? ((input, i) => fetch(input, i));
+  const timers = options.timers ?? browserTimers;
+  const controller = new AbortController();
+  init.signal = controller.signal;
+  let timedOut = false;
+  const timer = timers.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, options.timeoutMs ?? REQUEST_TIMEOUT_MS);
   try {
     const base = options.baseUrl ?? apiBaseUrl();
     const response = await doFetch(`${base}${BASE_PATH}${path}`, init);
@@ -108,9 +156,12 @@ export async function request<T>(
     } catch {
       body = undefined;
     }
+    if (timedOut) return { ok: false, error: { code: 'TIMEOUT', status: 0 } };
     return unwrapEnvelope<T>(response.status, body);
   } catch {
-    return { ok: false, error: { code: 'NETWORK', status: 0 } };
+    return { ok: false, error: { code: timedOut ? 'TIMEOUT' : 'NETWORK', status: 0 } };
+  } finally {
+    timers.clearTimeout(timer);
   }
 }
 
@@ -127,7 +178,9 @@ export interface SignInData {
 }
 
 export const authApi = {
-  me: (options?: RequestOptions) => request<SignInData>('GET', '/auth/me', options),
+  /** The start-up session check: ME_TIMEOUT_MS unless the caller sets `timeoutMs`. */
+  me: (options?: RequestOptions) =>
+    request<SignInData>('GET', '/auth/me', { timeoutMs: ME_TIMEOUT_MS, ...options }),
   signIn: (hrEmployeeNo: string, password: string, options?: RequestOptions) =>
     request<SignInData>('POST', '/auth/sign-in', {
       ...options,
