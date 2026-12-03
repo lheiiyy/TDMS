@@ -1,6 +1,7 @@
 export interface Account {
   readonly shortName: string;
-  readonly onSignOut: () => Promise<void>;
+  /** Resolves to a message when the sign-out got no answer; the Shell shows it (FS-16-FIX). */
+  readonly onSignOut: () => Promise<string | undefined>;
 }
 
 /** The signed-in person's short name and the Sign out button (FS-16). */

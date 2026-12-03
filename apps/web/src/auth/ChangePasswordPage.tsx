@@ -14,7 +14,8 @@ export function ChangePasswordPage({
 }: {
   shortName: string;
   onChange: (current: string, next: string) => Promise<ChangePasswordOutcome>;
-  onSignOut: () => Promise<void>;
+  /** Resolves to a message when the sign-out got no answer (FS-16-FIX). */
+  onSignOut: () => Promise<string | undefined>;
 }) {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
@@ -95,7 +96,9 @@ export function ChangePasswordPage({
         <button
           type="button"
           onClick={() => {
-            void onSignOut();
+            void onSignOut().then((message) => {
+              if (message !== undefined) setMessages([message]);
+            });
           }}
           className={SECONDARY_BUTTON}
         >

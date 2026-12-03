@@ -11,7 +11,10 @@ export interface AuthApi {
   /** Resolves to an error message, or undefined on success. */
   readonly signIn: (employeeNo: string, password: string) => Promise<string | undefined>;
   readonly changePassword: (current: string, next: string) => Promise<ChangePasswordOutcome>;
-  readonly signOut: () => Promise<void>;
+  /** Resolves to a message when the sign-out got no answer (the person stays signed in). */
+  readonly signOut: () => Promise<string | undefined>;
+  /** From the retry screen (`unreachable`): checks the session again. */
+  readonly retry: () => void;
   /** Any later API call reports its error here; a 401 returns the person to sign-in. */
   readonly reportError: (error: ApiError) => void;
 }
