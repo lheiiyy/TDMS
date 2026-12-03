@@ -83,3 +83,78 @@ jobs:
           # The API's runtime modules (Prisma client, @tdms/shared build) load inside the image, so a
           # missing module fails CI, not the staging start.
           docker run --rm --entrypoint node tdms-api:ci --input-type=module -e "await import('./apps/api/dist/app.module.js')"
+
+  # FS-15-E2E: Playwright checks (Chromium and WebKit). Own job, parallel to `test`. The job always
+  # starts and always reports `e2e`; on a pull request the later steps run only when a relevant file
+  # changed (D091). On a push to main it always runs. If the diff cannot be read it runs (fail safe).
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Decide whether the e2e checks must run
+        id: changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          run=true
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            if [ -n "$BASE_SHA" ] && files=$(git diff --name-only "$BASE_SHA" HEAD 2>/dev/null); then
+              echo "Changed files compared with $BASE_SHA:"
+              echo "$files"
+              if echo "$files" | grep -Eq '^(apps/web/|packages/shared/|\.github/workflows/ci\.yml$|package\.json$|package-lock\.json$)'; then
+                run=true
+              else
+                run=false
+              fi
+            else
+              echo "Could not read the diff; running the e2e checks."
+            fi
+          else
+            echo "Event $EVENT_NAME: running the e2e checks."
+          fi
+          echo "Run e2e: $run"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+      - name: Install dependencies
+        if: steps.changes.outputs.run == 'true'
+        run: npm ci
+      - name: Build shared package
+        if: steps.changes.outputs.run == 'true'
+        run: npm run build -w packages/shared
+      - name: Read the Playwright version from the lockfile
+        if: steps.changes.outputs.run == 'true'
+        id: pw
+        run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        if: steps.changes.outputs.run == 'true'
+        id: pwcache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      - name: Install Playwright browsers and system packages
+        if: steps.changes.outputs.run == 'true' && steps.pwcache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium webkit
+      - name: Install system packages only (browsers cached)
+        if: steps.changes.outputs.run == 'true' && steps.pwcache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium webkit
+      - name: Run e2e checks (Chromium and WebKit)
+        if: steps.changes.outputs.run == 'true'
+        run: npm run e2e -w apps/web
+      # Kept 7 days. The report and traces hold test data only (mocked calls), no secrets.
+      - name: Upload Playwright report and traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report/
+            apps/web/test-results/
+          retention-days: 7
+          if-no-files-found: ignore
