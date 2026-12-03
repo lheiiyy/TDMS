@@ -46,4 +46,8 @@ Risk: normal
 CI required: yes
 Files in scope: docs/PROJECT-STATE.md, docs/STAGING.md, docs/CHANGELOG.md, docs/plan-docs-sync-01.md
 
-AWAITING APPROVAL
+APPROVED by Leo on 2026-12-03 (owner approval on Leo's delegation, with two added open items: the FS-16-FIX cold-start test and the iPhone test, recorded as not done).
+
+## Status
+
+Built 2026-12-03 in three commits (T1 to T3). `npm ci`, `npm run lint`, `npm run check:deps` and `npm test` exit 0. Diff limited to `docs/`. Open facts: none unclear; #117 and #110 are described as their PRs show.
