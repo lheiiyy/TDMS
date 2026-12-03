@@ -197,8 +197,10 @@ test.describe('requests and messages', () => {
     await fillSignIn(page);
     await expect(page.getByText('Skip to main content')).toBeAttached();
     const post = seen.find((request) => request.method() === 'POST');
-    expect(post?.headers()['x-tdms-csrf']).toBe('1');
-    expect(post?.headers().cookie).toContain('tdms_session=test-cookie');
+    // allHeaders(), not headers(): WebKit leaves cookie-related headers out of headers().
+    const postHeaders = await post?.allHeaders();
+    expect(postHeaders?.['x-tdms-csrf']).toBe('1');
+    expect(postHeaders?.cookie).toContain('tdms_session=test-cookie');
     expect(post?.postDataJSON()).toEqual({ hr_employee_no: '9001', password: SECRET_PASSWORD });
     for (const request of seen) expect(request.url()).not.toContain(SECRET_PASSWORD);
     const stored = await page.evaluate(() =>
