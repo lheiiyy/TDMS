@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import css from './index.css?raw';
 
 // Reads the theme tokens from index.css (the one place they live) and checks the contrast of
-// every text pair the shell uses, in light and in dark (WCAG 2.2: 4.5:1 text, 3:1 focus ring).
+// every text pair the shell uses, in light and in dark (WCAG 2.2: 4.5:1 text, 3:1 focus ring and
+// input border).
 
 function block(source: string, start: number): string {
   const open = source.indexOf('{', start);
@@ -37,8 +38,20 @@ function contrast(a: string, b: string): number {
 
 const light = tokens(block(css, css.indexOf(':root')));
 const darkMedia = block(css, css.indexOf('@media (prefers-color-scheme: dark)'));
-// Dark only overrides the tokens that change; the navigation is dark in both modes.
-const dark = { ...light, ...tokens(block(darkMedia, darkMedia.indexOf(':root'))) };
+const darkOverrides = tokens(block(darkMedia, darkMedia.indexOf(':root')));
+// Dark only overrides the tokens that change. These are the only tokens allowed to keep their
+// light value: the navigation is dark in both modes, and the lime fill and its ink do not change.
+const SAME_IN_BOTH = [
+  'accent',
+  'on-accent',
+  'warning',
+  'nav',
+  'nav-ink',
+  'nav-label',
+  'nav-line',
+  'nav-focus',
+];
+const dark = { ...light, ...darkOverrides };
 
 const TEXT_PAIRS: [string, string][] = [
   ['ink', 'canvas'],
@@ -61,6 +74,11 @@ const FOCUS_PAIRS: [string, string][] = [
   ['focus', 'canvas'],
   ['focus', 'surface'],
   ['nav-focus', 'nav'],
+];
+// WCAG 1.4.11 non-text contrast: the input border against the input fill and the page behind it.
+const BORDER_PAIRS: [string, string][] = [
+  ['input-line', 'surface'],
+  ['input-line', 'canvas'],
 ];
 
 // The prototype's lime is a fill (active item, primary button) and is never text on a light
@@ -86,6 +104,23 @@ describe.each([
 
   it.each(FOCUS_PAIRS)('%s ring on %s has contrast of 3:1 or better', (fg, bg) => {
     expect(contrast(theme[fg], theme[bg])).toBeGreaterThanOrEqual(3);
+  });
+
+  it.each(BORDER_PAIRS)('%s border on %s has non-text contrast of 3:1 or better', (fg, bg) => {
+    expect(contrast(theme[fg], theme[bg])).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('dark scheme overrides', () => {
+  it('overrides every token except the ones allowed to stay equal', () => {
+    const expected = Object.keys(light)
+      .filter((name) => !SAME_IN_BOTH.includes(name))
+      .sort();
+    expect(Object.keys(darkOverrides).sort()).toEqual(expected);
+  });
+
+  it('lists only real light tokens as allowed to stay equal', () => {
+    for (const name of SAME_IN_BOTH) expect(Object.keys(light)).toContain(name);
   });
 });
 

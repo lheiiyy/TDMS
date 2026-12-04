@@ -36,6 +36,8 @@ export function SignInPage({
   }
 
   const shown = error ?? notice;
+  // A real error is red; the session-ended notice is information, so it uses the neutral ink.
+  const tone = error === undefined ? 'text-ink-secondary' : 'text-danger';
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-6 px-4 py-8">
       <div>
@@ -53,7 +55,7 @@ export function SignInPage({
           id="sign-in-status"
           role="alert"
           aria-live="polite"
-          className="text-sm font-semibold text-danger"
+          className={`text-sm font-semibold ${tone}`}
         >
           {shown ?? ''}
         </p>

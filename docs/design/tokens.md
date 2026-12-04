@@ -1,6 +1,6 @@
 # Design tokens (FS-15-FIX)
 
-Source: the approved Claude Design prototype (Handover §1), read by Leo's Claude session on 2026-12-03 and written in issue #120. All colours are tokens in `apps/web/src/index.css` (one file); `apps/web/src/theme.test.ts` checks text contrast 4.5:1 or better and the focus ring 3:1 or better, in light and dark. Light and dark follow the system setting; there is no manual switch. Navigation (sidebar, rail, bottom bar, More sheet) is dark in both modes.
+Source: the approved Claude Design prototype (Handover §1), read by Leo's Claude session on 2026-12-03 and written in issue #120. All colours are tokens in `apps/web/src/index.css` (one file); `apps/web/src/theme.test.ts` checks text contrast 4.5:1 or better and the focus ring and input border 3:1 or better, in light and dark; it also checks that the dark block overrides every token except the ones listed as the same in both modes (accent, on-accent, warning and the navigation tokens). Light and dark follow the system setting; there is no manual switch. Navigation (sidebar, rail, bottom bar, More sheet) is dark in both modes.
 
 ## Colour tokens
 
@@ -13,7 +13,7 @@ Source: the approved Claude Design prototype (Handover §1), read by Leo's Claud
 | ink-muted                      | `#6b7163`             | `#a3a68f`             | muted text (dark value derived)                                                                                            |
 | eyebrow                        | `#5d7210`             | `#c8dc2e`             | eyebrow text                                                                                                               |
 | line                           | `#eceee6`             | `#3a3a2a`             | card border (dark value derived)                                                                                           |
-| input-line                     | `#d6d8cd`             | `#4a4a38`             | input border (dark value derived)                                                                                          |
+| input-line                     | `#8a8e7f`             | `#727260`             | input border; darker than the prototype's `#d6d8cd` (light) for 3:1 non-text contrast (dark value derived)                 |
 | accent                         | `#c8dc2e`             | same                  | active navigation item and primary button fill; never text on a light background                                           |
 | on-accent                      | `#17170f`             | same                  | text on the accent (weight 800 on buttons)                                                                                 |
 | secondary-line / secondary-ink | `#d6d8cd` / `#4a5043` | `#4a4a38` / `#d4d6c4` | secondary button (white, 1.5 px border)                                                                                    |
@@ -26,7 +26,7 @@ Source: the approved Claude Design prototype (Handover §1), read by Leo's Claud
 | focus                          | `#4a5a0c`             | `#c8dc2e`             | focus ring on the canvas and cards                                                                                         |
 | nav-focus                      | `#c8dc2e`             | same                  | focus ring inside the dark navigation                                                                                      |
 
-Known limits: the input border is a prototype value and is below 3:1 against its surface in both modes (the field is also marked by its label and shape); the dark input border `#4a4a38` is likewise about 1.7:1. Not a text pair, so not tested.
+Input border: the prototype's `#d6d8cd` is 1.44:1 against the white surface (and the derived dark `#4a4a38` 1.69:1), below the WCAG 2.2 non-text minimum of 3:1. The border is darker instead: `#8a8e7f` is 3.36:1 on `surface` and 3.06:1 on `canvas` (light); `#727260` is 3.12:1 on `surface` and 3.57:1 on `canvas` (dark). `theme.test.ts` checks both pairs in both modes. The secondary button border (`secondary-line`) keeps the prototype value; the button is also marked by its text.
 
 ## Shapes and type
 

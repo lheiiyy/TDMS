@@ -112,6 +112,8 @@ test.describe('FS-15-FIX screenshots', () => {
             await page.goto('/#/dashboard');
             await page.getByRole('button', { name: 'More' }).click();
             await expect(page.getByRole('dialog', { name: 'All modules' })).toBeVisible();
+            // Move the pointer away so no hover state shows in the screenshot.
+            await page.mouse.move(0, 0);
             await shot(page, 'more-sheet', testInfo);
           });
         }
