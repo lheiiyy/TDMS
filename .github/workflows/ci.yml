@@ -140,10 +140,46 @@ jobs:
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
       - name: Install Playwright browsers and system packages
         if: steps.changes.outputs.run == 'true' && steps.pwcache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium webkit
+        timeout-minutes: 8
+        run: |
+          # Fail fast instead of stalling on a slow mirror (applies to the apt-get that Playwright runs).
+          printf '%s\n' 'Acquire::Retries "2";' 'Acquire::http::Timeout "20";' 'Acquire::https::Timeout "20";' | sudo tee /etc/apt/apt.conf.d/99-ci-fail-fast
+          # One retry of the environment setup only; the e2e checks are never retried.
+          for attempt in 1 2; do
+            start=$SECONDS
+            if timeout -k 10 180 npx playwright install --with-deps chromium webkit; then
+              echo "Install attempt $attempt passed in $((SECONDS - start)) s"
+              exit 0
+            fi
+            echo "Install attempt $attempt failed or timed out after $((SECONDS - start)) s"
+            if [ "$attempt" = 2 ]; then
+              exit 1
+            fi
+            sudo pkill -x apt-get || true
+            sudo pkill -x dpkg || true
+            sudo dpkg --configure -a || true
+          done
       - name: Install system packages only (browsers cached)
         if: steps.changes.outputs.run == 'true' && steps.pwcache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium webkit
+        timeout-minutes: 8
+        run: |
+          # Fail fast instead of stalling on a slow mirror (applies to the apt-get that Playwright runs).
+          printf '%s\n' 'Acquire::Retries "2";' 'Acquire::http::Timeout "20";' 'Acquire::https::Timeout "20";' | sudo tee /etc/apt/apt.conf.d/99-ci-fail-fast
+          # One retry of the environment setup only; the e2e checks are never retried.
+          for attempt in 1 2; do
+            start=$SECONDS
+            if timeout -k 10 180 npx playwright install-deps chromium webkit; then
+              echo "Install attempt $attempt passed in $((SECONDS - start)) s"
+              exit 0
+            fi
+            echo "Install attempt $attempt failed or timed out after $((SECONDS - start)) s"
+            if [ "$attempt" = 2 ]; then
+              exit 1
+            fi
+            sudo pkill -x apt-get || true
+            sudo pkill -x dpkg || true
+            sudo dpkg --configure -a || true
+          done
       - name: Run e2e checks (Chromium and WebKit)
         if: steps.changes.outputs.run == 'true'
         run: npm run e2e -w apps/web
