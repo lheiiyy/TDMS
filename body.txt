@@ -1,0 +1,111 @@
+### Objective
+
+Let the loop use a free code graph (graphify) and compact working style to save tokens; superpowers excluded inside the loop
+
+### Project
+
+TDMS
+
+### Repo
+
+lheiiyy/tdms
+
+### Feature name
+
+LOOP-TOKEN-01
+
+### Project folder
+
+_No response_
+
+### Stack
+
+Task ID LOOP-TOKEN-01 (a loop-process slice, not a ROADMAP row; approved by Leo's delegate on 2026-12-05 on Leo's instruction to use /graphify, caveman and superpowers "in building the project to save token"). The LOOP- prefix is allowed by the merge gate. Confirm repo is lheiiyy/tdms; if not, STOP. Read CLAUDE.md, docs/PROJECT-STATE.md and `.github/github-loop.json` first. Start from updated main (PR #131 merged as 48c1a27).
+
+Problem: every Code and Lead run starts cold and re-reads many files; Leo is on a limited-token plan. The owner proxy session built a code graph of this repo with graphify (AST only, no API key, about 1 minute, 3,640 nodes, 7,379 edges, no import cycles) and it answers structure questions ("what calls X", "where is Y") without opening many files. Leo wants the loop to use it, and to use compact output.
+
+Wanted (docs and ignore file only; no code, no dependency of the repo):
+1. `CLAUDE.md`: add one short section "Token saving (Leo, 2026-12-05)" after "Read order". Content, in plain formal English: at the start of a slice, if the shell can reach pip, run `pip install --break-system-packages graphifyy` then `graphify update .` (AST only: never semantic extraction, never an API key, never commit the output), then use `graphify query "<question>"`, `graphify explain "<node>"` or `graphify path "<A>" "<B>"` to find files before opening them. A graph answer is a lead, not evidence: read the real file before editing it or citing it in a result (about 8 percent of the edges are inferred and the graph can be stale: compare `Built from commit` with `git rev-parse HEAD` and re-run `graphify update .`). If pip or the install is refused, skip it and say so in one line of the result; the slice is never blocked by it.
+2. `.gitignore`: add `graphify-out/`.
+3. Same section: compact working style (short status lines, no recap, no filler) is for working messages only. Plan text, PR text, docs, UI text and every line the loop scripts parse (`Plan check`, `Request check`, `Model`, `Why`, `Reviewed head`, `VERDICT`, `Unchecked`) stay in full plain formal English, as the rules above already require.
+4. Same section: the superpowers skill set is NOT used inside the loop. Reason (one line): its rule of invoking skills before every reply, brainstorming first, adds tokens and conflicts with the one-OK-per-slice flow of this file; CLAUDE.md wins (it says so for user instructions). Leo may reverse this.
+5. Report in the result: whether the graph install worked, how many times a graph answer replaced opening files, and any graph answer that turned out wrong.
+6. Docs: one line in docs/PROJECT-STATE.md, one CHANGELOG entry.
+
+Out of scope: committing `graphify-out/` or any generated graph, semantic extraction of docs, git hooks, an MCP server, any change to `package.json`, the lockfile, `tools/approved-dependencies.json` (graphifyy is a tool used by the agent, not a repository dependency), `.github/`, `apps/`, `db/`, the loop scripts.
+
+Acceptance: `npm test`, `npm run check:deps`, lint exit 0 (nothing in them changes); `git diff` limited to `CLAUDE.md`, `.gitignore`, the plan file, PROJECT-STATE and CHANGELOG; CI green on the exact head.
+
+Risk: high (CLAUDE.md is the project instruction file and governs the loop). Build sonnet, review opus, owner proxy audit, Leo taps Merge. One PR. Every commit, including the plan commit, starts with `LOOP-TOKEN-01`. Every phase 2 result carries `Plan check: N of N`; every Lead verdict carries `Request check: N of N` (D083).
+
+### Users
+
+Leo (owner); Lead and Code tasks. Tablet, phone and desktop for the GitHub UI.
+
+### Release policy
+
+no deploy
+
+### Model (leave Auto unless you want to force one)
+
+Auto
+
+### Context
+
+The repository is the source of truth. Read the existing docs first and don't re-read the whole codebase.
+
+### Phase 1: Plan (do this first, then stop)
+
+Write <project folder>/docs/plan-<feature>.md with these sections, each kept tight:
+1. Business plan: problem, users, value, scope, out-of-scope, success metrics, risks, effort estimate.
+2. Architecture: components, data flow, schema changes, integration points, migration path, key decisions with one-line reasons.
+3. Task breakdown: ordered tasks, each with the responsible agent, the files touched and a pass/fail check.
+4. Test plan: what gets tested, with which tooling, and what "tests pass" means.
+5. Merge plan: branch name, merge method, the conditions for merging, the release policy, and three lines of their own: `Risk: low|normal|high`, `CI required: yes|no` and `Files in scope: <folders/ and files>`.
+6. Readiness: READY / NEEDS SETUP / BLOCKED / NOT REQUIRED / UNVERIFIED for every dependency, and one checklist of what I must do by hand.
+End the file with the line "AWAITING APPROVAL". Make no code changes in Phase 1.
+
+
+### Phase 2: Build, test, debug, merge (only after I reply "APPROVED")
+
+The approved plan authorizes everything in it, including the merge.
+1. Create a feature branch. Implement the tasks in order, one commit per task.
+2. Set up the test harness from the test plan, write the tests, run them.
+3. Debug failures: find the root cause before fixing, fix the cause and not the symptom, then re-run.
+4. The Lead reviews the exact head independently; Code fixes until the verdict is APPROVED.
+5. When every acceptance criterion passes, merge to the main branch using the plan's merge method, verify the merge, and deploy only as the release policy says. Update the project docs with status, decisions and test results.
+
+
+### Constraints
+
+- Repo identity gate: confirm the repo and project match the Repo field before any change. If they don't, stop.
+- Do only what the approved plan says. No extra features, files or dependencies.
+- Never commit secrets (API keys, clasp credentials, tokens). Assume authentication is already set up.
+- Never force-push, rewrite history, or delete files or data outside the plan.
+- Keep docs short and structured. Report only at checkpoints.
+
+
+### Stop and ask when
+
+- Anything must change outside the approved plan (scope, schema, architecture).
+- A fix needs a new dependency or external service.
+- The same error survives 2 fix attempts.
+- A merge conflict touches files outside the plan.
+
+
+### Acceptance criteria
+
+- [ ] The plan file existed and was approved before any code was written
+- [ ] All planned tests ran and passed, with the output shown
+- [ ] Merged to main with a clean working tree
+- [ ] Docs updated with status, decisions and test results
+- [ ] Final summary lists every file changed and the test results
+
+
+### Progress evidence
+
+Back every completion claim with a command output or a changed file.
+
+
+---
+_Generated by [Claude Code](https://claude.ai/code)_
