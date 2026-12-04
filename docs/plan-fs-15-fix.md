@@ -87,4 +87,8 @@ Checklist for Leo:
 2. Confirm the `#8d907a` group label deviation, or say to keep `#7d806b` and accept the contrast failure.
 3. After the proxy audit says `PASS`, tap Merge on the PR, then compare staging with the prototype on the tablet.
 
-AWAITING APPROVAL
+APPROVED by lheiiyy on 2026-12-04
+
+## Status
+
+Built on `claude/fs-15-fix`, PR #125, awaiting the Lead's review. Decisions: both font packages approved (exact pins); the `#8d907a` group label; navigation items kept at 44 px (existing e2e target-size check). Glyphs from `@material-symbols/svg-400` 0.50.0 (one-off pack, not installed). Tests: see PROJECT-STATE.
