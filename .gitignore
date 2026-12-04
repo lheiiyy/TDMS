@@ -42,3 +42,7 @@ apps/api/src/generated/
 # Python bytecode (the github-loop scripts); never committed
 __pycache__/
 *.pyc
+
+# Playwright output (apps/web e2e)
+test-results/
+playwright-report/

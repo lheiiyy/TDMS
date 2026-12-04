@@ -6,14 +6,17 @@ const PORT = 4173;
 // FS-16 auth checks run against the Vite dev server (development allows an http://127.0.0.1 API
 // base URL, so the mocked /api/v1/auth/* calls are same-origin).
 const DEV_PORT = 4174;
+// FS-15-E2E: local echo server; the dev server proxies /api/v1/auth/sign-in to it (e2e only).
+const ECHO_PORT = 4175;
 
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.e2e.ts',
   outputDir: './test-results',
   fullyParallel: true,
-  reporter: 'list',
-  use: { baseURL: `http://127.0.0.1:${PORT}` },
+  // In CI the HTML report is written to playwright-report/ and uploaded as an artifact on failure.
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  use: { baseURL: `http://127.0.0.1:${PORT}`, trace: 'retain-on-failure' },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },
@@ -31,7 +34,16 @@ export default defineConfig({
       url: `http://127.0.0.1:${DEV_PORT}`,
       reuseExistingServer: false,
       timeout: 120_000,
-      env: { VITE_API_BASE_URL: `http://127.0.0.1:${DEV_PORT}` },
+      env: {
+        VITE_API_BASE_URL: `http://127.0.0.1:${DEV_PORT}`,
+        E2E_ECHO_URL: `http://127.0.0.1:${ECHO_PORT}`,
+      },
+    },
+    {
+      command: 'node e2e/echo-server.mjs',
+      url: `http://127.0.0.1:${ECHO_PORT}`,
+      reuseExistingServer: false,
+      env: { ECHO_PORT: String(ECHO_PORT) },
     },
   ],
 });

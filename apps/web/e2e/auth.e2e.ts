@@ -185,6 +185,7 @@ test.describe('requests and messages', () => {
   test('sign-in sends the cookie and the CSRF header, and nothing secret leaks', async ({
     page,
     context,
+    browserName,
   }) => {
     await context.addCookies([{ name: 'tdms_session', value: 'test-cookie', url: BASE }]);
     const seen = await mockAuth(page, {
@@ -197,8 +198,13 @@ test.describe('requests and messages', () => {
     await fillSignIn(page);
     await expect(page.getByText('Skip to main content')).toBeAttached();
     const post = seen.find((request) => request.method() === 'POST');
-    expect(post?.headers()['x-tdms-csrf']).toBe('1');
-    expect(post?.headers().cookie).toContain('tdms_session=test-cookie');
+    const postHeaders = await post?.allHeaders();
+    expect(postHeaders?.['x-tdms-csrf']).toBe('1');
+    // WebKit does not expose Cookie on a request that page.route fulfils (the real-server check below
+    // proves WebKit does send it), so this header is asserted on the mocked request in Chromium only.
+    if (browserName === 'chromium') {
+      expect(postHeaders?.cookie).toContain('tdms_session=test-cookie');
+    }
     expect(post?.postDataJSON()).toEqual({ hr_employee_no: '9001', password: SECRET_PASSWORD });
     for (const request of seen) expect(request.url()).not.toContain(SECRET_PASSWORD);
     const stored = await page.evaluate(() =>
@@ -206,6 +212,27 @@ test.describe('requests and messages', () => {
     );
     expect(stored).not.toContain(SECRET_PASSWORD);
     expect(logs.join('\n')).not.toContain(SECRET_PASSWORD);
+  });
+
+  test('sign-in reaches a real server with the cookie and the CSRF header', async ({
+    page,
+    context,
+  }) => {
+    // Only /me is mocked; the sign-in call is proxied to the local echo server (no page.route).
+    await context.addCookies([{ name: 'tdms_session', value: 'test-cookie', url: BASE }]);
+    await page.route('**/api/v1/auth/me', (route) =>
+      route.fulfill({
+        status: 401,
+        contentType: 'application/json',
+        body: JSON.stringify(fail('AUTH_REQUIRED')),
+      }),
+    );
+    await page.goto('/');
+    const reply = page.waitForResponse((r) => r.url().endsWith('/api/v1/auth/sign-in'));
+    await fillSignIn(page);
+    const body = await (await reply).json();
+    expect(body.meta).toEqual({ cookie_seen: true, csrf_header: '1', method: 'POST' });
+    await expect(page.getByText('Skip to main content')).toBeAttached();
   });
 
   test('a wrong password and a wrong ID give the same message', async ({ page }) => {
