@@ -269,8 +269,8 @@ test.describe('More sheet at 360 px', () => {
 test.describe('theme', () => {
   test('follows the system colour scheme', async ({ browser }) => {
     for (const [colorScheme, background] of [
-      ['light', 'rgb(255, 255, 255)'],
-      ['dark', 'rgb(15, 23, 42)'],
+      ['light', 'rgb(244, 245, 239)'],
+      ['dark', 'rgb(26, 26, 18)'],
     ] as const) {
       const context = await browser.newContext({ colorScheme });
       const page = await context.newPage();

@@ -46,9 +46,9 @@ export function ChangePasswordPage({
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-6 px-4 py-8">
       <div>
-        <p className="text-lg font-semibold">TDMS</p>
-        <h1 className="text-2xl font-semibold">Change your password</h1>
-        <p className="pt-2 text-sm text-ink-muted">
+        <p className="text-xs font-extrabold tracking-[0.09em] text-eyebrow uppercase">TDMS</p>
+        <h1 className="text-2xl font-extrabold">Change your password</h1>
+        <p className="pt-2 text-sm text-ink-secondary">
           {shortName}, you must set a new password before you continue.
         </p>
       </div>
@@ -58,7 +58,12 @@ export function ChangePasswordPage({
         }}
         className="flex flex-col gap-4"
       >
-        <div id="change-status" role="alert" aria-live="polite" className="text-sm text-ink">
+        <div
+          id="change-status"
+          role="alert"
+          aria-live="polite"
+          className="text-sm font-semibold text-danger"
+        >
           {messages.map((text) => (
             <p key={text}>{text}</p>
           ))}

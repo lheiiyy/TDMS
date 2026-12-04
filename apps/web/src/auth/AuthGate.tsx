@@ -15,8 +15,8 @@ function LoadingScreen({ startingDelayMs }: { startingDelayMs?: number }) {
   return (
     <main className="flex min-h-dvh items-center justify-center px-4">
       <div role="status" aria-live="polite" className="flex max-w-sm flex-col gap-2 text-center">
-        <p className="text-ink-muted">Loading</p>
-        {slow && <p className="text-ink">{STARTING_MESSAGE}</p>}
+        <p className="font-semibold text-ink-muted">Loading</p>
+        {slow && <p className="text-ink-secondary">{STARTING_MESSAGE}</p>}
       </div>
     </main>
   );
@@ -26,8 +26,8 @@ function LoadingScreen({ startingDelayMs }: { startingDelayMs?: number }) {
 function UnreachableScreen({ onRetry }: { onRetry: () => void }) {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-6 px-4 py-8">
-      <h1 className="text-2xl font-semibold">TDMS</h1>
-      <p role="alert" className="text-base text-ink">
+      <h1 className="text-2xl font-extrabold">TDMS</h1>
+      <p role="alert" className="text-base font-semibold text-danger">
         {UNREACHABLE_MESSAGE}
       </p>
       <button type="button" onClick={onRetry} className={`${PRIMARY_BUTTON} min-w-touch`}>

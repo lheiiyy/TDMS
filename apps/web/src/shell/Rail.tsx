@@ -20,7 +20,7 @@ export function Rail({
       aria-label="Main navigation"
       data-nav="rail"
       data-expanded={expanded}
-      className={`sticky top-0 hidden h-dvh shrink-0 flex-col overflow-y-auto border-r border-line bg-surface p-2 md:flex lg:hidden ${
+      className={`sticky top-0 hidden h-dvh shrink-0 flex-col overflow-y-auto bg-nav p-2 md:flex lg:hidden ${
         expanded ? 'w-rail-open' : 'w-rail'
       }`}
     >
@@ -30,7 +30,7 @@ export function Rail({
         aria-controls="rail-items"
         aria-label={expanded ? 'Hide navigation labels' : 'Show navigation labels'}
         onClick={() => setExpanded((value) => !value)}
-        className="mb-2 flex min-h-touch min-w-touch items-center justify-center rounded-md text-ink hover:bg-canvas"
+        className="mb-2 flex min-h-touch min-w-touch items-center justify-center rounded-[11px] text-nav-ink hover:bg-nav-line"
       >
         <Icon name={expanded ? 'close' : 'menu'} />
       </button>

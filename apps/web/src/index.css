@@ -1,40 +1,71 @@
 @import 'tailwindcss';
 
 /*
- * TDMS theme tokens (FS-15). Every colour, spacing and focus-ring token lives in this file only.
+ * TDMS theme tokens (FS-15, restyled by FS-15-FIX to the approved Claude Design prototype). Every colour, spacing and focus-ring token lives in this file only.
  * Light and dark follow the system setting (prefers-color-scheme); there is no manual switch.
  * Text pairs keep a contrast of 4.5:1 or better and the focus ring 3:1 or better
  * (checked by src/theme.test.ts).
  */
+/* Fonts are served by the app (no outside request): Latin subset only, variable files. */
+@font-face {
+  font-family: 'Figtree Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 900;
+  src: url('@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2')
+    format('woff2-variations');
+}
+
+@font-face {
+  font-family: 'JetBrains Mono Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url('@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2')
+    format('woff2-variations');
+}
+
 :root {
   color-scheme: light;
-  --tdms-canvas: #ffffff;
-  --tdms-surface: #f3f4f6;
-  --tdms-ink: #111827;
-  --tdms-ink-muted: #4b5563;
-  --tdms-line: #d1d5db;
-  --tdms-accent: #1d4ed8;
-  --tdms-on-accent: #ffffff;
-  --tdms-accent-soft: #dbeafe;
-  --tdms-on-accent-soft: #1e3a8a;
-  --tdms-focus: #b45309;
-  --tdms-scrim: rgb(17 24 39 / 0.5);
+  --tdms-canvas: #f4f5ef;
+  --tdms-surface: #ffffff;
+  --tdms-ink: #1b1d16;
+  --tdms-ink-secondary: #5c6254;
+  --tdms-ink-muted: #6b7163;
+  --tdms-eyebrow: #5d7210;
+  --tdms-line: #eceee6;
+  --tdms-input-line: #8a8e7f;
+  --tdms-accent: #c8dc2e;
+  --tdms-on-accent: #17170f;
+  --tdms-secondary-line: #d6d8cd;
+  --tdms-secondary-ink: #4a5043;
+  --tdms-danger: #b3261e;
+  --tdms-warning: #ffb020;
+  --tdms-nav: #1d1d14;
+  --tdms-nav-ink: #d4d6c4;
+  --tdms-nav-label: #8d907a;
+  --tdms-nav-line: #2e2e22;
+  --tdms-focus: #4a5a0c;
+  --tdms-nav-focus: #c8dc2e;
+  --tdms-scrim: rgb(23 23 15 / 0.55);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --tdms-canvas: #0f172a;
-    --tdms-surface: #1e293b;
-    --tdms-ink: #f1f5f9;
-    --tdms-ink-muted: #cbd5e1;
-    --tdms-line: #475569;
-    --tdms-accent: #93c5fd;
-    --tdms-on-accent: #0f172a;
-    --tdms-accent-soft: #1e3a8a;
-    --tdms-on-accent-soft: #ffffff;
-    --tdms-focus: #fbbf24;
-    --tdms-scrim: rgb(0 0 0 / 0.6);
+    --tdms-canvas: #1a1a12;
+    --tdms-surface: #26261b;
+    --tdms-ink: #ffffff;
+    --tdms-ink-secondary: #b9bca6;
+    --tdms-ink-muted: #a3a68f;
+    --tdms-eyebrow: #c8dc2e;
+    --tdms-line: #3a3a2a;
+    --tdms-input-line: #727260;
+    --tdms-secondary-line: #4a4a38;
+    --tdms-secondary-ink: #d4d6c4;
+    --tdms-danger: #ff8a80;
+    --tdms-focus: #c8dc2e;
+    --tdms-scrim: rgb(0 0 0 / 0.65);
   }
 }
 
@@ -42,17 +73,29 @@
   --color-canvas: var(--tdms-canvas);
   --color-surface: var(--tdms-surface);
   --color-ink: var(--tdms-ink);
+  --color-ink-secondary: var(--tdms-ink-secondary);
   --color-ink-muted: var(--tdms-ink-muted);
+  --color-eyebrow: var(--tdms-eyebrow);
   --color-line: var(--tdms-line);
+  --color-input-line: var(--tdms-input-line);
   --color-accent: var(--tdms-accent);
   --color-on-accent: var(--tdms-on-accent);
-  --color-accent-soft: var(--tdms-accent-soft);
-  --color-on-accent-soft: var(--tdms-on-accent-soft);
+  --color-secondary-line: var(--tdms-secondary-line);
+  --color-secondary-ink: var(--tdms-secondary-ink);
+  --color-danger: var(--tdms-danger);
+  --color-warning: var(--tdms-warning);
+  --color-nav: var(--tdms-nav);
+  --color-nav-ink: var(--tdms-nav-ink);
+  --color-nav-label: var(--tdms-nav-label);
+  --color-nav-line: var(--tdms-nav-line);
   --color-focus: var(--tdms-focus);
+  --color-nav-focus: var(--tdms-nav-focus);
   --color-scrim: var(--tdms-scrim);
 }
 
 @theme {
+  --font-sans: 'Figtree Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
   /* 44 px: the smallest touch target (WCAG 2.5.5). */
   --spacing-touch: 2.75rem;
   --spacing-rail: 4.5rem;
@@ -65,10 +108,17 @@
   body {
     background-color: var(--tdms-canvas);
     color: var(--tdms-ink);
+    font-family: var(--font-sans);
   }
 
   :focus-visible {
     outline: 3px solid var(--tdms-focus);
     outline-offset: 2px;
+  }
+
+  /* Dark navigation (sidebar, rail, bottom bar, More sheet): a lime ring shows on it in both modes. */
+  [data-nav] :focus-visible,
+  [data-nav-dark] :focus-visible {
+    outline-color: var(--tdms-nav-focus);
   }
 }

@@ -8,14 +8,14 @@ export function Sidebar({ active, account }: { active: NavItem; account?: Accoun
     <nav
       aria-label="Main navigation"
       data-nav="sidebar"
-      className="sticky top-0 hidden h-dvh w-sidebar shrink-0 flex-col overflow-y-auto border-r border-line bg-surface px-3 py-4 lg:flex"
+      className="sticky top-0 hidden h-dvh w-sidebar shrink-0 flex-col overflow-y-auto bg-nav px-3 py-4 text-nav-ink lg:flex"
     >
-      <p className="px-3 pb-3 text-lg font-semibold">TDMS</p>
+      <p className="px-3 pb-4 text-lg font-extrabold text-white">TDMS</p>
       {NAV_GROUPS.map((group) => (
         <section key={group.id} aria-labelledby={`sidebar-${group.id}`} className="pb-3">
           <h2
             id={`sidebar-${group.id}`}
-            className="px-3 pb-1 text-xs font-semibold tracking-wide text-ink-muted uppercase"
+            className="px-3 pb-1.5 text-[10.5px] font-extrabold tracking-[0.09em] text-nav-label uppercase"
           >
             {group.label}
           </h2>
@@ -29,8 +29,8 @@ export function Sidebar({ active, account }: { active: NavItem; account?: Accoun
         </section>
       ))}
       {account && (
-        <div className="mt-auto border-t border-line px-3 pt-3">
-          <AccountControls account={account} />
+        <div className="mt-auto border-t border-nav-line px-3 pt-3">
+          <AccountControls account={account} onDark />
         </div>
       )}
     </nav>

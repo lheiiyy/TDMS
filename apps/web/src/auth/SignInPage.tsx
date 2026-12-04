@@ -36,11 +36,13 @@ export function SignInPage({
   }
 
   const shown = error ?? notice;
+  // A real error is red; the session-ended notice is information, so it uses the neutral ink.
+  const tone = error === undefined ? 'text-ink-secondary' : 'text-danger';
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-6 px-4 py-8">
       <div>
-        <p className="text-lg font-semibold">TDMS</p>
-        <h1 className="text-2xl font-semibold">Sign in</h1>
+        <p className="text-xs font-extrabold tracking-[0.09em] text-eyebrow uppercase">TDMS</p>
+        <h1 className="text-2xl font-extrabold">Sign in</h1>
       </div>
       <form
         onSubmit={(event) => {
@@ -49,12 +51,18 @@ export function SignInPage({
         className="flex flex-col gap-4"
         noValidate={false}
       >
-        <p id="sign-in-status" role="alert" aria-live="polite" className="text-sm text-ink">
+        <p
+          id="sign-in-status"
+          role="alert"
+          aria-live="polite"
+          className={`text-sm font-semibold ${tone}`}
+        >
           {shown ?? ''}
         </p>
         <TextField
           id="employee-id"
           label="Employee ID"
+          mono
           type="text"
           inputMode="numeric"
           pattern="[0-9]*"

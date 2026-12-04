@@ -1,19 +1,21 @@
 import { useState, type InputHTMLAttributes } from 'react';
 
-const INPUT = 'min-h-touch w-full rounded-md border border-line bg-canvas px-3 text-base text-ink';
+const INPUT =
+  'min-h-touch w-full rounded-xl border border-input-line bg-surface px-3 text-base text-ink';
 
 /** A labelled text input. 16 px text keeps iOS Safari from zooming on focus. */
 export function TextField({
   id,
   label,
+  mono = false,
   ...rest
-}: { id: string; label: string } & InputHTMLAttributes<HTMLInputElement>) {
+}: { id: string; label: string; mono?: boolean } & InputHTMLAttributes<HTMLInputElement>) {
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className="text-sm font-semibold text-ink-secondary">
         {label}
       </label>
-      <input id={id} name={id} className={INPUT} {...rest} />
+      <input id={id} name={id} className={mono ? `${INPUT} font-mono` : INPUT} {...rest} />
     </div>
   );
 }
@@ -37,7 +39,7 @@ export function PasswordField({
   const [shown, setShown] = useState(false);
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className="text-sm font-semibold text-ink-secondary">
         {label}
       </label>
       <div className="flex gap-2">
@@ -62,7 +64,7 @@ export function PasswordField({
           onClick={() => {
             setShown((current) => !current);
           }}
-          className="min-h-touch min-w-touch shrink-0 rounded-md border border-line bg-surface px-3 text-sm text-ink"
+          className="min-h-touch min-w-touch shrink-0 rounded-lg border-[1.5px] border-secondary-line bg-surface px-3 text-sm font-semibold text-secondary-ink"
         >
           {shown ? 'Hide' : 'Show'}
           <span className="sr-only"> {label.toLowerCase()}</span>
@@ -73,6 +75,6 @@ export function PasswordField({
 }
 
 export const PRIMARY_BUTTON =
-  'min-h-touch w-full rounded-md bg-accent px-4 text-base font-semibold text-on-accent disabled:opacity-60';
+  'min-h-touch w-full rounded-xl bg-accent px-4 text-base font-extrabold text-on-accent disabled:opacity-60';
 export const SECONDARY_BUTTON =
-  'min-h-touch w-full rounded-md border border-line bg-surface px-4 text-base text-ink';
+  'min-h-touch w-full rounded-xl border-[1.5px] border-secondary-line bg-surface px-4 text-base font-semibold text-secondary-ink';

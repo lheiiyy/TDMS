@@ -4,9 +4,10 @@ import type { NavItem } from './nav';
 type Layout = 'row' | 'icon' | 'stack';
 
 const LAYOUT: Record<Layout, string> = {
-  row: 'min-h-touch w-full gap-3 rounded-md px-3 text-sm',
-  icon: 'min-h-touch min-w-touch w-full justify-center rounded-md',
-  stack: 'min-h-touch w-full flex-col justify-center gap-0.5 rounded-md px-1 text-xs leading-tight',
+  row: 'min-h-touch w-full gap-3 rounded-[11px] px-3 text-sm font-semibold',
+  icon: 'min-h-touch min-w-touch w-full justify-center rounded-[11px]',
+  stack:
+    'min-h-touch w-full flex-col justify-center gap-0.5 rounded-[11px] px-1 text-xs leading-tight font-semibold',
 };
 
 /**
@@ -24,9 +25,7 @@ export function NavLink({
   layout?: Layout;
   onNavigate?: () => void;
 }) {
-  const tone = active
-    ? 'bg-accent-soft font-semibold text-on-accent-soft'
-    : 'text-ink hover:bg-surface hover:underline';
+  const tone = active ? 'bg-accent text-on-accent' : 'text-nav-ink hover:bg-nav-line';
   const iconOnly = layout === 'icon';
   return (
     <a

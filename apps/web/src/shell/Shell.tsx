@@ -37,7 +37,7 @@ export function Shell({ path, account }: { path: string; account?: Account }) {
       <a
         href={`#${MAIN_ID}`}
         onClick={skipToMain}
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:flex focus:min-h-touch focus:items-center focus:rounded-md focus:bg-surface focus:px-4 focus:text-ink"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:flex focus:min-h-touch focus:items-center focus:rounded-lg focus:bg-surface focus:px-4 focus:font-semibold focus:text-ink"
       >
         Skip to main content
       </a>
@@ -45,7 +45,7 @@ export function Shell({ path, account }: { path: string; account?: Account }) {
       <Rail active={active} />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex min-h-touch items-center justify-between gap-2 border-b border-line px-4 lg:hidden">
-          <p className="text-lg font-semibold">TDMS</p>
+          <p className="text-lg font-extrabold">TDMS</p>
           {shown && <AccountControls account={shown} />}
         </header>
         <main
@@ -54,7 +54,7 @@ export function Shell({ path, account }: { path: string; account?: Account }) {
           className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-24 md:px-8 md:pb-8"
         >
           {account && (
-            <p role="alert" className="text-sm text-ink">
+            <p role="alert" className="text-sm font-semibold text-danger">
               {notice ?? ''}
             </p>
           )}
