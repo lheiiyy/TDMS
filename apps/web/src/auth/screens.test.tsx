@@ -52,7 +52,7 @@ describe('AuthGate', () => {
   });
   it('shows only the change-password screen while a change is forced', () => {
     const html = gate({ status: 'must-change', user });
-    expect(html).toMatch(/<h1[^>]*>Change your password<\/h1>/);
+    expect(html).toMatch(/<h1[^>]*>Set your own password<\/h1>/);
     expect(html).not.toContain('Skip to main content');
     expect(html).not.toContain('Main navigation');
   });

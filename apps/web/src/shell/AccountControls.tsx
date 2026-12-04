@@ -4,21 +4,32 @@ export interface Account {
   readonly onSignOut: () => Promise<string | undefined>;
 }
 
+/** Up to two initials of the short name, for the avatar (decorative). */
+function initials(shortName: string): string {
+  const letters = shortName
+    .trim()
+    .split(/\s+/)
+    .map((word) => [...word][0] ?? '')
+    .join('');
+  return [...letters].slice(0, 2).join('').toUpperCase();
+}
+
 /**
- * The signed-in person's short name and the Sign out button (FS-16). `onDark` is for the dark
- * sidebar; the top bar on a phone and a tablet is light or dark with the system setting.
+ * The signed-in person's short name and the Sign out button (FS-16), in the dark header.
+ * FS-15-EXACT: the prototype's account pill (40 px, avatar, short name). The Sign out button keeps
+ * a 44 px hit area inside the 40 px pill; no menu chevron is drawn because there is no menu.
  */
-export function AccountControls({
-  account,
-  onDark = false,
-}: {
-  account: Account;
-  onDark?: boolean;
-}) {
+export function AccountControls({ account }: { account: Account }) {
   return (
-    <div className="flex min-w-0 items-center gap-2">
+    <div className="flex h-10 min-w-0 shrink items-center gap-2 rounded-[20px] bg-nav-raised pr-1.5 pl-1">
+      <span
+        aria-hidden="true"
+        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-extrabold text-on-accent"
+      >
+        {initials(account.shortName)}
+      </span>
       <p
-        className={`min-w-0 truncate text-sm font-semibold ${onDark ? 'text-nav-ink' : 'text-ink-secondary'}`}
+        className="max-w-[10rem] min-w-0 truncate text-[13px] font-bold text-header-ink"
         data-account-name
       >
         {account.shortName}
@@ -28,11 +39,7 @@ export function AccountControls({
         onClick={() => {
           void account.onSignOut();
         }}
-        className={`min-h-touch shrink-0 rounded-lg border-[1.5px] px-3 text-sm font-semibold ${
-          onDark
-            ? 'border-nav-line bg-transparent text-nav-ink hover:bg-nav-line'
-            : 'border-secondary-line bg-surface text-secondary-ink'
-        }`}
+        className="-my-0.5 min-h-touch shrink-0 rounded-[20px] px-2.5 text-[13px] font-bold text-nav-muted hover:bg-nav-raised-hover hover:text-header-ink"
       >
         Sign out
       </button>

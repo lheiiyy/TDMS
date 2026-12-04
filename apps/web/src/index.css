@@ -3,8 +3,8 @@
 /*
  * TDMS theme tokens (FS-15, restyled by FS-15-FIX to the approved Claude Design prototype). Every colour, spacing and focus-ring token lives in this file only.
  * Light and dark follow the system setting (prefers-color-scheme); there is no manual switch.
- * Text pairs keep a contrast of 4.5:1 or better and the focus ring 3:1 or better
- * (checked by src/theme.test.ts).
+ * Text pairs keep a contrast of 4.5:1 or better and the focus ring 3:1 or better, except the
+ * owner-accepted exceptions listed in src/theme.test.ts (checked there).
  */
 /* Fonts are served by the app (no outside request): Latin subset only, variable files. */
 @font-face {
@@ -34,7 +34,7 @@
   --tdms-ink-muted: #6b7163;
   --tdms-eyebrow: #5d7210;
   --tdms-line: #eceee6;
-  --tdms-input-line: #8a8e7f;
+  --tdms-input-line: #d6d8cd;
   --tdms-accent: #c8dc2e;
   --tdms-on-accent: #17170f;
   --tdms-secondary-line: #d6d8cd;
@@ -43,11 +43,34 @@
   --tdms-warning: #ffb020;
   --tdms-nav: #1d1d14;
   --tdms-nav-ink: #d4d6c4;
-  --tdms-nav-label: #8d907a;
+  --tdms-nav-label: #7d806b;
   --tdms-nav-line: #2e2e22;
   --tdms-focus: #4a5a0c;
   --tdms-nav-focus: #c8dc2e;
-  --tdms-scrim: rgb(23 23 15 / 0.55);
+  --tdms-scrim: rgb(23 23 15 / 0.5);
+  /* FS-15-EXACT: auth card, fields, banners and links (docs/design/prototype-spec.md). */
+  --tdms-card-line: #e3e5dc;
+  --tdms-card-shadow: 0 10px 40px rgb(23 23 15 / 0.06);
+  --tdms-input-icon: #8a8f80;
+  --tdms-field-hover: #f1f2ec;
+  --tdms-panel: #f6f7f1;
+  --tdms-notice-bg: #fdf1dc;
+  --tdms-notice-ink: #8f5306;
+  --tdms-danger-bg: #fde8e6;
+  --tdms-success: #2b6e2f;
+  --tdms-link: #4a6a10;
+  --tdms-link-hover: #17170f;
+  /* FS-15-EXACT: brand panel, header, bottom bar and primary button (dark in both modes). */
+  --tdms-brand: #17170f;
+  --tdms-brand-hover: #2b2b1e;
+  --tdms-brand-shade: #6f9a1f;
+  --tdms-on-brand: #ffffff;
+  --tdms-nav-muted: #a7aa94;
+  --tdms-nav-copy: #c9cbb5;
+  --tdms-nav-raised: #26261b;
+  --tdms-nav-raised-hover: #303022;
+  --tdms-header-ink: #e8eacc;
+  --tdms-nav-handle: #4a4a38;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -60,12 +83,23 @@
     --tdms-ink-muted: #a3a68f;
     --tdms-eyebrow: #c8dc2e;
     --tdms-line: #3a3a2a;
-    --tdms-input-line: #727260;
+    --tdms-input-line: #4a4a38;
     --tdms-secondary-line: #4a4a38;
     --tdms-secondary-ink: #d4d6c4;
     --tdms-danger: #ff8a80;
     --tdms-focus: #c8dc2e;
     --tdms-scrim: rgb(0 0 0 / 0.65);
+    --tdms-card-line: #3a3a2a;
+    --tdms-card-shadow: 0 10px 40px rgb(0 0 0 / 0.3);
+    --tdms-input-icon: #8d907a;
+    --tdms-field-hover: #303022;
+    --tdms-panel: #1f1f16;
+    --tdms-notice-bg: #3a2e14;
+    --tdms-notice-ink: #ffd27a;
+    --tdms-danger-bg: #3d1f1c;
+    --tdms-success: #7bd14a;
+    --tdms-link: #c8dc2e;
+    --tdms-link-hover: #ffffff;
   }
 }
 
@@ -91,6 +125,27 @@
   --color-focus: var(--tdms-focus);
   --color-nav-focus: var(--tdms-nav-focus);
   --color-scrim: var(--tdms-scrim);
+  --color-card-line: var(--tdms-card-line);
+  --color-input-icon: var(--tdms-input-icon);
+  --color-field-hover: var(--tdms-field-hover);
+  --color-panel: var(--tdms-panel);
+  --color-notice-bg: var(--tdms-notice-bg);
+  --color-notice-ink: var(--tdms-notice-ink);
+  --color-danger-bg: var(--tdms-danger-bg);
+  --color-success: var(--tdms-success);
+  --color-link: var(--tdms-link);
+  --color-link-hover: var(--tdms-link-hover);
+  --color-brand: var(--tdms-brand);
+  --color-brand-hover: var(--tdms-brand-hover);
+  --color-brand-shade: var(--tdms-brand-shade);
+  --color-on-brand: var(--tdms-on-brand);
+  --color-nav-muted: var(--tdms-nav-muted);
+  --color-nav-copy: var(--tdms-nav-copy);
+  --color-nav-raised: var(--tdms-nav-raised);
+  --color-nav-raised-hover: var(--tdms-nav-raised-hover);
+  --color-header-ink: var(--tdms-header-ink);
+  --color-nav-handle: var(--tdms-nav-handle);
+  --shadow-card: var(--tdms-card-shadow);
 }
 
 @theme {
@@ -100,8 +155,12 @@
   --spacing-touch: 2.75rem;
   --spacing-rail: 4.5rem;
   --spacing-rail-open: 15rem;
-  --spacing-sidebar: 16rem;
-  --spacing-bar: 4rem;
+  /* FS-15-EXACT: prototype sizes (236 px sidebar, 60 px header, 68 px bottom bar). */
+  --spacing-sidebar: 14.75rem;
+  --spacing-header: 3.75rem;
+  --spacing-bar: 4.25rem;
+  /* The prototype switches from the bottom bar to the side navigation at 760 px. */
+  --breakpoint-md: 760px;
 }
 
 @layer base {

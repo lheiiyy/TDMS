@@ -2,7 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 // FS-15-FIX screenshots: every restyled screen at 360, 768 and 1280 px, light and dark, in
 // Chromium only (WebKit still runs every behaviour check). They go to test-results/ by default;
-// set FS15FIX_UPDATE_SCREENS=1 to refresh the committed ones in docs/screens/fs-15-fix/.
+// set FS15FIX_UPDATE_SCREENS=1 to refresh the committed ones in docs/screens/fs-15-exact/
+// (FS-15-EXACT; docs/screens/fs-15-fix/ keeps the FS-15-FIX set).
 // The API is mocked at /api/v1/auth/* on the dev server (same origin).
 const UPDATE = process.env.FS15FIX_UPDATE_SCREENS === '1';
 const BASE = 'http://127.0.0.1:4174';
@@ -64,7 +65,7 @@ test.describe('FS-15-FIX screenshots', () => {
         ) => {
           const file = `${name}-${colorScheme}-${String(width)}.png`;
           await page.screenshot({
-            path: UPDATE ? `../../docs/screens/fs-15-fix/${file}` : testInfo.outputPath(file),
+            path: UPDATE ? `../../docs/screens/fs-15-exact/${file}` : testInfo.outputPath(file),
             fullPage: true,
           });
         };
@@ -79,7 +80,7 @@ test.describe('FS-15-FIX screenshots', () => {
         test('change-password', async ({ page }, testInfo) => {
           await mockMe(page, 'must-change');
           await page.goto('/');
-          await expect(page.getByRole('heading', { name: 'Change your password' })).toBeVisible();
+          await expect(page.getByRole('heading', { name: 'Set your own password' })).toBeVisible();
           await shot(page, 'change-password', testInfo);
         });
 

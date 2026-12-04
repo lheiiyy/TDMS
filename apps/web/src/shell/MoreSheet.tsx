@@ -6,7 +6,8 @@ import { NAV_GROUPS, type NavItem } from './nav';
 /**
  * The full module list on a phone, as a modal sheet. Escape, the close button, the scrim or a
  * link closes it; the caller then returns focus to the "More" button. The caller also closes it
- * when the viewport grows to 768 px or wider, and then moves focus to the main content.
+ * when the viewport grows to 760 px or wider, and then moves focus to the main content.
+ * FS-15-EXACT: prototype frame (radius 22, handle, 80vh) and a tile grid.
  */
 export function MoreSheet({ active, onClose }: { active: NavItem; onClose: () => void }) {
   const panelRef = useRef<HTMLDivElement>(null);
@@ -48,9 +49,10 @@ export function MoreSheet({ active, onClose }: { active: NavItem; onClose: () =>
         role="dialog"
         aria-modal="true"
         aria-labelledby="more-sheet-title"
-        className="relative max-h-[85dvh] overflow-y-auto rounded-t-xl border-t border-nav-line bg-nav px-3 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]"
+        className="relative flex max-h-[80vh] flex-col gap-3.5 overflow-y-auto rounded-t-[22px] bg-nav px-4 pt-4 pb-[max(88px,env(safe-area-inset-bottom))]"
       >
-        <div className="flex items-center justify-between gap-2 pb-2">
+        <span aria-hidden="true" className="mx-auto h-1 w-10 shrink-0 rounded-xs bg-nav-handle" />
+        <div className="flex items-center justify-between gap-2">
           <h2 id="more-sheet-title" className="px-1 text-lg font-extrabold text-white">
             All modules
           </h2>
@@ -65,17 +67,26 @@ export function MoreSheet({ active, onClose }: { active: NavItem; onClose: () =>
         </div>
         <nav aria-label="All modules">
           {NAV_GROUPS.map((group) => (
-            <section key={group.id} aria-labelledby={`more-${group.id}`} className="pb-3">
+            <section
+              key={group.id}
+              aria-labelledby={`more-${group.id}`}
+              className="pb-3.5 last:pb-0"
+            >
               <h3
                 id={`more-${group.id}`}
-                className="px-1 pb-1.5 text-[10.5px] font-extrabold tracking-[0.09em] text-nav-label uppercase"
+                className="px-1 pb-2 text-[11px] font-extrabold tracking-[0.09em] text-nav-label uppercase"
               >
                 {group.label}
               </h3>
-              <ul className="grid grid-cols-1 gap-0.5 min-[480px]:grid-cols-2">
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-2">
                 {group.items.map((item) => (
                   <li key={item.id}>
-                    <NavLink item={item} active={item.id === active.id} onNavigate={onClose} />
+                    <NavLink
+                      item={item}
+                      active={item.id === active.id}
+                      layout="tile"
+                      onNavigate={onClose}
+                    />
                   </li>
                 ))}
               </ul>

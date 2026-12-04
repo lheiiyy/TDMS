@@ -1,6 +1,15 @@
 import { useState, type FormEvent } from 'react';
 import type { ChangePasswordOutcome } from './useAuth';
-import { PasswordField, PRIMARY_BUTTON, SECONDARY_BUTTON } from './fields';
+import {
+  AuthFrame,
+  AuthHeader,
+  ButtonArrow,
+  MessageIcon,
+  messageBox,
+  PasswordField,
+  PRIMARY_BUTTON,
+  SECONDARY_BUTTON,
+} from './fields';
 import { PASSWORD_RULE_TEXT, passwordHints } from './passwordHint';
 
 /**
@@ -44,14 +53,13 @@ export function ChangePasswordPage({
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-6 px-4 py-8">
-      <div>
-        <p className="text-xs font-extrabold tracking-[0.09em] text-eyebrow uppercase">TDMS</p>
-        <h1 className="text-2xl font-extrabold">Change your password</h1>
-        <p className="pt-2 text-sm text-ink-secondary">
-          {shortName}, you must set a new password before you continue.
-        </p>
-      </div>
+    <AuthFrame>
+      {/* The prototype eyebrow names the Employee ID; this page has the short name only (FS-15-EXACT). */}
+      <AuthHeader
+        eyebrow={`${shortName} · first sign-in`}
+        title="Set your own password"
+        sub="You signed in with a temporary password from the System Admin. Choose a new one to continue."
+      />
       <form
         onSubmit={(event) => {
           void submit(event);
@@ -62,15 +70,21 @@ export function ChangePasswordPage({
           id="change-status"
           role="alert"
           aria-live="polite"
-          className="text-sm font-semibold text-danger"
+          className={messageBox(messages.length > 0 ? 'error' : undefined)}
         >
-          {messages.map((text) => (
-            <p key={text}>{text}</p>
-          ))}
+          {messages.length > 0 ? <MessageIcon tone="error" /> : null}
+          {messages.length > 0 ? (
+            <div className="flex flex-col gap-1">
+              {messages.map((text) => (
+                <p key={text}>{text}</p>
+              ))}
+            </div>
+          ) : null}
         </div>
         <PasswordField
           id="current-password"
           label="Current password"
+          icon="key"
           autoComplete="current-password"
           value={current}
           onChange={setCurrent}
@@ -84,7 +98,10 @@ export function ChangePasswordPage({
           onChange={setNext}
           describedBy="change-rule change-status"
         />
-        <p id="change-rule" className="text-sm text-ink-muted">
+        <p
+          id="change-rule"
+          className="rounded-xl bg-panel p-3 text-[13px] font-semibold text-ink-secondary"
+        >
           {PASSWORD_RULE_TEXT}
         </p>
         <PasswordField
@@ -97,6 +114,7 @@ export function ChangePasswordPage({
         />
         <button type="submit" disabled={pending} className={PRIMARY_BUTTON}>
           {pending ? 'Saving' : 'Change password'}
+          <ButtonArrow />
         </button>
         <button
           type="button"
@@ -110,6 +128,6 @@ export function ChangePasswordPage({
           Sign out
         </button>
       </form>
-    </main>
+    </AuthFrame>
   );
 }

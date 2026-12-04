@@ -3,7 +3,8 @@ import css from './index.css?raw';
 
 // Reads the theme tokens from index.css (the one place they live) and checks the contrast of
 // every text pair the shell uses, in light and in dark (WCAG 2.2: 4.5:1 text, 3:1 focus ring and
-// input border).
+// non-text). The pairs in ACCEPTED_CONTRAST_EXCEPTIONS are below their limit on purpose (owner
+// decision, FS-15-EXACT): they are checked to stay exactly as listed.
 
 function block(source: string, start: number): string {
   const open = source.indexOf('{', start);
@@ -50,6 +51,17 @@ const SAME_IN_BOTH = [
   'nav-label',
   'nav-line',
   'nav-focus',
+  // FS-15-EXACT: brand panel, header, bottom bar and primary button are dark in both modes.
+  'brand',
+  'brand-hover',
+  'brand-shade',
+  'on-brand',
+  'nav-muted',
+  'nav-copy',
+  'nav-raised',
+  'nav-raised-hover',
+  'header-ink',
+  'nav-handle',
 ];
 const dark = { ...light, ...darkOverrides };
 
@@ -67,19 +79,68 @@ const TEXT_PAIRS: [string, string][] = [
   ['on-accent', 'accent'],
   ['secondary-ink', 'surface'],
   ['nav-ink', 'nav'],
-  ['nav-label', 'nav'],
   ['accent', 'nav'],
+  // FS-15-EXACT pairs.
+  ['ink-secondary', 'panel'],
+  ['ink-muted', 'panel'],
+  ['ink', 'panel'],
+  ['notice-ink', 'notice-bg'],
+  ['danger', 'danger-bg'],
+  ['link', 'surface'],
+  ['link', 'canvas'],
+  ['on-brand', 'brand'],
+  ['on-brand', 'brand-hover'],
+  ['nav-muted', 'brand'],
+  ['nav-copy', 'brand'],
+  ['nav-ink', 'brand'],
+  ['accent', 'brand'],
+  ['header-ink', 'nav-raised'],
 ];
 const FOCUS_PAIRS: [string, string][] = [
   ['focus', 'canvas'],
   ['focus', 'surface'],
   ['nav-focus', 'nav'],
+  ['nav-focus', 'brand'],
+  ['focus', 'panel'],
 ];
-// WCAG 1.4.11 non-text contrast: the input border against the input fill and the page behind it.
-const BORDER_PAIRS: [string, string][] = [
-  ['input-line', 'surface'],
-  ['input-line', 'canvas'],
+// WCAG 1.4.11 non-text contrast (3:1): icons that carry meaning (the met password rule).
+const NON_TEXT_PAIRS: [string, string][] = [
+  ['success', 'panel'],
+  ['ink-muted', 'panel'],
 ];
+
+/**
+ * Pairs below their WCAG limit, accepted by the owner on 2026-12-04 (FS-15-EXACT, issue #128) to
+ * match the approved prototype exactly. `ratio` is the measured contrast (two decimals) in each
+ * mode. These pairs are taken out of the enforced lists; a test below checks that the list has
+ * exactly these entries and that each value is still the one accepted.
+ */
+const ACCEPTED_CONTRAST_EXCEPTIONS = [
+  {
+    fg: 'input-line',
+    bg: 'surface',
+    limit: 3,
+    ratio: { light: 1.44, dark: 1.69 },
+    reason: 'input border, prototype value',
+    decided: '2026-12-04',
+  },
+  {
+    fg: 'input-line',
+    bg: 'canvas',
+    limit: 3,
+    ratio: { light: 1.32, dark: 1.94 },
+    reason: 'input border, prototype value',
+    decided: '2026-12-04',
+  },
+  {
+    fg: 'nav-label',
+    bg: 'nav',
+    limit: 4.5,
+    ratio: { light: 4.18, dark: 4.18 },
+    reason: 'navigation group label, prototype value',
+    decided: '2026-12-04',
+  },
+] as const;
 
 // The prototype's lime is a fill (active item, primary button) and is never text on a light
 // background: it fails contrast there.
@@ -106,8 +167,47 @@ describe.each([
     expect(contrast(theme[fg], theme[bg])).toBeGreaterThanOrEqual(3);
   });
 
-  it.each(BORDER_PAIRS)('%s border on %s has non-text contrast of 3:1 or better', (fg, bg) => {
+  it.each(NON_TEXT_PAIRS)('%s icon on %s has non-text contrast of 3:1 or better', (fg, bg) => {
     expect(contrast(theme[fg], theme[bg])).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('accepted contrast exceptions', () => {
+  it('has exactly the owner-accepted entries', () => {
+    expect(ACCEPTED_CONTRAST_EXCEPTIONS.map((e) => `${e.fg} on ${e.bg}`)).toEqual([
+      'input-line on surface',
+      'input-line on canvas',
+      'nav-label on nav',
+    ]);
+    for (const entry of ACCEPTED_CONTRAST_EXCEPTIONS) expect(entry.decided).toBe('2026-12-04');
+  });
+
+  it('keeps every listed pair out of the enforced lists', () => {
+    const enforced = [...TEXT_PAIRS, ...FOCUS_PAIRS, ...NON_TEXT_PAIRS].map(
+      ([f, b]) => `${f}|${b}`,
+    );
+    for (const entry of ACCEPTED_CONTRAST_EXCEPTIONS)
+      expect(enforced).not.toContain(`${entry.fg}|${entry.bg}`);
+  });
+
+  it.each(ACCEPTED_CONTRAST_EXCEPTIONS)(
+    '$fg on $bg stays at the accepted ratio, below its limit',
+    (entry) => {
+      for (const [mode, theme] of [
+        ['light', light],
+        ['dark', dark],
+      ] as const) {
+        const measured = contrast(theme[entry.fg], theme[entry.bg]);
+        expect(measured, mode).toBeLessThan(entry.limit);
+        expect(measured.toFixed(2), mode).toBe(entry.ratio[mode].toFixed(2));
+      }
+    },
+  );
+
+  it('uses the owner-accepted values', () => {
+    expect(light['input-line']).toBe('#d6d8cd');
+    expect(dark['input-line']).toBe('#4a4a38');
+    expect(light['nav-label']).toBe('#7d806b');
   });
 });
 

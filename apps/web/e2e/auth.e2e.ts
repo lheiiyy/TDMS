@@ -163,7 +163,7 @@ for (const { width, height } of WIDTHS) {
       });
       await page.goto('/#/capar');
       await fillSignIn(page);
-      await expect(page.getByRole('heading', { name: 'Change your password' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Set your own password' })).toBeVisible();
       await expect(page.getByRole('navigation')).toHaveCount(0);
       await noHorizontalScroll(page);
       await shot(page, 'change-password', width, testInfo);
@@ -297,7 +297,7 @@ test.describe('requests and messages', () => {
     await page.getByLabel('Confirm new password').fill(NEW_PASSWORD);
     await page.getByRole('button', { name: 'Change password' }).click();
     await expect(page.getByRole('alert')).toHaveText('The Employee ID or password is not correct.');
-    await expect(page.getByRole('heading', { name: 'Change your password' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Set your own password' })).toBeVisible();
   });
 });
 
