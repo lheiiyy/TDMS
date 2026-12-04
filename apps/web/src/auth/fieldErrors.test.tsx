@@ -192,6 +192,7 @@ describe('field markup', () => {
     const html = renderToString(<TextField id="f" label="Field" />);
     expect(html).not.toContain('aria-invalid');
     expect(html).not.toContain('aria-describedby');
+    expect(html).toContain('border-input-line');
     expect(html).not.toContain('border-danger');
   });
   it('marks an invalid text field with a red border, aria-invalid, aria-describedby and the message', () => {

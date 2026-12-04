@@ -5,13 +5,14 @@ import { Icon } from '../shell/icons';
 // focus ring with :focus-within. The input inside keeps its 3 px focus outline in a transparent
 // colour (still drawn in forced-colours mode), so the visible ring is drawn once, around the box.
 const FIELD_BOX =
-  'flex h-[52px] items-center gap-2 rounded-[13px] border-[1.5px] border-input-line bg-surface pr-1.5 pl-3.5 focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-focus focus-within:outline-solid';
+  'flex h-[52px] items-center gap-2 rounded-[13px] border-[1.5px] bg-surface pr-1.5 pl-3.5 focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-focus focus-within:outline-solid';
 const INPUT =
   'h-full min-h-touch w-full min-w-0 flex-1 border-0 bg-transparent text-base text-ink placeholder:text-ink-muted focus-visible:outline-transparent';
 const LABEL = 'text-[11.5px] font-extrabold tracking-[0.07em] text-secondary-ink uppercase';
 const LEADING_ICON = 'size-5 text-input-icon';
 // FS-15-EXACT2: an invalid field has the red border (--tdms-danger, #b3261e in light mode).
-const FIELD_INVALID = 'border-danger';
+const BORDER_OK = 'border-input-line';
+const BORDER_INVALID = 'border-danger';
 const ERROR_TEXT = 'flex flex-col gap-0.5 text-[13px] font-semibold text-danger';
 
 /** The id of the message list under an input. */
@@ -66,7 +67,7 @@ export function TextField({
       <label htmlFor={id} className={LABEL}>
         {label}
       </label>
-      <div className={invalid ? `${FIELD_BOX} ${FIELD_INVALID}` : FIELD_BOX}>
+      <div className={`${FIELD_BOX} ${invalid ? BORDER_INVALID : BORDER_OK}`}>
         {icon ? <Icon name={icon} className={LEADING_ICON} /> : null}
         {prefix ? (
           <span
@@ -117,7 +118,7 @@ export function PasswordField({
       <label htmlFor={id} className={LABEL}>
         {label}
       </label>
-      <div className={invalid ? `${FIELD_BOX} ${FIELD_INVALID}` : FIELD_BOX}>
+      <div className={`${FIELD_BOX} ${invalid ? BORDER_INVALID : BORDER_OK}`}>
         <Icon name={icon} className={LEADING_ICON} />
         <input
           id={id}
