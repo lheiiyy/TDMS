@@ -37,22 +37,35 @@ function contrast(a: string, b: string): number {
 
 const light = tokens(block(css, css.indexOf(':root')));
 const darkMedia = block(css, css.indexOf('@media (prefers-color-scheme: dark)'));
-const dark = tokens(block(darkMedia, darkMedia.indexOf(':root')));
+// Dark only overrides the tokens that change; the navigation is dark in both modes.
+const dark = { ...light, ...tokens(block(darkMedia, darkMedia.indexOf(':root'))) };
 
 const TEXT_PAIRS: [string, string][] = [
   ['ink', 'canvas'],
   ['ink', 'surface'],
+  ['ink-secondary', 'canvas'],
+  ['ink-secondary', 'surface'],
   ['ink-muted', 'canvas'],
   ['ink-muted', 'surface'],
-  ['accent', 'canvas'],
-  ['accent', 'surface'],
+  ['eyebrow', 'canvas'],
+  ['eyebrow', 'surface'],
+  ['danger', 'canvas'],
+  ['danger', 'surface'],
   ['on-accent', 'accent'],
-  ['on-accent-soft', 'accent-soft'],
+  ['secondary-ink', 'surface'],
+  ['nav-ink', 'nav'],
+  ['nav-label', 'nav'],
+  ['accent', 'nav'],
 ];
 const FOCUS_PAIRS: [string, string][] = [
   ['focus', 'canvas'],
   ['focus', 'surface'],
+  ['nav-focus', 'nav'],
 ];
+
+// The prototype's lime is a fill (active item, primary button) and is never text on a light
+// background: it fails contrast there.
+const LIME_TEXT_ON_LIGHT = 'accent on canvas (light) is below 4.5:1, so lime is never text there';
 
 describe.each([
   ['light', light],
@@ -60,7 +73,7 @@ describe.each([
 ])('theme tokens (%s)', (_name, theme) => {
   it('reads the colour tokens from index.css', () => {
     expect(css.startsWith("@import 'tailwindcss';")).toBe(true);
-    expect(Object.keys(theme).length).toBeGreaterThanOrEqual(10);
+    expect(Object.keys(theme).length).toBeGreaterThanOrEqual(20);
   });
 
   it('defines the same token names as the other scheme', () => {
@@ -73,5 +86,34 @@ describe.each([
 
   it.each(FOCUS_PAIRS)('%s ring on %s has contrast of 3:1 or better', (fg, bg) => {
     expect(contrast(theme[fg], theme[bg])).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('lime on a light background', () => {
+  it(LIME_TEXT_ON_LIGHT, () => {
+    expect(contrast(light.accent, light.canvas)).toBeLessThan(4.5);
+    expect(contrast(light.accent, light.surface)).toBeLessThan(4.5);
+  });
+});
+
+describe('prototype values', () => {
+  it('uses the approved light values', () => {
+    expect(light.nav).toBe('#1d1d14');
+    expect(light['nav-ink']).toBe('#d4d6c4');
+    expect(light.accent).toBe('#c8dc2e');
+    expect(light['on-accent']).toBe('#17170f');
+    expect(light.canvas).toBe('#f4f5ef');
+    expect(light.eyebrow).toBe('#5d7210');
+    expect(light.danger).toBe('#b3261e');
+  });
+
+  it('keeps the navigation dark in both modes', () => {
+    expect(dark.nav).toBe('#1d1d14');
+    expect(dark['nav-ink']).toBe(light['nav-ink']);
+  });
+
+  it('uses no outside font or icon URL', () => {
+    expect(/url\(\s*['"]?https?:/.test(css)).toBe(false);
+    expect(css.includes('@import url(')).toBe(false);
   });
 });
