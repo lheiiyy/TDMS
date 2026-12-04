@@ -1,4 +1,4 @@
-import { useState, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { PlaceholderPage } from '../pages/PlaceholderPage';
 import { AccountControls, type Account } from './AccountControls';
 import { BottomBar } from './BottomBar';
@@ -15,14 +15,37 @@ function skipToMain(event: MouseEvent<HTMLAnchorElement>) {
 }
 
 /**
- * The responsive shell: sidebar on a desktop (lg), rail on a tablet (md, 760 px), bottom bar on a
- * phone, and the dark header with the brand and the account pill on every width (FS-15-EXACT).
+ * The responsive shell: the full 236 px sidebar from 760 px (md), bottom bar on a phone, and the
+ * dark header with the brand and the account pill on every width (FS-15-EXACT). FS-15-EXACT2: the
+ * icon rail is only the collapsed state of the sidebar toggle; that choice lives in one flag for the
+ * page session (nothing is stored or remembered).
  * Mock navigation only; no data, no permission logic (FS-18 adds permissions). The account block
  * (FS-16) shows the signed-in short name and the Sign out button. A sign-out that got no answer
  * shows its message in the alert line at the top of the main region (FS-16-FIX).
  */
-export function Shell({ path, account }: { path: string; account?: Account }) {
+export function Shell({
+  path,
+  account,
+  initialCollapsed = false,
+}: {
+  path: string;
+  account?: Account;
+  /** For tests only: start with the rail (the collapsed state). */
+  initialCollapsed?: boolean;
+}) {
   const active = findItem(path);
+  const [navCollapsed, setNavCollapsed] = useState(initialCollapsed);
+  // After a toggle the pressed button leaves the page, so focus moves to its counterpart.
+  const focusNav = useRef<'sidebar' | 'rail' | null>(null);
+  useEffect(() => {
+    if (focusNav.current === null) return;
+    document.querySelector<HTMLElement>(`[data-nav-toggle="${focusNav.current}"]`)?.focus();
+    focusNav.current = null;
+  }, [navCollapsed]);
+  const toggleNav = (collapse: boolean) => {
+    focusNav.current = collapse ? 'rail' : 'sidebar';
+    setNavCollapsed(collapse);
+  };
   const [notice, setNotice] = useState<string | undefined>(undefined);
   const shown: Account | undefined = account && {
     shortName: account.shortName,
@@ -63,8 +86,21 @@ export function Shell({ path, account }: { path: string; account?: Account }) {
         {shown && <AccountControls account={shown} />}
       </header>
       <div className="md:flex">
-        <Sidebar active={active} />
-        <Rail active={active} />
+        {navCollapsed ? (
+          <Rail
+            active={active}
+            onExpand={() => {
+              toggleNav(false);
+            }}
+          />
+        ) : (
+          <Sidebar
+            active={active}
+            onCollapse={() => {
+              toggleNav(true);
+            }}
+          />
+        )}
         <main
           id={MAIN_ID}
           tabIndex={-1}

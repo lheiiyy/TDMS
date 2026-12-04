@@ -1,5 +1,13 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { STARTING_MESSAGE } from './errors';
+import {
+  digitsOnly,
+  firstInvalid,
+  hasErrors,
+  signInChecks,
+  SIGN_IN_FIELDS,
+  type FieldErrors,
+} from './fieldErrors';
 import {
   AuthFrame,
   AuthHeader,
@@ -10,13 +18,21 @@ import {
   PRIMARY_BUTTON,
   TextField,
 } from './fields';
+import type { SignInResult } from './useAuth';
 import { useSlowAfter } from './useSlowAfter';
+
+/** The help line under the form. There is no reset flow yet (FS-17), so it is text, not a link. */
+export const FORGOT_PASSWORD_HELP =
+  'Forgot your password? Ask your System Admin for a new temporary password.';
 
 /**
  * The sign-in screen. The same message shows for a wrong ID and a wrong password (the API gives one
  * code). The password stays in this form's state only and is cleared after every attempt.
  * FS-16-FIX: a sign-in that is still pending after the delay says the server is starting.
  * `startingDelayMs` is for tests only (default STARTING_MESSAGE_DELAY_MS).
+ * FS-15-EXACT2: the Employee ID box shows a fixed `EMP-` prefix and takes digits only (the API
+ * takes digits only, so the digits are what is sent); format checks run before sending and show a
+ * message under the field, with red border, aria-invalid and focus on the first invalid field.
  */
 export function SignInPage({
   notice,
@@ -24,24 +40,52 @@ export function SignInPage({
   startingDelayMs,
 }: {
   notice?: string;
-  onSignIn: (employeeNo: string, password: string) => Promise<string | undefined>;
+  onSignIn: (employeeNo: string, password: string) => Promise<SignInResult | undefined>;
   startingDelayMs?: number;
 }) {
   const [employeeNo, setEmployeeNo] = useState('');
   const [password, setPassword] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [focusRequest, setFocusRequest] = useState<{ id: string; n: number } | undefined>(
+    undefined,
+  );
   const slow = useSlowAfter(pending, startingDelayMs);
+
+  useEffect(() => {
+    if (focusRequest) document.getElementById(focusRequest.id)?.focus();
+  }, [focusRequest]);
+
+  function showFieldErrors(errors: FieldErrors) {
+    setFieldErrors(errors);
+    const first = firstInvalid(errors, SIGN_IN_FIELDS);
+    if (first) setFocusRequest((previous) => ({ id: first, n: (previous?.n ?? 0) + 1 }));
+  }
+
+  function clearField(id: string) {
+    setFieldErrors((previous) => (previous[id] ? { ...previous, [id]: undefined } : previous));
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
-    setPending(true);
     setError(undefined);
-    const message = await onSignIn(employeeNo, password);
+    const problems = signInChecks(employeeNo, password);
+    if (hasErrors(problems)) {
+      showFieldErrors(problems);
+      return;
+    }
+    setFieldErrors({});
+    setPending(true);
+    const result = await onSignIn(employeeNo, password);
     setPassword('');
     setPending(false);
-    if (message !== undefined) setError(message);
+    if (typeof result === 'string') setError(result);
+    else if (result !== undefined) {
+      setError(result.message);
+      showFieldErrors(result.fields);
+    }
   }
 
   const shown = error ?? notice;
@@ -55,7 +99,7 @@ export function SignInPage({
           void submit(event);
         }}
         className="flex flex-col gap-4"
-        noValidate={false}
+        noValidate
       >
         <p id="sign-in-status" role="alert" aria-live="polite" className={messageBox(tone)}>
           {tone ? <MessageIcon tone={tone} /> : null}
@@ -66,7 +110,8 @@ export function SignInPage({
           label="Employee ID"
           mono
           icon="badge"
-          placeholder="EMP-000108"
+          prefix="EMP-"
+          placeholder="000000"
           type="text"
           inputMode="numeric"
           pattern="[0-9]*"
@@ -75,9 +120,11 @@ export function SignInPage({
           spellCheck={false}
           required
           value={employeeNo}
-          aria-describedby="sign-in-status"
+          describedBy="sign-in-status"
+          errors={fieldErrors['employee-id']}
           onChange={(event) => {
-            setEmployeeNo(event.target.value);
+            setEmployeeNo(digitsOnly(event.target.value));
+            clearField('employee-id');
           }}
         />
         <PasswordField
@@ -85,8 +132,12 @@ export function SignInPage({
           label="Password"
           autoComplete="current-password"
           value={password}
-          onChange={setPassword}
+          onChange={(value) => {
+            setPassword(value);
+            clearField('password');
+          }}
           describedBy="sign-in-status"
+          errors={fieldErrors.password}
         />
         <button type="submit" disabled={pending} className={PRIMARY_BUTTON}>
           {pending ? 'Signing in' : 'Sign in'}
@@ -96,6 +147,7 @@ export function SignInPage({
           {slow ? STARTING_MESSAGE : ''}
         </p>
       </form>
+      <p className="text-sm leading-normal text-ink-secondary">{FORGOT_PASSWORD_HELP}</p>
     </AuthFrame>
   );
 }
