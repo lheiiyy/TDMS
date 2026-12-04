@@ -36,7 +36,11 @@ export function MoreSheet({ active, onClose }: { active: NavItem; onClose: () =>
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col justify-end md:hidden" onKeyDown={onKeyDown}>
+    <div
+      data-nav-dark
+      className="fixed inset-0 z-40 flex flex-col justify-end md:hidden"
+      onKeyDown={onKeyDown}
+    >
       <div aria-hidden="true" className="absolute inset-0 bg-scrim" onClick={onClose} />
       <div
         ref={panelRef}
@@ -44,17 +48,17 @@ export function MoreSheet({ active, onClose }: { active: NavItem; onClose: () =>
         role="dialog"
         aria-modal="true"
         aria-labelledby="more-sheet-title"
-        className="relative max-h-[85dvh] overflow-y-auto rounded-t-xl border-t border-line bg-canvas px-3 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]"
+        className="relative max-h-[85dvh] overflow-y-auto rounded-t-xl border-t border-nav-line bg-nav px-3 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
         <div className="flex items-center justify-between gap-2 pb-2">
-          <h2 id="more-sheet-title" className="px-1 text-lg font-semibold">
+          <h2 id="more-sheet-title" className="px-1 text-lg font-extrabold text-white">
             All modules
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="flex min-h-touch min-w-touch items-center justify-center rounded-md text-ink hover:bg-surface"
+            className="flex min-h-touch min-w-touch items-center justify-center rounded-[11px] text-nav-ink hover:bg-nav-line"
           >
             <Icon name="close" />
           </button>
@@ -64,7 +68,7 @@ export function MoreSheet({ active, onClose }: { active: NavItem; onClose: () =>
             <section key={group.id} aria-labelledby={`more-${group.id}`} className="pb-3">
               <h3
                 id={`more-${group.id}`}
-                className="px-1 pb-1 text-xs font-semibold tracking-wide text-ink-muted uppercase"
+                className="px-1 pb-1.5 text-[10.5px] font-extrabold tracking-[0.09em] text-nav-label uppercase"
               >
                 {group.label}
               </h3>

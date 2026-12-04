@@ -4,11 +4,23 @@ export interface Account {
   readonly onSignOut: () => Promise<string | undefined>;
 }
 
-/** The signed-in person's short name and the Sign out button (FS-16). */
-export function AccountControls({ account }: { account: Account }) {
+/**
+ * The signed-in person's short name and the Sign out button (FS-16). `onDark` is for the dark
+ * sidebar; the top bar on a phone and a tablet is light or dark with the system setting.
+ */
+export function AccountControls({
+  account,
+  onDark = false,
+}: {
+  account: Account;
+  onDark?: boolean;
+}) {
   return (
     <div className="flex min-w-0 items-center gap-2">
-      <p className="min-w-0 truncate text-sm text-ink-muted" data-account-name>
+      <p
+        className={`min-w-0 truncate text-sm font-semibold ${onDark ? 'text-nav-ink' : 'text-ink-secondary'}`}
+        data-account-name
+      >
         {account.shortName}
       </p>
       <button
@@ -16,7 +28,11 @@ export function AccountControls({ account }: { account: Account }) {
         onClick={() => {
           void account.onSignOut();
         }}
-        className="min-h-touch shrink-0 rounded-md border border-line bg-surface px-3 text-sm text-ink"
+        className={`min-h-touch shrink-0 rounded-lg border-[1.5px] px-3 text-sm font-semibold ${
+          onDark
+            ? 'border-nav-line bg-transparent text-nav-ink hover:bg-nav-line'
+            : 'border-secondary-line bg-surface text-secondary-ink'
+        }`}
       >
         Sign out
       </button>

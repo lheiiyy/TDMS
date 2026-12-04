@@ -45,7 +45,7 @@ export function BottomBar({
       <nav
         aria-label="Main navigation"
         data-nav="bottom-bar"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-nav-line bg-nav pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <ul className="grid min-h-bar grid-cols-5 gap-0.5 px-1 py-1">
           {PRIMARY_ITEMS.map((item) => (
@@ -61,10 +61,8 @@ export function BottomBar({
               aria-expanded={open}
               aria-controls="more-sheet"
               onClick={() => setOpen(true)}
-              className={`flex min-h-touch w-full flex-col items-center justify-center gap-0.5 rounded-md px-1 text-xs leading-tight ${
-                inMore
-                  ? 'bg-accent-soft font-semibold text-on-accent-soft'
-                  : 'text-ink hover:bg-canvas'
+              className={`flex min-h-touch w-full flex-col items-center justify-center gap-0.5 rounded-[11px] px-1 text-xs leading-tight font-semibold ${
+                inMore ? 'bg-accent text-on-accent' : 'text-nav-ink hover:bg-nav-line'
               }`}
             >
               <Icon name="more" />
