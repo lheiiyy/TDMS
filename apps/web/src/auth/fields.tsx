@@ -1,21 +1,43 @@
-import { useState, type InputHTMLAttributes } from 'react';
+import { useState, type InputHTMLAttributes, type ReactNode } from 'react';
+import { Icon } from '../shell/icons';
 
+// FS-15-EXACT: the field box carries the border (prototype: 52 px, 1.5 px, radius 13) and shows the
+// focus ring with :focus-within. The input inside keeps its 3 px focus outline in a transparent
+// colour (still drawn in forced-colours mode), so the visible ring is drawn once, around the box.
+const FIELD_BOX =
+  'flex h-[52px] items-center gap-2 rounded-[13px] border-[1.5px] border-input-line bg-surface pr-1.5 pl-3.5 focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-focus focus-within:outline-solid';
 const INPUT =
-  'min-h-touch w-full rounded-xl border border-input-line bg-surface px-3 text-base text-ink';
+  'h-full min-h-touch w-full min-w-0 flex-1 border-0 bg-transparent text-base text-ink placeholder:text-ink-muted focus-visible:outline-transparent';
+const LABEL = 'text-[11.5px] font-extrabold tracking-[0.07em] text-secondary-ink uppercase';
+const LEADING_ICON = 'size-5 text-input-icon';
 
 /** A labelled text input. 16 px text keeps iOS Safari from zooming on focus. */
 export function TextField({
   id,
   label,
   mono = false,
+  icon,
   ...rest
-}: { id: string; label: string; mono?: boolean } & InputHTMLAttributes<HTMLInputElement>) {
+}: {
+  id: string;
+  label: string;
+  mono?: boolean;
+  icon?: string;
+} & InputHTMLAttributes<HTMLInputElement>) {
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm font-semibold text-ink-secondary">
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className={LABEL}>
         {label}
       </label>
-      <input id={id} name={id} className={mono ? `${INPUT} font-mono` : INPUT} {...rest} />
+      <div className={FIELD_BOX}>
+        {icon ? <Icon name={icon} className={LEADING_ICON} /> : null}
+        <input
+          id={id}
+          name={id}
+          className={mono ? `${INPUT} font-mono uppercase` : INPUT}
+          {...rest}
+        />
+      </div>
     </div>
   );
 }
@@ -28,6 +50,7 @@ export function PasswordField({
   value,
   onChange,
   describedBy,
+  icon = 'lock',
 }: {
   id: string;
   label: string;
@@ -35,14 +58,16 @@ export function PasswordField({
   value: string;
   onChange: (value: string) => void;
   describedBy?: string;
+  icon?: string;
 }) {
   const [shown, setShown] = useState(false);
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm font-semibold text-ink-secondary">
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className={LABEL}>
         {label}
       </label>
-      <div className="flex gap-2">
+      <div className={FIELD_BOX}>
+        <Icon name={icon} className={LEADING_ICON} />
         <input
           id={id}
           name={id}
@@ -52,11 +77,12 @@ export function PasswordField({
           spellCheck={false}
           required
           value={value}
+          placeholder="••••••••"
           aria-describedby={describedBy}
           onChange={(event) => {
             onChange(event.target.value);
           }}
-          className={`${INPUT} min-w-0 flex-1`}
+          className={INPUT}
         />
         <button
           type="button"
@@ -64,17 +90,101 @@ export function PasswordField({
           onClick={() => {
             setShown((current) => !current);
           }}
-          className="min-h-touch min-w-touch shrink-0 rounded-lg border-[1.5px] border-secondary-line bg-surface px-3 text-sm font-semibold text-secondary-ink"
+          className="flex size-touch shrink-0 items-center justify-center rounded-[10px] text-ink-muted hover:bg-field-hover"
         >
-          {shown ? 'Hide' : 'Show'}
-          <span className="sr-only"> {label.toLowerCase()}</span>
+          <Icon name={shown ? 'visibility-off' : 'visibility'} className="size-5" />
+          <span className="sr-only">
+            {shown ? 'Hide' : 'Show'} {label.toLowerCase()}
+          </span>
         </button>
       </div>
     </div>
   );
 }
 
+/**
+ * The page frame of the sign-in and change-password screens (prototype `Login.dc.html`): the dark
+ * brand panel and the form card, side by side when both fit 420 px, stacked otherwise.
+ */
+export function AuthFrame({ children }: { children: ReactNode }) {
+  return (
+    <main className="grid min-h-dvh grid-cols-[repeat(auto-fit,minmax(min(100%,420px),1fr))] bg-canvas text-ink">
+      <div className="flex flex-col justify-between gap-7 border-r-[3px] border-accent bg-brand px-10 py-12 text-on-brand">
+        <div className="flex items-center gap-3">
+          <span
+            aria-hidden="true"
+            className="size-10 shrink-0 rounded-full bg-accent shadow-[inset_-10px_-5px_0_var(--tdms-brand-shade)]"
+          />
+          <div className="min-w-0">
+            <p className="text-lg font-extrabold">TDMS</p>
+            <p className="text-xs text-nav-muted">
+              Training &amp; Development · HRAD · Figaro Culinary Group
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-col gap-4">
+          <p className="max-w-[440px] text-[38px] leading-[1.1] font-extrabold tracking-[-0.02em] text-pretty">
+            One workspace for visits, training and team development.
+          </p>
+          <p className="text-[15px] leading-[1.55] text-nav-copy">
+            Sign in with your Employee ID. Accounts are created by the System Admin.
+          </p>
+        </div>
+        <div aria-hidden="true" />
+      </div>
+      <div className="flex items-center justify-center px-5 py-8">
+        <div className="flex w-full max-w-[420px] flex-col gap-4">
+          <div className="flex flex-col gap-4 rounded-[22px] border border-card-line bg-surface p-7 shadow-card">
+            {children}
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+/** The card header: eyebrow, heading and an optional line under it. */
+export function AuthHeader({
+  eyebrow,
+  title,
+  sub,
+}: {
+  eyebrow: string;
+  title: string;
+  sub?: string;
+}) {
+  return (
+    <div>
+      <p className="text-xs font-extrabold tracking-[0.08em] text-eyebrow uppercase">{eyebrow}</p>
+      <h1 className="mt-1 text-[26px] leading-tight font-extrabold">{title}</h1>
+      {sub ? <p className="mt-1.5 text-sm leading-normal text-ink-secondary">{sub}</p> : null}
+    </div>
+  );
+}
+
+export type MessageTone = 'error' | 'notice';
+
+/** Classes of a message line: a red error box or a notice box with an icon; nothing when empty. */
+export function messageBox(tone: MessageTone | undefined): string {
+  if (tone === undefined) return '';
+  const box =
+    tone === 'error'
+      ? 'gap-2 py-2.5 bg-danger-bg text-danger'
+      : 'gap-2.5 py-[11px] bg-notice-bg text-notice-ink';
+  return `flex items-start rounded-xl px-3 text-[13.5px] font-semibold ${box}`;
+}
+
+/** The icon of a message box (decorative; the text carries the message). */
+export function MessageIcon({ tone }: { tone: MessageTone }) {
+  return <Icon name={tone === 'error' ? 'error' : 'info'} className="size-[19px]" />;
+}
+
+/** The arrow at the end of the primary button (decorative). */
+export function ButtonArrow() {
+  return <Icon name="arrow-forward" className="size-5 text-accent" />;
+}
+
 export const PRIMARY_BUTTON =
-  'min-h-touch w-full rounded-xl bg-accent px-4 text-base font-extrabold text-on-accent disabled:opacity-60';
+  'flex h-[54px] min-h-touch w-full items-center justify-center gap-2 rounded-[14px] bg-brand px-4 text-base font-extrabold text-on-brand hover:bg-brand-hover disabled:opacity-60';
 export const SECONDARY_BUTTON =
-  'min-h-touch w-full rounded-xl border-[1.5px] border-secondary-line bg-surface px-4 text-base font-semibold text-secondary-ink';
+  'h-[54px] min-h-touch w-full rounded-[14px] border-[1.5px] border-secondary-line bg-surface px-4 text-base font-semibold text-secondary-ink';

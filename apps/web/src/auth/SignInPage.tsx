@@ -1,6 +1,15 @@
 import { useState, type FormEvent } from 'react';
 import { STARTING_MESSAGE } from './errors';
-import { PasswordField, PRIMARY_BUTTON, TextField } from './fields';
+import {
+  AuthFrame,
+  AuthHeader,
+  ButtonArrow,
+  MessageIcon,
+  messageBox,
+  PasswordField,
+  PRIMARY_BUTTON,
+  TextField,
+} from './fields';
 import { useSlowAfter } from './useSlowAfter';
 
 /**
@@ -36,14 +45,11 @@ export function SignInPage({
   }
 
   const shown = error ?? notice;
-  // A real error is red; the session-ended notice is information, so it uses the neutral ink.
-  const tone = error === undefined ? 'text-ink-secondary' : 'text-danger';
+  // A real error is red; the session-ended notice is information, so it uses the notice colours.
+  const tone = shown === undefined ? undefined : error === undefined ? 'notice' : 'error';
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-6 px-4 py-8">
-      <div>
-        <p className="text-xs font-extrabold tracking-[0.09em] text-eyebrow uppercase">TDMS</p>
-        <h1 className="text-2xl font-extrabold">Sign in</h1>
-      </div>
+    <AuthFrame>
+      <AuthHeader eyebrow="Welcome back" title="Sign in" />
       <form
         onSubmit={(event) => {
           void submit(event);
@@ -51,18 +57,16 @@ export function SignInPage({
         className="flex flex-col gap-4"
         noValidate={false}
       >
-        <p
-          id="sign-in-status"
-          role="alert"
-          aria-live="polite"
-          className={`text-sm font-semibold ${tone}`}
-        >
+        <p id="sign-in-status" role="alert" aria-live="polite" className={messageBox(tone)}>
+          {tone ? <MessageIcon tone={tone} /> : null}
           {shown ?? ''}
         </p>
         <TextField
           id="employee-id"
           label="Employee ID"
           mono
+          icon="badge"
+          placeholder="EMP-000108"
           type="text"
           inputMode="numeric"
           pattern="[0-9]*"
@@ -86,11 +90,12 @@ export function SignInPage({
         />
         <button type="submit" disabled={pending} className={PRIMARY_BUTTON}>
           {pending ? 'Signing in' : 'Sign in'}
+          <ButtonArrow />
         </button>
         <p role="status" aria-live="polite" className="text-sm text-ink-muted">
           {slow ? STARTING_MESSAGE : ''}
         </p>
       </form>
-    </main>
+    </AuthFrame>
   );
 }

@@ -79,7 +79,7 @@ test.describe('FS-15-FIX screenshots', () => {
         test('change-password', async ({ page }, testInfo) => {
           await mockMe(page, 'must-change');
           await page.goto('/');
-          await expect(page.getByRole('heading', { name: 'Change your password' })).toBeVisible();
+          await expect(page.getByRole('heading', { name: 'Set your own password' })).toBeVisible();
           await shot(page, 'change-password', testInfo);
         });
 
