@@ -27,17 +27,17 @@ Request items (N = 16, for the D083 `Plan check`):
 
 **Dark values (derived, for Leo to confirm).** Not in the prototype; chosen from the dark olive family and checked for contrast:
 
-| Token | Light | Dark | Contrast (dark) |
-| --- | --- | --- | --- |
-| main background | `#f4f5ef` | `#1a1a12` | n/a |
-| card | `#ffffff` | `#26261b` | n/a |
-| line (card border, separators) | `#eceee6` | `#3a3a2a` | n/a |
-| input border | `#d6d8cd` | `#4a4a38` | 3:1 or better on card |
-| muted text | `#6b7163` | `#a3a68f` | 6.1:1 on card, 7.0:1 on main |
-| title text | `#1b1d16` | `#ffffff` | 17.5:1 |
-| secondary text | `#5c6254` | `#b9bca6` | 7.9:1 on card |
-| eyebrow text | `#5d7210` | `#c8dc2e` | 10.0:1 on card |
-| danger | `#b3261e` | `#ff8a80` | 7.7:1 |
+| Token                          | Light     | Dark      | Contrast (dark)              |
+| ------------------------------ | --------- | --------- | ---------------------------- |
+| main background                | `#f4f5ef` | `#1a1a12` | n/a                          |
+| card                           | `#ffffff` | `#26261b` | n/a                          |
+| line (card border, separators) | `#eceee6` | `#3a3a2a` | n/a                          |
+| input border                   | `#d6d8cd` | `#4a4a38` | 3:1 or better on card        |
+| muted text                     | `#6b7163` | `#a3a68f` | 6.1:1 on card, 7.0:1 on main |
+| title text                     | `#1b1d16` | `#ffffff` | 17.5:1                       |
+| secondary text                 | `#5c6254` | `#b9bca6` | 7.9:1 on card                |
+| eyebrow text                   | `#5d7210` | `#c8dc2e` | 10.0:1 on card               |
+| danger                         | `#b3261e` | `#ff8a80` | 7.7:1                        |
 
 **One deviation to approve.** The prototype's group label `#7d806b` on the sidebar `#1d1d14` is 4.18:1, under the 4.5:1 rule (it is small text). Plan: use `#8d907a` (5.2:1) for the group label; every other prototype value is used as given. Light-mode muted text `#6b7163` on `#f4f5ef` is 4.6:1 (passes); the `#ffb020` warning is a fill or icon colour only, never text on light.
 
@@ -71,15 +71,15 @@ Files in scope: apps/web/, docs/design/, docs/screens/fs-15-fix/, docs/plan-fs-1
 
 ## Readiness
 
-| Item | Status | Evidence / note |
-| --- | --- | --- |
-| Blocked-by #118 | READY | PR #119 merged (92dcbf0) |
-| Design values | READY | written in issue #120; dark values and one label colour need Leo's OK (above) |
-| Font packages | NEEDS SETUP | two packages, exact pins; approved only by Leo's APPROVED reply; fallback is committed woff2 files with no dependency |
-| Material Symbols glyph source | UNVERIFIED | Code must reach a public copy of the glyph SVGs; if the session cannot, Code posts BLOCKED and Leo supplies the files |
-| Playwright Chromium and WebKit | UNVERIFIED | WebKit could not run in the Lead's sandbox on #118; CI is the evidence |
-| Branch protection / rulesets | NOT REQUIRED | the owner merges high-risk PRs by hand |
-| Deploy, database, API | NOT REQUIRED | no API, schema or deploy change |
+| Item                           | Status       | Evidence / note                                                                                                       |
+| ------------------------------ | ------------ | --------------------------------------------------------------------------------------------------------------------- |
+| Blocked-by #118                | READY        | PR #119 merged (92dcbf0)                                                                                              |
+| Design values                  | READY        | written in issue #120; dark values and one label colour need Leo's OK (above)                                         |
+| Font packages                  | NEEDS SETUP  | two packages, exact pins; approved only by Leo's APPROVED reply; fallback is committed woff2 files with no dependency |
+| Material Symbols glyph source  | UNVERIFIED   | Code must reach a public copy of the glyph SVGs; if the session cannot, Code posts BLOCKED and Leo supplies the files |
+| Playwright Chromium and WebKit | UNVERIFIED   | WebKit could not run in the Lead's sandbox on #118; CI is the evidence                                                |
+| Branch protection / rulesets   | NOT REQUIRED | the owner merges high-risk PRs by hand                                                                                |
+| Deploy, database, API          | NOT REQUIRED | no API, schema or deploy change                                                                                       |
 
 Checklist for Leo:
 
