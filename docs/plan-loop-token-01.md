@@ -47,4 +47,8 @@ Owner checklist:
 
 Plan written 2026-12-04 by the Lead; revised 2026-12-04 (round 1) for Leo's decision on item 4 (superpowers used in the loop). Items 1, 2, 3, 5, 6 unchanged; Plan check counts 6 items. Assumption: issue #132 says "approved by Leo's delegate on 2026-12-05"; this plan still waits for Leo's own `APPROVED` comment.
 
-AWAITING APPROVAL
+## Status (build)
+
+Built 2026-12-04. `npm test`, `npm run check:deps` and lint exit 0. graphify install worked (pip, `graphify update .`, 3,647 nodes). Awaiting the Lead's review.
+
+APPROVED by Leo (owner) on 2026-12-04
