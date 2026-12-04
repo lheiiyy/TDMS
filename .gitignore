@@ -46,3 +46,6 @@ __pycache__/
 # Playwright output (apps/web e2e)
 test-results/
 playwright-report/
+
+# graphify output (agent tool, never committed)
+graphify-out/
