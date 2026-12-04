@@ -43,4 +43,8 @@ Files in scope: .github/workflows/ci.yml, docs/PROJECT-STATE.md, docs/CHANGELOG.
 
 Readiness: repository, labels, skill and CI workflow READY (found); Playwright 1.63.0 READY (no new dependency); apt behaviour on `ubuntu-latest` UNVERIFIED (the mirror stall cannot be reproduced on demand); hosting, database, external APIs and branch protection NOT REQUIRED (no setting changed). Owner checklist: (1) reply `APPROVED`; (2) read the measured install time and the apt note in the result; (3) wait for the owner audit `PASS`, then tap Merge.
 
-AWAITING APPROVAL
+APPROVED by Leo (delegate) on 2026-12-04
+
+## Status
+
+Built 2026-12-04 on `claude/fs-15-e2e-fix`. Approval amendments applied: each attempt `timeout -k 10 180`, step `timeout-minutes: 8`, cleanup (`pkill`, `dpkg --configure -a`) ends in `|| true` so only the second failed install exits 1. Item 3 (apt fail-fast): written by `sudo tee /etc/apt/apt.conf.d/99-ci-fail-fast` before the install; it applies to the `apt-get` that Playwright runs, but a real stall cannot be forced, so the effect is UNVERIFIED. Dry run (fake command, `timeout 2`): attempt 1 times out, cleanup runs, attempt 2 passes (exit 0); two failures exit 1. YAML parses.
