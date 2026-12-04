@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Icon } from './icons';
 import { MoreSheet } from './MoreSheet';
-import { NavLink } from './NavLink';
+import { BarPill, NavLink } from './NavLink';
 import { PRIMARY_ITEMS, type NavItem } from './nav';
 
-/** Tailwind `md`: from this width the bottom bar and the More sheet are hidden. */
-const WIDE_QUERY = '(min-width: 768px)';
+/** Tailwind `md` (760 px, the prototype breakpoint): from this width the bar and sheet are hidden. */
+const WIDE_QUERY = '(min-width: 760px)';
 const MAIN_ID = 'main-content';
 
-/** Phone navigation (below 768 px): the four primary items and a "More" button for the rest. */
+/** Phone navigation (below 760 px): the four primary items and a "More" button for the rest. */
 export function BottomBar({
   active,
   initialOpen = false,
@@ -45,9 +44,9 @@ export function BottomBar({
       <nav
         aria-label="Main navigation"
         data-nav="bottom-bar"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-nav-line bg-nav pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-nav-line bg-brand pb-[env(safe-area-inset-bottom)] md:hidden"
       >
-        <ul className="grid min-h-bar grid-cols-5 gap-0.5 px-1 py-1">
+        <ul className="grid h-bar grid-cols-5 items-center gap-0.5 px-1.5">
           {PRIMARY_ITEMS.map((item) => (
             <li key={item.id} className="flex">
               <NavLink item={item} active={item.id === active.id} layout="stack" />
@@ -61,11 +60,11 @@ export function BottomBar({
               aria-expanded={open}
               aria-controls="more-sheet"
               onClick={() => setOpen(true)}
-              className={`flex min-h-touch w-full flex-col items-center justify-center gap-0.5 rounded-[11px] px-1 text-xs leading-tight font-semibold ${
-                inMore ? 'bg-accent text-on-accent' : 'text-nav-ink hover:bg-nav-line'
+              className={`flex min-h-touch w-full flex-col items-center justify-center gap-[3px] px-0.5 text-[11px] leading-tight font-bold ${
+                inMore ? 'text-on-brand' : 'text-nav-muted'
               }`}
             >
-              <Icon name="more" />
+              <BarPill active={inMore} name="apps" />
               <span>More</span>
             </button>
           </li>
