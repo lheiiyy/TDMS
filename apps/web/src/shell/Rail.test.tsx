@@ -6,11 +6,11 @@ import { findItem } from './nav';
 describe('Rail', () => {
   const dashboard = findItem('#/dashboard');
 
-  it('is collapsed by default: icon links named by aria-label and title, toggle aria-expanded="false"', () => {
-    const html = renderToString(<Rail active={dashboard} />);
+  it('is the collapsed state only: icon links named by aria-label and title, toggle aria-expanded="false" that expands the sidebar', () => {
+    const html = renderToString(<Rail active={dashboard} onExpand={() => undefined} />);
     expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*aria-controls="rail-items"/);
-    expect(html).toContain('Show navigation labels');
-    expect(html).toMatch(/\bw-rail"/);
+    expect(html).toContain('Show full navigation');
+    expect(html).toMatch(/\bw-rail\b/);
     const links = html.match(/<a [^>]*>/g) ?? [];
     expect(links.length).toBe(18);
     for (const link of links) {
@@ -21,16 +21,5 @@ describe('Rail', () => {
     expect(html).toMatch(
       /<a href="#\/store-visits"[^>]*aria-label="Store visits" title="Store visits"/,
     );
-  });
-
-  it('shows the labels when expanded, toggle aria-expanded="true"', () => {
-    const html = renderToString(<Rail active={dashboard} initialExpanded />);
-    expect(html).toMatch(/<button[^>]*aria-expanded="true"/);
-    expect(html).toContain('Hide navigation labels');
-    expect(html).toContain('w-rail-open');
-    expect(html).not.toContain('class="sr-only"');
-    expect(html).not.toMatch(/<a [^>]*aria-label=/);
-    expect(html).not.toMatch(/<a [^>]*title=/);
-    expect(html).toContain('>Store visits</span>');
   });
 });

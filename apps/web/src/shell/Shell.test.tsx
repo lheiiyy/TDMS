@@ -9,18 +9,25 @@ function count(html: string, pattern: RegExp): number {
 describe('Shell', () => {
   const html = renderToString(<Shell path="#/capar" />);
 
-  it('renders the three navigation regions, each a labelled nav', () => {
-    for (const region of ['sidebar', 'rail', 'bottom-bar']) {
+  it('renders the sidebar and the bottom bar by default, each a labelled nav (no rail)', () => {
+    for (const region of ['sidebar', 'bottom-bar']) {
       expect(html).toMatch(new RegExp(`<nav aria-label="Main navigation" data-nav="${region}"`));
     }
+    expect(html).not.toContain('data-nav="rail"');
     expect(count(html, /<nav(?![^>]*aria-label=)/g)).toBe(0);
   });
 
-  it('shows each region only at its breakpoint (phone, tablet md, desktop lg)', () => {
-    expect(html).toMatch(/data-nav="sidebar"[^>]*class="[^"]*\bhidden\b[^"]*\blg:flex\b/);
-    expect(html).toMatch(
-      /data-nav="rail"[^>]*class="[^"]*\bhidden\b[^"]*\bmd:flex\b[^"]*\blg:hidden\b/,
-    );
+  it('renders the rail instead of the sidebar in the collapsed state', () => {
+    const collapsed = renderToString(<Shell path="#/capar" initialCollapsed />);
+    expect(collapsed).toMatch(/<nav aria-label="Main navigation" data-nav="rail"/);
+    expect(collapsed).not.toContain('data-nav="sidebar"');
+    expect(collapsed).toMatch(/data-nav="rail"[^>]*class="[^"]*\bhidden\b[^"]*\bmd:flex\b/);
+    expect(collapsed).not.toMatch(/data-nav="rail"[^>]*class="[^"]*\blg:hidden\b/);
+  });
+
+  it('shows each region only at its breakpoint (bottom bar on a phone, sidebar from md, 760 px)', () => {
+    expect(html).toMatch(/data-nav="sidebar"[^>]*class="[^"]*\bhidden\b[^"]*\bmd:flex\b/);
+    expect(html).toMatch(/data-nav="sidebar"[^>]*class="[^"]*\bw-sidebar\b/);
     expect(html).toMatch(/data-nav="bottom-bar"[^>]*class="[^"]*\bmd:hidden\b/);
   });
 
@@ -31,9 +38,9 @@ describe('Shell', () => {
   });
 
   it('marks the active item with aria-current="page" in every navigation that lists it', () => {
-    // CAPAR is in the sidebar, the rail and the bottom bar.
-    expect(count(html, /aria-current="page"/g)).toBe(3);
-    expect(count(html, /<a href="#\/capar" aria-current="page"/g)).toBe(3);
+    // CAPAR is in the sidebar and the bottom bar (the rail exists only when collapsed).
+    expect(count(html, /aria-current="page"/g)).toBe(2);
+    expect(count(html, /<a href="#\/capar" aria-current="page"/g)).toBe(2);
   });
 
   it('shows the placeholder page for the active item', () => {
