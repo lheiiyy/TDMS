@@ -41,14 +41,14 @@ Finish the prototype match: the full 236 px sidebar from 760 px, an `EMP-` prefi
 
 ## Assertion changes (listed again, with exact lines, in the result)
 
-| File:line (on main 5043956) | Before | After |
-|---|---|---|
-| `apps/web/src/shell/Rail.test.tsx:9` and `:12-13` | "is collapsed by default", `aria-expanded="false"`, `w-rail` | the Rail renders only as the collapsed state; its toggle now expands to the sidebar; test renamed and re-asserted |
-| `apps/web/src/shell/Rail.test.tsx:26-34` | "shows the labels when expanded" (`initialExpanded`) | removed with the Rail label-expanded state; the expanded form is covered by a new Sidebar test |
-| `apps/web/src/shell/Shell.test.tsx:19-24` | sidebar `lg:flex`; rail `md:flex lg:hidden`; bottom bar `md:hidden` | sidebar `md:flex`; rail visible only when collapsed (no `lg:hidden`); bottom bar `md:hidden` unchanged |
-| `apps/web/e2e/shell.e2e.ts:15` | 768 px expects `rail` | expects `sidebar` |
-| `apps/web/e2e/shell.e2e.ts:132-168` "rail at 768 px" (two tests) | rail is the default at 768 px | each test first clicks the sidebar collapse button to reach the rail, then asserts the same rail behaviour; the expand step goes back to the sidebar |
-| `apps/web/e2e/shell.e2e.ts:289` (width sweep) | rail expected below 1024 px | sidebar expected from 760 px |
+| File:line (on main 5043956)                                      | Before                                                              | After                                                                                                                                                |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web/src/shell/Rail.test.tsx:9` and `:12-13`                | "is collapsed by default", `aria-expanded="false"`, `w-rail`        | the Rail renders only as the collapsed state; its toggle now expands to the sidebar; test renamed and re-asserted                                    |
+| `apps/web/src/shell/Rail.test.tsx:26-34`                         | "shows the labels when expanded" (`initialExpanded`)                | removed with the Rail label-expanded state; the expanded form is covered by a new Sidebar test                                                       |
+| `apps/web/src/shell/Shell.test.tsx:19-24`                        | sidebar `lg:flex`; rail `md:flex lg:hidden`; bottom bar `md:hidden` | sidebar `md:flex`; rail visible only when collapsed (no `lg:hidden`); bottom bar `md:hidden` unchanged                                               |
+| `apps/web/e2e/shell.e2e.ts:15`                                   | 768 px expects `rail`                                               | expects `sidebar`                                                                                                                                    |
+| `apps/web/e2e/shell.e2e.ts:132-168` "rail at 768 px" (two tests) | rail is the default at 768 px                                       | each test first clicks the sidebar collapse button to reach the rail, then asserts the same rail behaviour; the expand step goes back to the sidebar |
+| `apps/web/e2e/shell.e2e.ts:289` (width sweep)                    | rail expected below 1024 px                                         | sidebar expected from 760 px                                                                                                                         |
 
 Code re-checks these line numbers on the real head and lists any other assertion it must touch before changing it; an assertion that is not about the rail-or-sidebar breakpoint or the ID or error behaviour is not changed.
 
@@ -84,20 +84,34 @@ Files in scope: apps/web/, docs/design/prototype-spec.md, docs/screens/fs-15-exa
 
 ## Readiness
 
-| Item | Status | Evidence |
-|---|---|---|
-| Repository, labels, skill, issue form, CI workflows, merge commits | READY | readiness.py on 2026-12-04 |
-| Rulesets | UNVERIFIED | not readable on this plan (HTTP 403); `loop_gh.py merge` is the gate |
-| Branch protection | NOT REQUIRED | none on a private free-plan repo |
-| Database and migrations | NOT REQUIRED | no schema change |
-| API change | NOT REQUIRED | the API already accepts digits only (`0007_auth.up.sql:30-31`) |
-| Secrets, connectors, external APIs, hosting, deploy | NOT REQUIRED | web only; deploy off |
-| Playwright browsers | READY | the `e2e` CI job from FS-15-E2E |
+| Item                                                               | Status       | Evidence                                                             |
+| ------------------------------------------------------------------ | ------------ | -------------------------------------------------------------------- |
+| Repository, labels, skill, issue form, CI workflows, merge commits | READY        | readiness.py on 2026-12-04                                           |
+| Rulesets                                                           | UNVERIFIED   | not readable on this plan (HTTP 403); `loop_gh.py merge` is the gate |
+| Branch protection                                                  | NOT REQUIRED | none on a private free-plan repo                                     |
+| Database and migrations                                            | NOT REQUIRED | no schema change                                                     |
+| API change                                                         | NOT REQUIRED | the API already accepts digits only (`0007_auth.up.sql:30-31`)       |
+| Secrets, connectors, external APIs, hosting, deploy                | NOT REQUIRED | web only; deploy off                                                 |
+| Playwright browsers                                                | READY        | the `e2e` CI job from FS-15-E2E                                      |
 
 Checklist for the owner: reply `APPROVED` (or `REVISE: <notes>`); confirm decision 1 (one session-only flag in `Shell`, nothing remembered); when the PR is reviewed and the proxy audit says `PASS`, tap Merge.
 
 ## Status
 
-Not started.
+APPROVED by Leo (delegate) on 2026-12-04. Built; in review.
 
-AWAITING APPROVAL
+Decisions: one session-only `navCollapsed` flag in `Shell` (nothing stored); the rail is rendered only when collapsed, so below the assertions the default Shell has no rail in the DOM; focus moves to the counterpart toggle after a collapse or expand; the web sends digits only (API: digits only, `0007_auth.up.sql:30-31`); no API change; sign-in VALIDATION `fields` and change-password `fields` map to inputs, other errors keep the banner.
+
+Assertions changed (file:line on main 5043956 -> action):
+
+- `apps/web/src/shell/Rail.test.tsx:9-13`: "is collapsed by default" renamed "is the collapsed state only" (Rail now takes `onExpand`); label `Show navigation labels` -> `Show full navigation`; `\bw-rail"` -> `\bw-rail\b` (class order).
+- `Rail.test.tsx:26-34` "shows the labels when expanded": removed (the expanded form is the Sidebar; new `Sidebar.test.tsx`).
+- `apps/web/src/shell/Shell.test.tsx:13-17`: three regions -> sidebar and bottom bar, no rail; new collapsed-state test (extra assertion, same breakpoint topic).
+- `Shell.test.tsx:19-24`: sidebar `lg:flex` -> `md:flex`; rail `md:flex lg:hidden` -> asserted only in the collapsed render without `lg:hidden`.
+- `Shell.test.tsx:~38-41` aria-current count 3 -> 2 (extra assertion, same topic: no rail by default).
+- `apps/web/e2e/shell.e2e.ts:15`: 768 px expects `rail` -> `sidebar`.
+- `shell.e2e.ts:132-168` "rail at 768 px" (two tests): rewritten as "sidebar and rail at 768 px"; each reaches the rail with the collapse button first, then asserts the same rail behaviour; expand returns to the sidebar; label-expanded steps removed with the Rail label state.
+- `shell.e2e.ts:289` width sweep: no change needed (it only checks overflow; there is no nav expectation).
+  No other existing assertion was changed.
+
+Test results (Chromium; WebKit runs in CI only): `npm test -w apps/web` 208 passed; `npx playwright test --project=chromium` 103 passed.
