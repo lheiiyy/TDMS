@@ -10,6 +10,35 @@ const INPUT =
   'h-full min-h-touch w-full min-w-0 flex-1 border-0 bg-transparent text-base text-ink placeholder:text-ink-muted focus-visible:outline-transparent';
 const LABEL = 'text-[11.5px] font-extrabold tracking-[0.07em] text-secondary-ink uppercase';
 const LEADING_ICON = 'size-5 text-input-icon';
+// FS-15-EXACT2: an invalid field has the red border (--tdms-danger, #b3261e in light mode).
+const FIELD_INVALID = 'border-danger';
+const ERROR_TEXT = 'flex flex-col gap-0.5 text-[13px] font-semibold text-danger';
+
+/** The id of the message list under an input. */
+export function errorIdFor(id: string): string {
+  return `${id}-error`;
+}
+
+function describedByOf(
+  id: string,
+  errors: string[] | undefined,
+  extra?: string,
+): string | undefined {
+  const ids = [errors && errors.length > 0 ? errorIdFor(id) : undefined, extra].filter(Boolean);
+  return ids.length > 0 ? ids.join(' ') : undefined;
+}
+
+/** The per-field message list under an input; nothing when the field is valid. */
+function FieldMessages({ id, errors }: { id: string; errors?: string[] }) {
+  if (!errors || errors.length === 0) return null;
+  return (
+    <div id={errorIdFor(id)} className={ERROR_TEXT}>
+      {errors.map((text) => (
+        <p key={text}>{text}</p>
+      ))}
+    </div>
+  );
+}
 
 /** A labelled text input. 16 px text keeps iOS Safari from zooming on focus. */
 export function TextField({
@@ -17,27 +46,46 @@ export function TextField({
   label,
   mono = false,
   icon,
+  prefix,
+  errors,
+  describedBy,
   ...rest
 }: {
   id: string;
   label: string;
   mono?: boolean;
   icon?: string;
-} & InputHTMLAttributes<HTMLInputElement>) {
+  /** A fixed, non-editable text drawn inside the field box before the input (FS-15-EXACT2). */
+  prefix?: string;
+  errors?: string[];
+  describedBy?: string;
+} & Omit<InputHTMLAttributes<HTMLInputElement>, 'aria-describedby' | 'aria-invalid'>) {
+  const invalid = errors !== undefined && errors.length > 0;
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className={LABEL}>
         {label}
       </label>
-      <div className={FIELD_BOX}>
+      <div className={invalid ? `${FIELD_BOX} ${FIELD_INVALID}` : FIELD_BOX}>
         {icon ? <Icon name={icon} className={LEADING_ICON} /> : null}
+        {prefix ? (
+          <span
+            aria-hidden="true"
+            className="font-mono text-base font-semibold text-ink-secondary select-none"
+          >
+            {prefix}
+          </span>
+        ) : null}
         <input
           id={id}
           name={id}
           className={mono ? `${INPUT} font-mono uppercase` : INPUT}
+          aria-invalid={invalid ? true : undefined}
+          aria-describedby={describedByOf(id, errors, describedBy)}
           {...rest}
         />
       </div>
+      <FieldMessages id={id} errors={errors} />
     </div>
   );
 }
@@ -51,6 +99,7 @@ export function PasswordField({
   onChange,
   describedBy,
   icon = 'lock',
+  errors,
 }: {
   id: string;
   label: string;
@@ -59,14 +108,16 @@ export function PasswordField({
   onChange: (value: string) => void;
   describedBy?: string;
   icon?: string;
+  errors?: string[];
 }) {
   const [shown, setShown] = useState(false);
+  const invalid = errors !== undefined && errors.length > 0;
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className={LABEL}>
         {label}
       </label>
-      <div className={FIELD_BOX}>
+      <div className={invalid ? `${FIELD_BOX} ${FIELD_INVALID}` : FIELD_BOX}>
         <Icon name={icon} className={LEADING_ICON} />
         <input
           id={id}
@@ -78,7 +129,8 @@ export function PasswordField({
           required
           value={value}
           placeholder="••••••••"
-          aria-describedby={describedBy}
+          aria-invalid={invalid ? true : undefined}
+          aria-describedby={describedByOf(id, errors, describedBy)}
           onChange={(event) => {
             onChange(event.target.value);
           }}
@@ -98,6 +150,7 @@ export function PasswordField({
           </span>
         </button>
       </div>
+      <FieldMessages id={id} errors={errors} />
     </div>
   );
 }

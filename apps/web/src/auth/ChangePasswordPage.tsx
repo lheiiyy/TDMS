@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import type { ChangePasswordOutcome } from './useAuth';
 import {
   AuthFrame,
@@ -10,11 +10,21 @@ import {
   PRIMARY_BUTTON,
   SECONDARY_BUTTON,
 } from './fields';
-import { PASSWORD_RULE_TEXT, passwordHints } from './passwordHint';
+import { PASSWORD_RULE_TEXT } from './passwordHint';
+import {
+  changeChecks,
+  CHANGE_FIELDS,
+  firstInvalid,
+  hasErrors,
+  type FieldErrors,
+} from './fieldErrors';
 
 /**
  * The forced change-password screen. While the account must change its password, this is the only
  * screen reachable. The browser hint only helps; the server checks the rule again.
+ * FS-15-EXACT2: client checks and API VALIDATION `fields` show per-field messages (red border,
+ * aria-invalid, aria-describedby, focus on the first invalid field); every unmet rule is listed.
+ * Other errors keep the form-level banner.
  */
 export function ChangePasswordPage({
   shortName,
@@ -31,23 +41,45 @@ export function ChangePasswordPage({
   const [confirm, setConfirm] = useState('');
   const [pending, setPending] = useState(false);
   const [messages, setMessages] = useState<string[]>([]);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [focusRequest, setFocusRequest] = useState<{ id: string; n: number } | undefined>(
+    undefined,
+  );
+
+  useEffect(() => {
+    if (focusRequest) document.getElementById(focusRequest.id)?.focus();
+  }, [focusRequest]);
+
+  function showFieldErrors(errors: FieldErrors) {
+    setFieldErrors(errors);
+    const first = firstInvalid(errors, CHANGE_FIELDS);
+    if (first) setFocusRequest((previous) => ({ id: first, n: (previous?.n ?? 0) + 1 }));
+  }
+
+  function clearField(id: string) {
+    setFieldErrors((previous) => (previous[id] ? { ...previous, [id]: undefined } : previous));
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
-    const problems = passwordHints(next, current);
-    if (next !== confirm) problems.push('The new password and the confirmation do not match.');
-    if (problems.length > 0) {
-      setMessages(problems);
+    setMessages([]);
+    const problems = changeChecks(current, next, confirm);
+    if (hasErrors(problems)) {
+      showFieldErrors(problems);
       return;
     }
+    setFieldErrors({});
     setPending(true);
-    setMessages([]);
     const outcome = await onChange(current, next);
     setPending(false);
     if (!outcome.ok) {
       setCurrent('');
-      setMessages(outcome.details.length > 0 ? [...outcome.details] : [outcome.message]);
+      if (outcome.fields && hasErrors(outcome.fields)) {
+        showFieldErrors(outcome.fields);
+      } else {
+        setMessages(outcome.details.length > 0 ? [...outcome.details] : [outcome.message]);
+      }
     }
     // On success the session state changes and this screen is replaced.
   }
@@ -65,6 +97,7 @@ export function ChangePasswordPage({
           void submit(event);
         }}
         className="flex flex-col gap-4"
+        noValidate
       >
         <div
           id="change-status"
@@ -87,16 +120,24 @@ export function ChangePasswordPage({
           icon="key"
           autoComplete="current-password"
           value={current}
-          onChange={setCurrent}
+          onChange={(value) => {
+            setCurrent(value);
+            clearField('current-password');
+          }}
           describedBy="change-status"
+          errors={fieldErrors['current-password']}
         />
         <PasswordField
           id="new-password"
           label="New password"
           autoComplete="new-password"
           value={next}
-          onChange={setNext}
+          onChange={(value) => {
+            setNext(value);
+            clearField('new-password');
+          }}
           describedBy="change-rule change-status"
+          errors={fieldErrors['new-password']}
         />
         <p
           id="change-rule"
@@ -109,8 +150,12 @@ export function ChangePasswordPage({
           label="Confirm new password"
           autoComplete="new-password"
           value={confirm}
-          onChange={setConfirm}
+          onChange={(value) => {
+            setConfirm(value);
+            clearField('confirm-password');
+          }}
           describedBy="change-status"
+          errors={fieldErrors['confirm-password']}
         />
         <button type="submit" disabled={pending} className={PRIMARY_BUTTON}>
           {pending ? 'Saving' : 'Change password'}

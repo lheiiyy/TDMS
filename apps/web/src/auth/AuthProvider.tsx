@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useReducer, type ReactNode } from 'rea
 import { authApi, browserTimers, type ApiError } from './client';
 import { AuthContext, type AuthApi, type ChangePasswordOutcome } from './useAuth';
 import { isSignedOutError, messageForError, SESSION_ENDED, validationMessages } from './errors';
+import { fieldErrorsFromApi, hasErrors } from './fieldErrors';
 import { INITIAL_SESSION, sessionReducer } from './session';
 import { checkSessionAtStart, signOutOutcome } from './startup';
 
@@ -51,6 +52,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       return undefined;
     }
+    const fields = fieldErrorsFromApi(result.error, 'sign-in');
+    if (hasErrors(fields)) return { message: messageForError(result.error), fields };
     return messageForError(result.error);
   }, []);
 
@@ -65,7 +68,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // AUTH_FAILED here is a wrong current password, not an ended session.
       if (error.code !== 'AUTH_FAILED') reportError(error);
       const details = validationMessages(error);
-      return { ok: false, message: messageForError(error), details };
+      const fields = fieldErrorsFromApi(error, 'change');
+      return {
+        ok: false,
+        message: messageForError(error),
+        details,
+        ...(hasErrors(fields) ? { fields } : {}),
+      };
     },
     [reportError],
   );

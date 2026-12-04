@@ -1,15 +1,25 @@
 import { createContext, useContext } from 'react';
 import type { ApiError } from './client';
+import type { FieldErrors } from './fieldErrors';
 import type { SessionState } from './session';
 
 export type ChangePasswordOutcome =
   | { readonly ok: true }
-  | { readonly ok: false; readonly message: string; readonly details: readonly string[] };
+  | {
+      readonly ok: false;
+      readonly message: string;
+      readonly details: readonly string[];
+      /** FS-15-EXACT2: per-field messages by input id, from a VALIDATION error. */
+      readonly fields?: FieldErrors;
+    };
+
+/** A sign-in that did not succeed: a banner message, or one with per-field messages. */
+export type SignInResult = string | { readonly message: string; readonly fields: FieldErrors };
 
 export interface AuthApi {
   readonly state: SessionState;
-  /** Resolves to an error message, or undefined on success. */
-  readonly signIn: (employeeNo: string, password: string) => Promise<string | undefined>;
+  /** Resolves to an error (a message or per-field messages), or undefined on success. */
+  readonly signIn: (employeeNo: string, password: string) => Promise<SignInResult | undefined>;
   readonly changePassword: (current: string, next: string) => Promise<ChangePasswordOutcome>;
   /** Resolves to a message when the sign-out got no answer (the person stays signed in). */
   readonly signOut: () => Promise<string | undefined>;
