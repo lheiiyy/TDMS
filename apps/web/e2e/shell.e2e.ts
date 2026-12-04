@@ -12,7 +12,7 @@ type NavName = 'bottom-bar' | 'rail' | 'sidebar';
 
 const WIDTHS: { width: number; height: number; nav: NavName }[] = [
   { width: 360, height: 780, nav: 'bottom-bar' },
-  { width: 768, height: 1024, nav: 'rail' },
+  { width: 768, height: 1024, nav: 'sidebar' },
   { width: 1280, height: 800, nav: 'sidebar' },
 ];
 
@@ -129,45 +129,67 @@ for (const { width, height, nav: expected } of WIDTHS) {
   });
 }
 
-test.describe('rail at 768 px', () => {
+test.describe('sidebar and rail at 768 px (FS-15-EXACT2)', () => {
   test.use({ viewport: { width: 768, height: 1024 } });
 
-  test('the toggle expands and collapses the labels by keyboard', async ({ page }) => {
+  test('the full 236 px sidebar is the default from 760 px', async ({ page }) => {
     await page.goto('/#/dashboard');
+    await expect(nav(page, 'sidebar')).toBeVisible();
+    await expect(nav(page, 'rail')).toHaveCount(0);
+    expect((await nav(page, 'sidebar').boundingBox())!.width).toBeCloseTo(236, 0);
+    await expect(nav(page, 'sidebar').getByText('Store visits')).toBeVisible();
+    await page.setViewportSize({ width: 760, height: 900 });
+    await expect(nav(page, 'sidebar')).toBeVisible();
+    await page.setViewportSize({ width: 759, height: 900 });
+    await expect(nav(page, 'sidebar')).toBeHidden();
+    await expect(nav(page, 'bottom-bar')).toBeVisible();
+  });
+
+  test('the collapse button reaches the rail and the rail toggle expands back, by keyboard', async ({
+    page,
+  }) => {
+    await page.goto('/#/dashboard');
+    const collapse = nav(page, 'sidebar').locator('button[data-nav-toggle="sidebar"]');
+    await expect(collapse).toHaveAttribute('aria-expanded', 'true');
+    await tabUntil(page, isFocused, collapse);
+    await page.keyboard.press('Enter');
+
     const rail = nav(page, 'rail');
     const toggle = rail.locator('button[aria-controls="rail-items"]');
-    // A collapsed rail shows no label text; the icon link is named by aria-label and has a title
-    // tooltip. Expanded, the label is visible text.
+    await expect(rail).toBeVisible();
+    await expect(nav(page, 'sidebar')).toHaveCount(0);
+    // A collapsed rail shows no label text; the icon link is named by aria-label and has a title.
     const link = rail.getByRole('link', { name: 'Store visits' });
-    const label = rail.getByText('Store visits');
-    const labelWidth = async () => (await label.boundingBox())!.width;
-    const expectCollapsedLabels = async () => {
-      await expect(link).toBeVisible();
-      await expect(link).toHaveAttribute('title', 'Store visits');
-      await expect(label).toHaveCount(0);
-      expect(((await link.textContent()) ?? '').trim()).toBe('');
-    };
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expectCollapsedLabels();
-    const collapsed = (await rail.boundingBox())!.width;
-
-    await tabUntil(page, isFocused, toggle);
-    await page.keyboard.press('Enter');
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await expect(link).toBeVisible();
-    expect(await labelWidth()).toBeGreaterThan(20);
-    expect((await rail.boundingBox())!.width).toBeGreaterThan(collapsed);
+    await expect(link).toHaveAttribute('title', 'Store visits');
+    await expect(rail.getByText('Store visits')).toHaveCount(0);
+    expect(((await link.textContent()) ?? '').trim()).toBe('');
+    // Focus moved to the rail toggle, so the next key press can expand it again.
+    await expect(toggle).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       768,
     );
 
     await page.keyboard.press('Space');
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expectCollapsedLabels();
+    await expect(nav(page, 'sidebar')).toBeVisible();
+    await expect(nav(page, 'rail')).toHaveCount(0);
+    await expect(collapse).toBeFocused();
+  });
+
+  test('the collapsed state is for this page session only: a reload shows the sidebar', async ({
+    page,
+  }) => {
+    await page.goto('/#/dashboard');
+    await nav(page, 'sidebar').locator('button[data-nav-toggle="sidebar"]').click();
+    await expect(nav(page, 'rail')).toBeVisible();
+    await page.reload();
+    await expect(nav(page, 'sidebar')).toBeVisible();
   });
 
   test('every collapsed icon link has an accessible name and a title', async ({ page }) => {
     await page.goto('/#/dashboard');
+    await nav(page, 'sidebar').locator('button[data-nav-toggle="sidebar"]').click();
     const links = nav(page, 'rail').locator('#rail-items a');
     await expect(links).toHaveCount(18);
     for (let i = 0; i < 18; i += 1) {
