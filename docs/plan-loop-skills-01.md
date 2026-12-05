@@ -48,6 +48,6 @@ Owner checklist: reply `APPROVED`; later get the proxy audit `PASS`, then tap Me
 
 ## Status
 
-Plan written 2026-12-05 by the Lead.
+Plan written 2026-12-05 by the Lead. APPROVED by Leo's delegate on 2026-12-05.
 
-AWAITING APPROVAL
+Built 2026-12-05: 12 skills copied (Markdown only, 55 files incl. none executable), 42 namespace edits, source and licence notes, CLAUDE.md bullet, `.prettierignore`. Load check: 12 of 12 frontmatter valid, name equals directory. Decision for review: `diagnosing-superpowers` can file an issue on obra/superpowers after the partner approves the exact text; kept because that step needs a human and Code has none.
