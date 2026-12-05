@@ -39,7 +39,7 @@ CLAUDE.md and the loop rules win on any conflict.
 
 ## Edits (only the namespace rewrite, 42 places)
 
-`superpowers:<name>` became `<name>` when the target is copied, and "(not used in this repository; CLAUDE.md applies)" when the target is one of the three not copied. Locations, from the source text:
+`superpowers:<name>` became `<name>` when the target is copied, and "(not used in this repository; CLAUDE.md applies)" when the target is one of the not-copied skills (`finishing-a-development-branch`, `using-git-worktrees`, `using-superpowers`). Locations, from the source text:
 
 - `test-driven-development/writing-good-tests.md` line 51
 - `systematic-debugging/SKILL.md` line 177
@@ -84,4 +84,4 @@ CLAUDE.md and the loop rules win on any conflict.
 - `writing-skills/SKILL.md` line 18
 - `writing-skills/SKILL.md` line 182
 
-Mentions of the three skills that do not use the `superpowers:` prefix were left as in the source (`subagent-driven-development/references/final-review.md` line 31, `executing-plans/SKILL.md` line 50, `writing-skills/SKILL.md` line 12). The two path links to `../using-superpowers/references/` point to a folder that is not in this repository.
+Mentions of the not-copied skills that do not use the `superpowers:` prefix were left as in the source (`subagent-driven-development/references/final-review.md` line 31, `executing-plans/SKILL.md` line 50, `writing-skills/SKILL.md` line 12). The two path links to `../using-superpowers/references/` point to a folder that is not in this repository.
