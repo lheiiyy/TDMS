@@ -6,7 +6,7 @@ Task: LOOP-SKILLS-01 (issue #134). Plain Markdown only; no script, shell file, h
 
 CLAUDE.md and the loop rules win on any conflict.
 
-## Copied (12)
+## Copied (11)
 
 - `test-driven-development`
 - `systematic-debugging`
@@ -19,10 +19,10 @@ CLAUDE.md and the loop rules win on any conflict.
 - `writing-plans`
 - `executing-plans`
 - `writing-skills`
-- `diagnosing-superpowers`
 
-## Not copied (3, Leo's decision)
+## Not copied (4)
 
+- `diagnosing-superpowers`: runs `gh issue create` on obra/superpowers (posts outside this repository), can bundle session transcripts and asks the human extra questions; left out after the Lead's review of PR #135.
 - `finishing-a-development-branch`: offers merge and PR options; conflicts with D073 and D084.
 - `using-git-worktrees`: a cloud run already has its branch.
 - `using-superpowers`: forces a skill call before every reply; costs the most tokens.

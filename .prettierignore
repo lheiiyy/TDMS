@@ -17,5 +17,4 @@ apps/api/src/generated
 .claude/skills/writing-plans
 .claude/skills/executing-plans
 .claude/skills/writing-skills
-.claude/skills/diagnosing-superpowers
 .claude/skills/SUPERPOWERS-LICENSE.md
