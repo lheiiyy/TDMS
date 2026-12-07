@@ -5,3 +5,16 @@ playwright-report/
 node_modules
 package-lock.json
 apps/api/src/generated
+# vendored superpowers skills (LOOP-SKILLS-01), third-party text kept as in the source
+.claude/skills/test-driven-development
+.claude/skills/systematic-debugging
+.claude/skills/verification-before-completion
+.claude/skills/requesting-code-review
+.claude/skills/receiving-code-review
+.claude/skills/dispatching-parallel-agents
+.claude/skills/subagent-driven-development
+.claude/skills/brainstorming
+.claude/skills/writing-plans
+.claude/skills/executing-plans
+.claude/skills/writing-skills
+.claude/skills/SUPERPOWERS-LICENSE.md
