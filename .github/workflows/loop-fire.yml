@@ -53,8 +53,30 @@ jobs:
           ISSUE: ${{ steps.route.outputs.issue }}
           EVENT_NAME: ${{ github.event_name }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+          # Two accounts can share one repository by taking turns. The repository variable LOOP_ACTIVE
+          # picks the set of fire secrets: unset, empty or "default" fires the four LOOP_*_FIRE_* secrets;
+          # a name such as LEO fires LOOP_*_FIRE_*_LEO instead. A missing secret in the chosen set is
+          # never filled from the other set: fire.py then skips that role, and the backup schedule runs.
+          LOOP_ACTIVE: ${{ vars.LOOP_ACTIVE }}
+          SET_LEAD_FIRE_URL: ${{ secrets[format('LOOP_LEAD_FIRE_URL_{0}', vars.LOOP_ACTIVE)] }}
+          SET_LEAD_FIRE_TOKEN: ${{ secrets[format('LOOP_LEAD_FIRE_TOKEN_{0}', vars.LOOP_ACTIVE)] }}
+          SET_CODE_FIRE_URL: ${{ secrets[format('LOOP_CODE_FIRE_URL_{0}', vars.LOOP_ACTIVE)] }}
+          SET_CODE_FIRE_TOKEN: ${{ secrets[format('LOOP_CODE_FIRE_TOKEN_{0}', vars.LOOP_ACTIVE)] }}
           LOOP_LEAD_FIRE_URL: ${{ secrets.LOOP_LEAD_FIRE_URL }}
           LOOP_LEAD_FIRE_TOKEN: ${{ secrets.LOOP_LEAD_FIRE_TOKEN }}
           LOOP_CODE_FIRE_URL: ${{ secrets.LOOP_CODE_FIRE_URL }}
           LOOP_CODE_FIRE_TOKEN: ${{ secrets.LOOP_CODE_FIRE_TOKEN }}
-        run: python3 .claude/skills/github-loop/scripts/fire.py --roles "$ROLES" --issue "$ISSUE" --event "$EVENT_NAME" $([ "$DRY_RUN" = "true" ] && echo --dry-run)
+        run: |
+          active="$(printf '%s' "$LOOP_ACTIVE" | tr '[:lower:]' '[:upper:]')"
+          if [ -n "$active" ] && [ "$active" != "DEFAULT" ]; then
+            case "$active" in
+              *[!A-Z0-9_]*) echo "LOOP_ACTIVE may hold only letters, digits and underscores; nothing fired"; exit 1 ;;
+            esac
+            export LOOP_LEAD_FIRE_URL="$SET_LEAD_FIRE_URL" LOOP_LEAD_FIRE_TOKEN="$SET_LEAD_FIRE_TOKEN"
+            export LOOP_CODE_FIRE_URL="$SET_CODE_FIRE_URL" LOOP_CODE_FIRE_TOKEN="$SET_CODE_FIRE_TOKEN"
+            echo "fire set: $active"
+          else
+            echo "fire set: default"
+          fi
+          unset SET_LEAD_FIRE_URL SET_LEAD_FIRE_TOKEN SET_CODE_FIRE_URL SET_CODE_FIRE_TOKEN
+          python3 .claude/skills/github-loop/scripts/fire.py --roles "$ROLES" --issue "$ISSUE" --event "$EVENT_NAME" $([ "$DRY_RUN" = "true" ] && echo --dry-run)

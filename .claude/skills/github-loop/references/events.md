@@ -43,6 +43,16 @@ The ordered steps are in `references/setup.md` (step 5). In short:
 3. Save four repository secrets (GitHub, Settings, Secrets and variables, Actions): `LOOP_LEAD_FIRE_URL`, `LOOP_LEAD_FIRE_TOKEN`, `LOOP_CODE_FIRE_URL`, `LOOP_CODE_FIRE_TOKEN`. Paste each value straight into GitHub; never into a chat, an issue, a file or a comment.
 4. Put the two scheduled tasks on a 6-hour cron (Code `3 */6 * * *`, Lead `33 */6 * * *`) once the smoke test below passes. Until then leave the old schedule as it is.
 
+## Two accounts on one repository (taking turns)
+
+When two people run their own Lead and Code tasks on one repository and never work at the same time, keep one set of fire secrets per account and choose the active set with the repository variable `LOOP_ACTIVE` (Settings, Secrets and variables, Actions, Variables).
+
+- Unset, empty or `default`: the workflow fires the four secrets above.
+- A name such as `LEO`: the workflow fires `LOOP_LEAD_FIRE_URL_LEO`, `LOOP_LEAD_FIRE_TOKEN_LEO`, `LOOP_CODE_FIRE_URL_LEO` and `LOOP_CODE_FIRE_TOKEN_LEO` instead. The name may hold only letters, digits and underscores.
+- A missing secret in the chosen set is never filled from the other set: that role is skipped and its backup schedule picks the work up.
+- The log names the set (`fire set: LEO` or `fire set: default`), never a value.
+- Scheduled tasks run in the cloud whether or not their owner is online. To keep the backup schedules from racing, the person who is not active pauses their own two tasks.
+
 ## Smoke test (three steps, in this order)
 
 The full smoke test, with the negative test, the model check, the cost log and the pass criteria, is `references/smoke-test.md`; these are its part 1.
