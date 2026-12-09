@@ -41,15 +41,15 @@ Files in scope: docs/plan-fs-15-ident.md, docs/PROJECT-STATE.md, docs/CHANGELOG.
 
 ## Readiness
 
-| Item | Status | Evidence |
-| --- | --- | --- |
-| Repo access, labels, skill, issue form | READY | readiness.py: all present |
-| `hr_employee_no` in `/auth/me` and `SessionUser` | READY | `apps/web/src/auth/client.ts:170`, `auth.controller.ts` |
-| CI (3 workflows), merge commits | READY | readiness.py |
-| Open PRs touching `apps/web/src/auth` | READY | 0 open |
-| Playwright Chromium | READY | `apps/web/e2e/` exists |
-| WebKit locally | UNVERIFIED | CI runs it; cloud may not |
-| New dependency or service | NOT REQUIRED | none |
+| Item                                             | Status       | Evidence                                                |
+| ------------------------------------------------ | ------------ | ------------------------------------------------------- |
+| Repo access, labels, skill, issue form           | READY        | readiness.py: all present                               |
+| `hr_employee_no` in `/auth/me` and `SessionUser` | READY        | `apps/web/src/auth/client.ts:170`, `auth.controller.ts` |
+| CI (3 workflows), merge commits                  | READY        | readiness.py                                            |
+| Open PRs touching `apps/web/src/auth`            | READY        | 0 open                                                  |
+| Playwright Chromium                              | READY        | `apps/web/e2e/` exists                                  |
+| WebKit locally                                   | UNVERIFIED   | CI runs it; cloud may not                               |
+| New dependency or service                        | NOT REQUIRED | none                                                    |
 
 Leo's steps: reply `APPROVED`; no merge tap is needed for Risk: normal unless a gate stops the merge.
 
