@@ -56,6 +56,7 @@ export function AuthGate({ path, startingDelayMs }: { path: string; startingDela
       return (
         <ChangePasswordPage
           shortName={state.user.short_name}
+          employeeNo={state.user.hr_employee_no}
           onChange={changePassword}
           onSignOut={signOut}
         />

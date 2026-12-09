@@ -53,4 +53,8 @@ Files in scope: docs/plan-fs-15-ident.md, docs/PROJECT-STATE.md, docs/CHANGELOG.
 
 Leo's steps: reply `APPROVED`; no merge tap is needed for Risk: normal unless a gate stops the merge.
 
-AWAITING APPROVAL
+APPROVED by Leo (owner) on 2026-12-09
+
+## Status
+
+Built on `claude/fs-15-ident-build`. Decisions: owner amendments applied (eyebrow `First sign-in`; dark mode uses the existing derived tokens; leading zeros kept). No screenshot committed (optional in the plan). Results: `npm test` pass (legacy 133, API 171, web 213); lint, typecheck, `lint:layers`, `check:deps`, `build` exit 0; `npm run e2e -w apps/web` Chromium 104 passed. `npm run test:db` not run (no database change). Note: `route.py` rates the diff Risk: high because `apps/web/src/auth` is a risk path, so the merge waits for Leo's Merge tap (amendment 3).
