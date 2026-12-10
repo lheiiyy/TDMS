@@ -13,7 +13,10 @@ function serviceBlock(name) {
   while (first > 0 && !/^ {2}- type:/.test(lines[first])) first -= 1;
   let end = lines.length;
   for (let i = start + 1; i < lines.length; i += 1) {
-    if (/^ {2}- type:/.test(lines[i])) { end = i; break; }
+    if (/^ {2}- type:/.test(lines[i])) {
+      end = i;
+      break;
+    }
   }
   return lines.slice(first, end).join('\n');
 }
@@ -37,8 +40,14 @@ test('web entry is a static site with checksPass and the /api/* rewrite', () => 
   assert.match(web, /^\s*runtime: static$/m);
   assert.match(web, /^\s*autoDeployTrigger: checksPass$/m);
   assert.match(web, /^\s*staticPublishPath: apps\/web\/dist$/m);
-  assert.match(web, /^\s*buildCommand: npm ci && npm run build -w packages\/shared && npm run build -w apps\/web$/m);
-  assert.match(web, /type: rewrite\s*\n\s*source: \/api\/\*\s*\n\s*destination: https:\/\/tdms-api-staging\.onrender\.com\/api\/\*/);
+  assert.match(
+    web,
+    /^\s*buildCommand: npm ci && npm run build -w packages\/shared && npm run build -w apps\/web$/m,
+  );
+  assert.match(
+    web,
+    /type: rewrite\s*\n\s*source: \/api\/\*\s*\n\s*destination: https:\/\/tdms-api-staging\.onrender\.com\/api\/\*/,
+  );
   assert.match(web, /key: VITE_API_BASE_URL/);
   assert.match(web, /key: NODE_VERSION/);
 });
