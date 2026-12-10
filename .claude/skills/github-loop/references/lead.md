@@ -44,7 +44,7 @@ For a new project or system, plan with **web-app-project-planning**: in chat, it
 
 You did not build this change. Judge it on evidence, not on Code's claims.
 
-1. Fetch the PR branch and confirm that its head equals the entry's `head`. Run `python3 scripts/review_history.py --repo <o>/<r> --issue <N> > history.json`, then `python3 scripts/route.py --step review --git-range origin/main...<head> --round <n> --text <issue body file> --declared-risk <the plan's Risk> --history history.json --opus-left <the entry's opus_left> --session <this task's model>` and read the expert notes it lists. If route.py prints `hold`, post `loop_gh.py hold` with that reason (`--work-type review`) and stop: never review on a weaker model instead. On `delegate`, a subagent with that model reads the diff against the checklist below and drafts `verdict.md`; you confirm the head and a fresh test run, then post. Otherwise review inline.
+1. Fetch the PR branch and confirm that its head equals the entry's `head`. Run `python3 scripts/review_history.py --repo <o>/<r> --issue <N> > history.json`, then `python3 scripts/route.py --step review --git-range origin/main...<head> --round <n> --text <issue body file> --declared-risk <the plan's Risk> --history history.json --opus-left <the entry's opus_left> --session <this task's model>` and read the expert notes it lists. If route.py prints `hold`, post `loop_gh.py hold` with that reason (`--work-type review`) and stop: never review on a weaker model instead. On `delegate`, a subagent with that model reads the diff against the checklist below and drafts `verdict.md`; you confirm the head and a fresh test run, then post. Otherwise review inline. Then start the CI wait of step 4 on that exact head (in the background, so you read the diff while it waits). An entry whose head already has a `type=ci-pending` note is a review that an earlier run released while CI was pending: review it the same way.
 2. **Scope of the read:**
    - Round 1: the full diff, `git diff origin/main...<head>`.
    - Later rounds: `git diff <since>..<head>` and the findings still open.
@@ -54,12 +54,18 @@ You did not build this change. Judge it on evidence, not on Code's claims.
    - Only files the plan lists are changed.
    - Correctness and no regressions.
    - A test for each task, and the tests pass when you run them fresh. When a screen changed, run Playwright at 1280, 768 and 375 px and open the committed screenshots (`references/experts/frontend.md`); cite one per screen.
-   - CI state on the head.
+   - CI state on the head (the `ci-wait` result of step 4).
    - Security: no secrets, sheet or script IDs, PINs, tokens, e-mail addresses or real staff names, and no access made wider.
    - Database and integration risks.
    - The plan's Status section is updated.
    - The repository's rules are followed.
-4. **Write the verdict:**
+4. **Wait for CI on the exact head before the verdict.** Run `python scripts/loop_gh.py ci-wait --repo <o>/<r> --issue <N> --pr <P> --head <head> --session <this task's model>`. It reads the check runs and the commit status on that head once a minute (`--interval 60`) for at most 15 minutes (`--max-minutes`, capped at 15), and it only reads.
+   - Exit 0 with `state: ready` (every check green) or `state: none` (no checks, and the plan says `CI required: no`): write the verdict as below.
+   - Exit 0 with `state: failed`: write the verdict as below; it is `CHANGES REQUESTED`, with a finding that names the failed check.
+   - Exit 4 (`state: pending` when the bound is reached): post no verdict. Run `python scripts/loop_gh.py release-ci --repo <o>/<r> --issue <N> --pr <P> --head <head> --turn <next_turn> --from lead --session <this task's model>` and stop. It posts one `type=ci-pending` note naming that head, removes `code-working` and keeps `to-review`, so a later Lead run (an event or the backup run) reviews the same head. A repeat for the same head posts nothing new.
+   - Exit 1: the PR's head moved (Code pushed again): review the new head.
+   - D083 is unchanged: never `VERDICT: APPROVED` while a check is pending or failing on the head.
+5. **Write the verdict:**
    - First line: the entry's `reply_header`, with `verdict=approved` or `verdict=changes`.
    - One bullet per finding, tagged `[BLOCKER]`, `[MAJOR]`, `[MINOR]` or `[NIT]`, with file:line, the failure scenario and the fix.
    - Then one line on what you checked, and the test command with its result line.
@@ -67,7 +73,7 @@ You did not build this change. Judge it on evidence, not on Code's claims.
    - A **sonnet** verdict adds `Confidence: high|low` and `Unchecked: <what you could not check, or none>`. Say low when part of the change was beyond what you could verify; a low-confidence approval gets one opus recheck before the merge.
    - Last two lines: `Reviewed head <sha>`, then `VERDICT: APPROVED` or `VERDICT: CHANGES REQUESTED`.
    - Approve only with no BLOCKER or MAJOR left and the tests passing. 400 words or fewer.
-5. Run `python scripts/loop_gh.py verdict --repo <o>/<r> --issue <N> --pr <P> --file verdict.md --turn <next_turn> --session <this task's model>`. A head mismatch means Code pushed again: review the new head. Then verify the hand-off (SKILL.md, step 6).
+6. Run `python scripts/loop_gh.py verdict --repo <o>/<r> --issue <N> --pr <P> --file verdict.md --turn <next_turn> --session <this task's model>`. A head mismatch means Code pushed again: review the new head. Then verify the hand-off (SKILL.md, step 6).
 
 ## Recheck: `review-recheck`
 

@@ -33,6 +33,9 @@ Who may say what:
   needs-leo, and the step runs again by itself once a slot frees up.
 - A `type=defect pr=N` note ("galing sa #N") links a bug request to the merged loop PR that
   caused it; the loop writes it and labels the issue `bug`. It is not a reply either.
+- A `type=ci-pending` note (loop_gh.py release-ci) says CI was still pending on the head under review
+  when the Lead's wait ended. It is not a reply and not a verdict: `to-review` stays and the next Lead
+  run reviews the same head.
 """
 import argparse
 import json
@@ -53,7 +56,9 @@ AGENTS = {"code", "lead"}
 OWNER_ASSOCIATIONS = {"OWNER"}  # config owner_associations can add "MEMBER" for an organization repo
 ROLE = {"plan": "lead", "revise": "lead", "review": "lead", "review-recheck": "lead",
         "build": "code", "fix": "code", "merge": "code"}
-NOT_REPLIES = {"approval", "hold", "defect"}  # keywords, Opus-cap holds and defect links are not replies
+# keywords, Opus-cap holds, defect links and CI-pending notes (the Lead's wait ended with CI still running)
+# are not replies
+NOT_REPLIES = {"approval", "hold", "defect", "ci-pending"}
 MODEL_RAN = re.compile(r"(?im)^Model:[ \t]*(haiku|sonnet|opus|fable)\b")
 CONFIDENCE = re.compile(r"(?im)^[ \t>*-]*\**Confidence\**[ \t]*:[ \t]*\**[ \t]*(high|low)\b")
 UNCHECKED = re.compile(r"(?im)^[ \t>*-]*\**Unchecked\**[ \t]*:[ \t]*\**[ \t]*(\S.*)$")

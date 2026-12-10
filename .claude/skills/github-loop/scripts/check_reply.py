@@ -30,6 +30,8 @@ Rules:
   a low-confidence sonnet approval gets one opus recheck of the Unchecked items before any merge.
 - A hold (`type=hold`) says why an opus step waits (the Opus cap) and labels needs-leo.
 - A defect note (`type=defect pr=<N>`) says "Galing sa #N": this bug came from merged loop PR N.
+- A CI-pending note (`type=ci-pending pr=<N> head=<sha>`, Lead only) says CI was still pending on that
+  exact head when the review's wait ended: no verdict, the claim is released, to-review stays.
 - A plan reply also carries `Risk: low|normal|high`, `CI required: yes|no` and
   `Files in scope: <folders/ and files>`; the merge gate reads all three (high risk or a file
   outside the scope means the owner merges; CI required means checks must exist).
@@ -53,7 +55,7 @@ HEADER = re.compile(r"<!--\s*loop:v1\s+([^>]*?)-->")
 URL = re.compile(r"https?://\S+")
 SHA = re.compile(r"\A[0-9a-f]{40}\Z")
 ALLOWED_ADD = {"needs-leo", "done", "awaiting-approval", "to-review", "reviewed"}
-TYPES = {"result", "question", "plan", "summary", "verdict", "approval", "hold", "defect"}
+TYPES = {"result", "question", "plan", "summary", "verdict", "approval", "hold", "defect", "ci-pending"}
 PHASE_FOR_TYPE = {"plan": "1", "summary": "2", "verdict": "2"}
 LIMITS = {"summary": 250, "verdict": 400}
 REPORT_LINES = ["implemented and tested", "reviewed", "merged", "deployed", "blocked or unverified"]
@@ -160,9 +162,9 @@ def check(text, turn, add, remove, max_words=None, expect_from="code", session=N
             problems.append(f"a {rtype} reply must say phase={PHASE_FOR_TYPE[rtype]}")
         if rtype == "defect" and not str(fields.get("pr", "")).isdigit():
             problems.append("a defect note names the merged PR that caused the bug: pr=<number>")
-        if rtype in ("verdict", "approval") and fields.get("from") != "lead":
+        if rtype in ("verdict", "approval", "ci-pending") and fields.get("from") != "lead":
             problems.append(f"only the Lead posts a {rtype}")
-        if (rtype == "result" and fields.get("phase") == "2") or rtype == "verdict":
+        if (rtype == "result" and fields.get("phase") == "2") or rtype in ("verdict", "ci-pending"):
             if not str(fields.get("pr", "")).isdigit():
                 problems.append("name the pull request: pr=<number>")
             if not SHA.match(str(fields.get("head", ""))):

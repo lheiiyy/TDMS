@@ -5,6 +5,7 @@ Each fix keeps the GitHub record readable by the scripts. Never edit or delete a
 | Symptom | What happened | Fix |
 |---|---|---|
 | Issue stuck on `code-working`, no new comment | A run crashed after claiming | Triage lists it as `stale` after 90 min (180 for a build) and Code parks it. The owner replies `CONTINUE:` to retry. |
+| `to-review` with a Lead `type=ci-pending` note and no verdict | CI was still pending on the head when the Lead's 15-minute `ci-wait` ended, so it ran `release-ci` (claim released, no verdict) | Nothing to do: the next Lead run (an event or the 6-hour backup) reviews the same head. To hurry it, reply `CONTINUE: review` once the checks finish. |
 | `needs-leo` with "No ... run picked up" | The other role's scheduled task did not run | Check that task is enabled and its last run; then reply `CONTINUE:`. |
 | `finish` exited 2 after posting | A label call failed | Run the same `finish` again: the summary is not posted twice, and the labels and close are completed. |
 | `finish` exit 7 | The PR is not merged, or a no-PR issue lacks `No PR: yes` | Merge first (or park); add `No PR: yes` to the issue only when no code change was intended. |
