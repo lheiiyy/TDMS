@@ -110,7 +110,8 @@ describe('loadConfigOrExit (FS-04 startup validation)', () => {
       for (const part of [SECRET, 'ep-example', 'example.tech']) expect(out).not.toContain(part);
     }
     const missing = fakeIo();
-    const { DATABASE_URL: _omit, ...withoutUrl } = STAGING;
+    const withoutUrl: Record<string, string> = { ...STAGING };
+    delete withoutUrl.DATABASE_URL;
     expect(exitCode(() => loadConfigOrExit(withoutUrl, missing))).toBe(1);
     expect(missing.lines.join('\n')).toContain('DATABASE_URL');
   });
