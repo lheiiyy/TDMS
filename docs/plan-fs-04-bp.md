@@ -51,4 +51,8 @@ Scope deviation to confirm (Leo's `APPROVED` covers it): the request limits the 
 
 Checklist for Leo by hand: (1) reply `APPROVED`, or `REVISE:` if the one-line `package.json` change is not acceptable; (2) at the end, tap Merge yourself (Risk: high); (3) later and separately, in Render sync or re-link the Blueprint only when you choose, after a staging check.
 
-AWAITING APPROVAL
+APPROVED by Leo (owner) on 2026-12-10
+
+## Status
+
+Built on branch `claude/fs-04-bp`. Commits: plan, test (red: 3 of 4 failed), blueprint (green: 4 of 4), docs. Blueprint keys `region: singapore` and `plan: free` on the static entry are kept as the request names them; they could not be checked against Render's reference from the cloud session (render.com is blocked), so Leo's Blueprint sync is also the validation, and if Render refuses either key it is removed in a follow-up. No live setting changed.
