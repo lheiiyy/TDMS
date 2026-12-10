@@ -27,7 +27,7 @@ export const API_SETTINGS: readonly ConfigSetting[] = [
     name: 'DATABASE_URL',
     secret: true,
     description:
-      'PostgreSQL connection string. Outside development and test: sslmode=require, not localhost, direct (not pooled) host.',
+      'PostgreSQL connection string. Outside development and test: sslmode=require or sslmode=verify-full, not localhost, direct (not pooled) host.',
   },
   {
     name: 'WEB_ORIGIN',
@@ -131,11 +131,12 @@ export function validateConfig(env: Readonly<Record<string, string | undefined>>
     if (!url || (url.protocol !== 'postgresql:' && url.protocol !== 'postgres:') || !url.hostname)
       add('DATABASE_URL', 'FORMAT', 'must be a postgresql:// connection string.');
     else if (!relaxed) {
-      if (url.searchParams.get('sslmode') !== 'require')
+      const sslmode = url.searchParams.get('sslmode');
+      if (sslmode !== 'require' && sslmode !== 'verify-full')
         add(
           'DATABASE_URL',
           'SSL_REQUIRED',
-          'must carry sslmode=require outside development and test.',
+          'must carry sslmode=require or sslmode=verify-full outside development and test.',
         );
       if (isLocalHost(url.hostname))
         add(

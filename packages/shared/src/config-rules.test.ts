@@ -108,13 +108,40 @@ test('DATABASE_URL must be a postgres URL', () => {
   );
 });
 
-test('outside development and test, DATABASE_URL needs sslmode=require', () => {
+test('outside development and test, DATABASE_URL needs sslmode=require or sslmode=verify-full (FS-04-SSL)', () => {
+  assert.equal(
+    validateConfig({
+      ...STAGING,
+      DATABASE_URL: STAGING_DB.replace('sslmode=require', 'sslmode=verify-full'),
+    }).ok,
+    true,
+  );
   for (const url of [
     STAGING_DB.replace('?sslmode=require', ''),
     STAGING_DB.replace('sslmode=require', 'sslmode=prefer'),
     STAGING_DB.replace('sslmode=require', 'sslmode=disable'),
+    STAGING_DB.replace('sslmode=require', 'sslmode=allow'),
+    STAGING_DB.replace('sslmode=require', 'sslmode=verify-ca'),
+    STAGING_DB.replace('sslmode=require', 'sslmode=VERIFY-FULL'),
   ])
     assert.deepEqual(codes({ ...STAGING, DATABASE_URL: url }), ['DATABASE_URL:SSL_REQUIRED']);
+  // verify-full does not relax the other DATABASE_URL rules.
+  const full = STAGING_DB.replace('sslmode=require', 'sslmode=verify-full');
+  assert.deepEqual(
+    codes({ ...STAGING, DATABASE_URL: full.replace('ep-example.', 'ep-example-pooler.') }),
+    ['DATABASE_URL:POOLED_HOST'],
+  );
+  assert.deepEqual(
+    codes({
+      ...STAGING,
+      DATABASE_URL: 'postgresql://u:p@localhost:5432/tdms?sslmode=verify-full',
+    }),
+    ['DATABASE_URL:LOCALHOST'],
+  );
+  assert.deepEqual(
+    codes({ ...STAGING, DATABASE_URL: 'mysql://u:p@db.example.tech/x?sslmode=verify-full' }),
+    ['DATABASE_URL:FORMAT'],
+  );
   // Development and test may use a local database without TLS.
   assert.equal(validateConfig(DEV).ok, true);
 });

@@ -73,6 +73,49 @@ describe('loadConfigOrExit (FS-04 startup validation)', () => {
       expect(out).not.toContain(part);
   });
 
+  it('accepts sslmode=verify-full (FS-04-SSL)', () => {
+    const io = fakeIo();
+    const env = {
+      ...STAGING,
+      DATABASE_URL: STAGING.DATABASE_URL.replace('sslmode=require', 'sslmode=verify-full'),
+    };
+    expect(loadConfigOrExit(env, io).databaseUrl).toBe(env.DATABASE_URL);
+    expect(io.lines).toEqual([]);
+  });
+
+  it('exits 1 for every refused DATABASE_URL and never prints any part of it (FS-04-SSL)', () => {
+    const url = STAGING.DATABASE_URL;
+    const cases: Array<[string, string, string]> = [
+      ['no sslmode', url.replace('?sslmode=require', ''), 'SSL_REQUIRED'],
+      ['disable', url.replace('sslmode=require', 'sslmode=disable'), 'SSL_REQUIRED'],
+      ['allow', url.replace('sslmode=require', 'sslmode=allow'), 'SSL_REQUIRED'],
+      ['prefer', url.replace('sslmode=require', 'sslmode=prefer'), 'SSL_REQUIRED'],
+      ['verify-ca', url.replace('sslmode=require', 'sslmode=verify-ca'), 'SSL_REQUIRED'],
+      ['localhost', `postgresql://app:${SECRET}@localhost/tdms?sslmode=verify-full`, 'LOCALHOST'],
+      [
+        'pooled host',
+        url.replace('ep-example.', 'ep-example-pooler.').replace('require', 'verify-full'),
+        'POOLED_HOST',
+      ],
+      ['not postgresql', `mysql://app:${SECRET}@ep-example.example.tech/tdms`, 'FORMAT'],
+    ];
+    for (const [label, databaseUrl, code] of cases) {
+      const io = fakeIo();
+      expect(exitCode(() => loadConfigOrExit({ ...STAGING, DATABASE_URL: databaseUrl }, io))).toBe(
+        1,
+      );
+      const out = io.lines.join('\n');
+      expect(out, label).toContain('DATABASE_URL');
+      expect(out, label).toContain(code);
+      for (const part of [SECRET, 'ep-example', 'example.tech', 'verify-full', 'verify-ca'])
+        expect(out, label).not.toContain(part);
+    }
+    const missing = fakeIo();
+    const { DATABASE_URL: _omit, ...withoutUrl } = STAGING;
+    expect(exitCode(() => loadConfigOrExit(withoutUrl, missing))).toBe(1);
+    expect(missing.lines.join('\n')).toContain('DATABASE_URL');
+  });
+
   it('JOBS_WORKER_ENABLED=on turns the job worker on; a value other than on or off exits 1 without the value (FS-13)', () => {
     expect(
       loadConfigOrExit({ ...STAGING, JOBS_WORKER_ENABLED: 'on' }, fakeIo()).jobsWorkerEnabled,
