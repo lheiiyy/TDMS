@@ -44,4 +44,11 @@ Model plan: build opus (loop control logic); review opus (hard stop, risk: loop 
 
 Plan written 2026-12-10 by the Lead. Assumptions: CI wait bound 15 minutes; `ci-pending` is a new comment type, ignored as a reply by `loop_guard.py`; status document is `docs/PROJECT-STATE.md`.
 
-AWAITING APPROVAL
+Build 2026-12-10 by Code on `claude/loop-ci-wait`, one commit per task (tasks 1 to 6). Results:
+
+- `loop_gh.py ci-wait` and `loop_gh.py release-ci` added; `ci-pending` added to `TYPES` (`check_reply.py`, Lead only, names pr and head) and to `NOT_REPLIES` (`loop_guard.py`). `triage.py` not changed: the new triage cases pass on it as it is.
+- `cmd_merge`, `merge-check`, the D083 text, workflows, `apps/`, `packages/` and dependencies are unchanged.
+- `npm run test:loop`: 41 tests OK (21 new in `evals/test_ci_wait.py` plus 20 existing in `evals/test_route_event.py`). `npm test`, `npm run lint` and `npm run check:deps` exit 0. No file mode 100755 added.
+- Not run here: a real pending CI run; the first live proof is the next PR whose result is posted while checks are in progress.
+
+APPROVED by lheiiyy on 2026-12-10
