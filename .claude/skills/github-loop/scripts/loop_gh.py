@@ -5,6 +5,7 @@ Lead (Cowork or a chat session, Technical Lead):
     loop_gh.py post-plan      --repo o/r --issue N --file plan-reply.md --turn T --plan-file <plan.md>
     loop_gh.py verdict        --repo o/r --issue N --pr P --file verdict.md --turn T
     loop_gh.py ci-wait        --repo o/r --issue N --pr P --head SHA [--max-minutes 15] [--interval 60]
+    loop_gh.py release-ci     --repo o/r --issue N --pr P --head SHA --turn T [--from lead]
     loop_gh.py relay-approval --repo o/r --issue N --turn T --quote "APPROVED ..."   (chat only)
 Code (Claude Code, Engineer):
     loop_gh.py ready-for-review --repo o/r --issue N --pr P --file result.md --turn T
@@ -41,6 +42,12 @@ ci-wait           before a verdict: refuses (exit 1) when the PR's head is not -
                   pending (a check queued or in progress, a pending commit status, or no checks yet
                   while CI is required). Exit 0 for ready, failed and none; exit 4 when the bound is
                   reached while pending. It only reads: no label, no comment.
+release-ci        after ci-wait exit 4: posts one type=ci-pending note (no verdict) saying CI was
+                  still pending on that exact head and a later run reviews it, removes code-working
+                  and adds to-review (kept if present), so the next Lead run picks the review up.
+                  Refuses (exit 1) when the PR's head is not --head or a Lead verdict for that head
+                  already exists. A note for the same head is never posted twice (any turn); a repeat
+                  only brings the labels up to date. The note is not a reply.
 merge             merges ONLY when (1) the owner approved the latest plan and no REVISE: came
                   after it (exit 4), (2) the latest Lead verdict approves exactly the PR's head
                   and names this PR, and the latest Code result names it too (exit 4), (3) no
@@ -114,8 +121,8 @@ import config as loop_config  # noqa: E402
 from check_plan import changed_files_from_git, check as check_plan  # noqa: E402
 from check_reply import check  # noqa: E402
 from ghapi import ApiError, call, from_fixture, get_all, get_json  # noqa: E402
-from loop_guard import (approval_status, first_header, is_owner, plan_facts, review_status,  # noqa: E402
-                        set_owner_associations)
+from loop_guard import (approval_status, first_header, is_owner, plan_facts, review_history,  # noqa: E402
+                        review_status, set_owner_associations, thread)
 from rules import outside_scope, risk_tier, scope_problems  # noqa: E402
 
 GhError = ApiError  # older name, kept for callers
@@ -521,6 +528,33 @@ def cmd_ci_wait(a, plan):
         SLEEP(a.interval)
 
 
+def cmd_release_ci(a, plan):
+    _, head = pr_head(a)
+    if head != a.head:
+        return 1, {"ok": False, "problems": [f"PR {a.pr} is at head {head}, not {a.head}: review the new head"]}
+    issue = issue_with_comments(a)
+    _, verdicts = review_history(thread(issue), a.owner)
+    if any(h.get("head") == a.head for _, h in verdicts):
+        return 1, {"ok": False, "problems": [f"a Lead verdict for head {a.head} is already on the issue; a CI-pending "
+                                             "note never follows a verdict"]}
+    body = (f"<!-- loop:v1 from={a.sender} type=ci-pending phase=2 pr={a.pr} head={a.head} turn={a.turn} -->\n"
+            f"CI was still pending on head {a.head} of PR #{a.pr} when the review's wait ended, so no verdict is "
+            "posted. The claim is released and `to-review` stays: a later Lead run reviews this exact head.\n")
+    report = check(body, a.turn, ["to-review"], ["code-working"], expect_from=a.sender)
+    if not report["ok"]:
+        return 1, report
+    noted = any(h and h.get("from") == a.sender and h.get("type") == "ci-pending" and h.get("head") == a.head
+                and h.get("pr") == str(a.pr)
+                for h in (first_header(c.get("body") or "") if is_owner(c, a.owner) else None
+                          for c in issue["comments"]))
+    if not noted:
+        post_text(a, body, report["fields"], plan)
+    remove_labels(a.repo, a.issue, ["code-working"], a.dry_run, plan)
+    add_label(a.repo, a.issue, "to-review", a.dry_run, plan)
+    return 0, {"ok": True, "released": a.issue, "pr": a.pr, "head": a.head, "label": "to-review", "comment": body,
+               "already_posted": noted}
+
+
 def cmd_merge(a, plan):
     issue = issue_with_comments(a)
     approval = approval_status(issue, a.owner)
@@ -660,9 +694,11 @@ def cmd_verify(a, plan):
 COMMANDS = {"claim": cmd_claim, "park": cmd_park, "hold": cmd_hold, "defect": cmd_defect,
             "post-plan": cmd_post_plan, "ready-for-review": cmd_ready_for_review, "verdict": cmd_verdict,
             "relay-approval": cmd_relay_approval, "merge": cmd_merge, "verify": cmd_verify,
-            "finish": cmd_finish, "reopen": cmd_reopen, "ci-wait": cmd_ci_wait}
-# hold reads the newest owner-account note; ci-wait reads the plan's `CI required:` line
-NEEDS_OWNER = {"merge", "finish", "hold", "ci-wait"}
+            "finish": cmd_finish, "reopen": cmd_reopen, "ci-wait": cmd_ci_wait,
+            "release-ci": cmd_release_ci}
+# hold reads the newest owner-account note; ci-wait reads the plan's `CI required:` line; release-ci reads the
+# owner-account verdicts and notes
+NEEDS_OWNER = {"merge", "finish", "hold", "ci-wait", "release-ci"}
 
 
 def parser():
@@ -680,10 +716,15 @@ def parser():
         if name in ("post-plan", "ready-for-review", "verdict", "finish"):
             p.add_argument("--file", required=True)
             p.add_argument("--turn", type=int, required=True)
-        if name in ("ready-for-review", "verdict", "merge", "verify", "ci-wait"):
+        if name in ("ready-for-review", "verdict", "merge", "verify", "ci-wait", "release-ci"):
             p.add_argument("--pr", type=int, required=True)
-        if name == "ci-wait":
+        if name in ("ci-wait", "release-ci"):
             p.add_argument("--head", required=True, help="the exact head under review (the triage entry's head)")
+        if name == "release-ci":
+            p.add_argument("--turn", type=int, required=True)
+            p.add_argument("--from", dest="sender", choices=("lead",), default="lead",
+                           help="only the Lead releases a review claim")
+        if name == "ci-wait":
             p.add_argument("--max-minutes", type=int, default=CI_WAIT_CAP,
                            help=f"how long to wait while a check is pending (capped at {CI_WAIT_CAP})")
             p.add_argument("--interval", type=int, default=60, help="seconds between two reads of the checks")

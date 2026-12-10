@@ -189,5 +189,70 @@ class CiWait(Fixtures):
         self.assertEqual(out["dry_run_calls"], [])
 
 
+def ci_pending_note(head=HEAD, n=4, turn=5):
+    return comment("<!-- loop:v1 from=lead type=ci-pending phase=2 pr=7 head=%s turn=%d -->\nCI was still "
+                   "pending.\n" % (head, turn), n)
+
+
+def verdict_reply(head=HEAD, n=5, turn=6, verdict="changes"):
+    last = "VERDICT: APPROVED" if verdict == "approved" else "VERDICT: CHANGES REQUESTED"
+    return comment("<!-- loop:v1 from=lead type=verdict phase=2 pr=7 head=%s verdict=%s turn=%d -->\n- [MAJOR] x\n"
+                   "Model: opus. Why: hard stop (risk)\nReviewed head %s\n%s\n" % (head, verdict, turn, head, last), n)
+
+
+class ReleaseCi(Fixtures):
+    def release(self, head=HEAD, turn="5"):
+        return run(self.dir, "release-ci", "--issue", "142", "--pr", "7", "--head", head, "--turn", turn,
+                   "--from", "lead", "--session", "opus", "--dry-run")
+
+    def test_posts_one_note_releases_the_claim_and_keeps_to_review(self):
+        code, out = self.release()
+        self.assertEqual(code, 0, out)
+        calls = out["dry_run_calls"]
+        self.assertEqual(len([c for c in calls if "issues/142/comments" in c]), 1)
+        self.assertIn("gh api -X DELETE repos/%s/issues/142/labels/code-working" % REPO, calls)
+        self.assertIn("gh api -X POST repos/%s/issues/142/labels -f labels[]=to-review" % REPO, calls)
+        self.assertFalse([c for c in calls if "to-code" in c or "needs-leo" in c or "reviewed" in c])
+        first = out["comment"].splitlines()[0]
+        self.assertEqual(first, "<!-- loop:v1 from=lead type=ci-pending phase=2 pr=7 head=%s turn=5 -->" % HEAD)
+        self.assertIn(HEAD, out["comment"].splitlines()[1])
+        self.assertNotIn("VERDICT", out["comment"])
+        self.assertFalse(out["already_posted"])
+
+    def test_a_second_call_for_the_same_head_posts_nothing(self):
+        self.write("comments.json", [plan_reply(), comment("APPROVED", 2), result_reply(), ci_pending_note()])
+        for turn in ("5", "6"):
+            with self.subTest(turn=turn):
+                code, out = self.release(turn=turn)
+                self.assertEqual(code, 0, out)
+                calls = out["dry_run_calls"]
+                self.assertFalse([c for c in calls if "issues/142/comments" in c])
+                self.assertIn("gh api -X DELETE repos/%s/issues/142/labels/code-working" % REPO, calls)
+                self.assertIn("gh api -X POST repos/%s/issues/142/labels -f labels[]=to-review" % REPO, calls)
+                self.assertTrue(out["already_posted"])
+
+    def test_a_note_for_an_older_head_does_not_count(self):
+        self.write("comments.json", [plan_reply(), comment("APPROVED", 2), result_reply(OTHER),
+                                     ci_pending_note(OTHER), result_reply(HEAD, n=5, turn=6)])
+        code, out = self.release(turn="7")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(len([c for c in out["dry_run_calls"] if "issues/142/comments" in c]), 1)
+
+    def test_refused_when_a_verdict_for_the_head_exists(self):
+        for verdict in ("changes", "approved"):
+            with self.subTest(verdict):
+                self.write("comments.json", [plan_reply(), comment("APPROVED", 2), result_reply(),
+                                             verdict_reply(verdict=verdict)])
+                code, out = self.release(turn="7")
+                self.assertEqual(code, 1)
+                self.assertFalse(out["ok"])
+                self.assertEqual(out["dry_run_calls"], [])
+
+    def test_refused_when_the_pr_moved(self):
+        code, out = self.release(head=OTHER)
+        self.assertEqual(code, 1)
+        self.assertEqual(out["dry_run_calls"], [])
+
+
 if __name__ == "__main__":
     unittest.main()
