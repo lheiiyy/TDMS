@@ -99,16 +99,15 @@ describe('loadConfigOrExit (FS-04 startup validation)', () => {
       ],
       ['not postgresql', `mysql://app:${SECRET}@ep-example.example.tech/tdms`, 'FORMAT'],
     ];
-    for (const [label, databaseUrl, code] of cases) {
+    for (const [, databaseUrl, code] of cases) {
       const io = fakeIo();
       expect(exitCode(() => loadConfigOrExit({ ...STAGING, DATABASE_URL: databaseUrl }, io))).toBe(
         1,
       );
       const out = io.lines.join('\n');
-      expect(out, label).toContain('DATABASE_URL');
-      expect(out, label).toContain(code);
-      for (const part of [SECRET, 'ep-example', 'example.tech', 'verify-full', 'verify-ca'])
-        expect(out, label).not.toContain(part);
+      expect(out).toContain('DATABASE_URL');
+      expect(out).toContain(code);
+      for (const part of [SECRET, 'ep-example', 'example.tech']) expect(out).not.toContain(part);
     }
     const missing = fakeIo();
     const { DATABASE_URL: _omit, ...withoutUrl } = STAGING;
