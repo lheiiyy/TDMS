@@ -1,4 +1,4 @@
-# Render blueprint for the TDMS staging API (FS-04 PR 2, D082). It holds no value and no secret:
+# Render blueprint for the TDMS staging API (FS-04 PR 2, D082) and the staging web static site (FS-04-BP). It holds no value and no secret:
 # every setting below has sync: false, so Render asks for it once when the blueprint is created
 # and keeps it only in the service's Environment page (docs/STAGING.md). PORT is set by Render.
 # Render builds the image from main on every merge, only after the commit's CI checks pass
@@ -21,4 +21,22 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: WEB_ORIGIN
+        sync: false
+  - type: web
+    name: tdms-web-staging
+    runtime: static
+    region: singapore
+    plan: free
+    branch: main
+    autoDeployTrigger: checksPass
+    buildCommand: npm ci && npm run build -w packages/shared && npm run build -w apps/web
+    staticPublishPath: apps/web/dist
+    routes:
+      - type: rewrite
+        source: /api/*
+        destination: https://tdms-api-staging.onrender.com/api/*
+    envVars:
+      - key: VITE_API_BASE_URL
+        sync: false
+      - key: NODE_VERSION
         sync: false
