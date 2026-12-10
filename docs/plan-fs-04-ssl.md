@@ -72,4 +72,8 @@ Commits (all start with `FS-04-SSL`): one for the plan (this file), then one for
 
 Checklist for Leo by hand: (1) reply `APPROVED`, or `REVISE:` if the two extra `packages/shared` files are not acceptable; (2) at the end, tap Merge yourself (Risk: high); (3) later and separately, change `DATABASE_URL` in Render to `sslmode=verify-full` after checking staging.
 
-AWAITING APPROVAL
+APPROVED by Leo on 2026-12-10 (issue #140).
+
+## Status
+
+Built. Rule and vectors, startup tests and docs done; the `packages/shared` and `apps/api` suites pass. Decisions: problem code `SSL_REQUIRED` kept, exact match (no case tolerance). Build branch is `claude/fs-04-ssl` (the plan PR #141 branch), not `claude/fs-04-ssl-build`.

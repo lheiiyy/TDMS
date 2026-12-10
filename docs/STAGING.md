@@ -18,15 +18,15 @@ These are public addresses, not secrets.
 
 The API reads one list of settings (`API_SETTINGS` in `packages/shared/src/config-rules.ts`). At start the API checks them and stops with exit code 1 if one is missing or wrong; the message names the setting and the reason, never the value.
 
-| Setting             | Where it lives                                               | Secret     | Rule outside development and test                                            |
-| ------------------- | ------------------------------------------------------------ | ---------- | ---------------------------------------------------------------------------- |
-| `APP_ENV`           | Render, `tdms-api-staging`, Environment                      | no         | `staging` (`production` is refused until FS-40)                              |
-| `DATABASE_URL`      | Render, `tdms-api-staging`, Environment                      | yes        | `postgresql://`, `sslmode=require`, not `localhost`, host without `-pooler`  |
-| `WEB_ORIGIN`        | Render, `tdms-api-staging`, Environment                      | no         | `https://` origin with no path, not `localhost`; the only origin CORS allows |
-| `PORT`              | set by Render itself; do not add it                          | no         | whole number from 1 to 65535                                                 |
-| `NODE_ENV`          | set to `production` in the image (`apps/api/Dockerfile`)     | no         | `development` or `test` `APP_ENV` is refused under it                        |
-| `VITE_API_BASE_URL` | Render, `tdms-web-staging`, Environment (read at build time) | no, public | `https://` origin with no path                                               |
-| `NODE_VERSION`      | Render, `tdms-web-staging`, Environment                      | no         | `22.12.0`                                                                    |
+| Setting             | Where it lives                                               | Secret     | Rule outside development and test                                                                    |
+| ------------------- | ------------------------------------------------------------ | ---------- | ---------------------------------------------------------------------------------------------------- |
+| `APP_ENV`           | Render, `tdms-api-staging`, Environment                      | no         | `staging` (`production` is refused until FS-40)                                                      |
+| `DATABASE_URL`      | Render, `tdms-api-staging`, Environment                      | yes        | `postgresql://`, `sslmode=require` or `sslmode=verify-full`, not `localhost`, host without `-pooler` |
+| `WEB_ORIGIN`        | Render, `tdms-api-staging`, Environment                      | no         | `https://` origin with no path, not `localhost`; the only origin CORS allows                         |
+| `PORT`              | set by Render itself; do not add it                          | no         | whole number from 1 to 65535                                                                         |
+| `NODE_ENV`          | set to `production` in the image (`apps/api/Dockerfile`)     | no         | `development` or `test` `APP_ENV` is refused under it                                                |
+| `VITE_API_BASE_URL` | Render, `tdms-web-staging`, Environment (read at build time) | no, public | `https://` origin with no path                                                                       |
+| `NODE_VERSION`      | Render, `tdms-web-staging`, Environment                      | no         | `22.12.0`                                                                                            |
 
 `render.yaml` lists `APP_ENV`, `DATABASE_URL` and `WEB_ORIGIN` with `sync: false`, so it holds no value; Render asks for them once when the Blueprint is created.
 
@@ -50,8 +50,8 @@ One action per line. Stop after each step and reply on the issue with what the s
 1. Neon: create a project named `tdms-staging`, Postgres 16, region AWS Singapore, free plan.
 2. Open the connection dialog and copy the connection string.
 3. Use the direct connection, not the pooled one. If the "Connection pooling" toggle cannot be switched off (it could not on a tablet), remove `-pooler` from the host name by hand before you paste it. The API refuses a pooled host anyway (`POOLED_HOST`), because `tools/migrate.mjs` holds a session advisory lock.
-4. Keep `sslmode=require` in the string.
-5. Worked when: you hold a connection string whose host has no `-pooler` and ends with `sslmode=require`. Stop.
+4. Keep `sslmode=require` in the string (the startup rule also accepts `sslmode=verify-full`; `require` is the current staging value).
+5. Worked when: you hold a connection string whose host has no `-pooler` and ends with `sslmode=require` (or `sslmode=verify-full`). Stop.
 
 ### L2 Render API
 
@@ -179,6 +179,6 @@ Do this after the FS-16 PR is merged and the staging web has redeployed.
 ## Known risks and open items
 
 - Cookies (FS-14, FS-16, D092): staging is same-origin through the Render rewrite `/api/*` on `tdms-web-staging`. That the session cookie passes through the proxy is proven only by the FS-16 checklist above; if it fails, stop and report BLOCKED (the custom domain option is Leo's cost decision).
-- TLS mode: the startup rule asks for `sslmode=require`; the `pg` driver warns that `require` will be weaker in `pg` 9. The rule should also accept `sslmode=verify-full` (open item in `docs/PROJECT-STATE.md`).
+- TLS mode (FS-04-SSL): the startup rule accepts exactly `sslmode=require` or `sslmode=verify-full` and refuses every other mode. `require` is the current staging value and is unchanged. `verify-full` is the target, because the `pg` driver warns that `require` will be weaker in `pg` 9. Leo changes `DATABASE_URL` in Render to `verify-full` later, after a staging check; that is a separate step and no setting, `render.yaml` or `pg` version was changed by FS-04-SSL.
 - Staging deploys wait for green CI on `main`; see the open items in `docs/PROJECT-STATE.md`.
 - Production hosting is not decided (FS-40).
