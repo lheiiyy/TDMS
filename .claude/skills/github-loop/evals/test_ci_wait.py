@@ -18,11 +18,16 @@ import os
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
+import config as loop_config  # noqa: E402
 import loop_gh  # noqa: E402
+import route_event  # noqa: E402
+import triage  # noqa: E402
+from loop_guard import agent_replies, thread  # noqa: E402
 
 OWNER = "lheiiyy"
 REPO = "lheiiyy/tdms"
@@ -252,6 +257,58 @@ class ReleaseCi(Fixtures):
         code, out = self.release(head=OTHER)
         self.assertEqual(code, 1)
         self.assertEqual(out["dry_run_calls"], [])
+
+
+NOW = datetime(2026, 12, 10, 12, 0, tzinfo=timezone.utc)
+
+
+class TriageAfterRelease(Fixtures):
+    """triage.py is unchanged: a review whose claim was released is picked up by the next Lead run."""
+
+    def triage(self, labels, comments, claimed_at="2026-12-10T11:50:00Z"):
+        self.write("issues.json", [{"number": 142, "title": "LOOP-CI-WAIT", "user": person(),
+                                    "author_association": "OWNER", "body": AUTOPILOT, "state": "open",
+                                    "labels": [{"name": n} for n in labels], "updated_at": "2026-12-10T11:59:00Z"}])
+        self.write("142.comments.json", comments)
+        self.write("142.events.json", [{"event": "labeled", "label": {"name": "code-working"},
+                                        "created_at": claimed_at, "actor": person()}])
+        return triage.triage(REPO, OWNER, 90, NOW, self.dir, role="lead", cfg=loop_config.defaults())
+
+    def thread(self, *extra):
+        return [plan_reply(), comment("APPROVED", 2), result_reply(), ci_pending_note()] + list(extra)
+
+    def test_to_review_without_claim_or_verdict_is_review_work_for_the_same_head(self):
+        out = self.triage(["to-review"], self.thread())
+        self.assertEqual(len(out["work"]), 1, out)
+        item = out["work"][0]
+        self.assertEqual((item["number"], item["work_type"], item["role"]), (142, "review", "lead"))
+        self.assertEqual((item["pr"], item["head"]), ("7", HEAD))
+        self.assertIn("head=%s" % HEAD, item["reply_header"])
+        self.assertEqual(item["next_turn"], 6)
+
+    def test_with_code_working_it_is_claimed_and_still_running(self):
+        out = self.triage(["to-review", "code-working"], self.thread())
+        self.assertEqual(out["work"], [])
+        self.assertEqual(out["summary"], "No new work.")
+        self.assertEqual(len(out["ignored"]), 1)
+        self.assertRegex(out["ignored"][0]["reason"], r"^claimed \d+ min ago, still running$")
+
+    def test_after_a_verdict_on_the_head_there_is_no_review_work(self):
+        for labels in (["reviewed"], ["to-review"]):
+            with self.subTest(labels=labels):
+                out = self.triage(labels, self.thread(verdict_reply(n=5, turn=6)))
+                self.assertEqual(out["work"], [])
+                self.assertFalse([e for e in out["stalled"] if e.get("work_type") == "review"])
+
+    def test_the_note_is_not_an_agent_reply(self):
+        issue = {"user": person(), "body": AUTOPILOT, "comments": self.thread()}
+        types = [h.get("type") for _, h in agent_replies(thread(issue), OWNER)]
+        self.assertEqual(types, ["plan", "result"])
+
+    def test_the_note_starts_nobody(self):
+        payload = {"action": "created", "issue": {"number": 142, "user": person(), "body": AUTOPILOT},
+                   "comment": {"body": ci_pending_note()["body"], "user": person()}}
+        self.assertEqual(route_event.route_comment(payload, OWNER), [])
 
 
 if __name__ == "__main__":
