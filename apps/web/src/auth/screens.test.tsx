@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { AuthGate } from './AuthGate';
 import { ChangePasswordPage } from './ChangePasswordPage';
+import { employeeIdLabel } from './identity';
 import { SignInPage } from './SignInPage';
 import { Shell } from '../shell/Shell';
 import { startSlowTimer } from './useSlowAfter';
@@ -184,5 +185,44 @@ describe('ChangePasswordPage', () => {
   it('shows the FX-002 rule and a Sign out button', () => {
     expect(html).toContain('8 to 128 characters');
     expect(html).toContain('Sign out');
+  });
+});
+
+describe('FS-15-IDENT signed-in identity', () => {
+  const render = (employeeNo?: string) =>
+    renderToString(
+      <ChangePasswordPage
+        shortName="Ana"
+        employeeNo={employeeNo}
+        onChange={() => Promise.resolve({ ok: true })}
+        onSignOut={noop}
+      />,
+    );
+  it('shows the name and EMP- plus the stored digits', () => {
+    const html = render('1001');
+    expect(html).toContain('Signed in as');
+    expect(html).toContain('>Ana<');
+    expect(html).toContain('EMP-1001');
+  });
+  it('keeps leading zeros as stored', () => {
+    expect(render('000108')).toContain('EMP-000108');
+  });
+  it('shows the name only for an empty or missing value, without an error', () => {
+    for (const html of [render(''), render(undefined)]) {
+      expect(html).toContain('>Ana<');
+      expect(html).not.toContain('EMP-');
+    }
+  });
+  it('uses First sign-in as the eyebrow, so the name appears once', () => {
+    const html = render('1001');
+    expect(html).toContain('First sign-in');
+    expect(html.match(/>Ana</g)).toHaveLength(1);
+  });
+  it('employeeIdLabel gives the display form', () => {
+    expect(employeeIdLabel('1001')).toBe('EMP-1001');
+    expect(employeeIdLabel('000108')).toBe('EMP-000108');
+    expect(employeeIdLabel('')).toBeUndefined();
+    expect(employeeIdLabel('  ')).toBeUndefined();
+    expect(employeeIdLabel(undefined)).toBeUndefined();
   });
 });

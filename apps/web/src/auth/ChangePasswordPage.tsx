@@ -10,6 +10,7 @@ import {
   PRIMARY_BUTTON,
   SECONDARY_BUTTON,
 } from './fields';
+import { employeeIdLabel, nameInitials } from './identity';
 import { PASSWORD_RULE_TEXT } from './passwordHint';
 import {
   changeChecks,
@@ -28,10 +29,13 @@ import {
  */
 export function ChangePasswordPage({
   shortName,
+  employeeNo,
   onChange,
   onSignOut,
 }: {
   shortName: string;
+  /** The stored Employee ID digits (FS-15-IDENT); the screen shows the name only when empty. */
+  employeeNo?: string;
   onChange: (current: string, next: string) => Promise<ChangePasswordOutcome>;
   /** Resolves to a message when the sign-out got no answer (FS-16-FIX). */
   onSignOut: () => Promise<string | undefined>;
@@ -84,14 +88,34 @@ export function ChangePasswordPage({
     // On success the session state changes and this screen is replaced.
   }
 
+  const idLabel = employeeIdLabel(employeeNo);
+
   return (
     <AuthFrame>
-      {/* The prototype eyebrow names the Employee ID; this page has the short name only (FS-15-EXACT). */}
       <AuthHeader
-        eyebrow={`${shortName} · first sign-in`}
+        eyebrow="First sign-in"
         title="Set your own password"
         sub="You signed in with a temporary password from the System Admin. Choose a new one to continue."
       />
+      <div data-signed-in-as className="mb-4 flex items-center gap-3 rounded-xl bg-panel p-3">
+        <span
+          aria-hidden="true"
+          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-extrabold text-on-accent"
+        >
+          {nameInitials(shortName)}
+        </span>
+        <div className="min-w-0">
+          <p className="text-xs font-bold text-ink-muted">Signed in as</p>
+          <p className="truncate text-base font-extrabold text-ink" data-signed-in-name>
+            {shortName}
+          </p>
+          {idLabel !== undefined ? (
+            <p className="font-mono text-[13px] font-semibold text-ink-secondary" data-signed-in-id>
+              {idLabel}
+            </p>
+          ) : null}
+        </div>
+      </div>
       <form
         onSubmit={(event) => {
           void submit(event);
