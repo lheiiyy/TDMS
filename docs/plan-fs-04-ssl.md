@@ -61,14 +61,14 @@ Commits (all start with `FS-04-SSL`): one for the plan (this file), then one for
 
 ## 6. Readiness
 
-| Item | Status | Evidence | Who |
-|---|---|---|---|
-| Repository, loop labels, skill, CI workflows, merge commits | READY | readiness check, 0 open PRs | Lead |
-| Rulesets | UNVERIFIED | a private repo on a free plan cannot read them; `loop_gh.py merge` is the gate | Leo |
-| Database, migrations, connectors, secrets, hosting | NOT REQUIRED | rule and docs only; no deploy | none |
-| Browser tests | NOT REQUIRED | no web change | none |
-| External APIs and costs | NOT REQUIRED | none | none |
-| Render value `sslmode=verify-full` | NEEDS SETUP (later, not this slice) | staging stays on `require` | Leo, after a staging check |
+| Item                                                        | Status                              | Evidence                                                                       | Who                        |
+| ----------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------ | -------------------------- |
+| Repository, loop labels, skill, CI workflows, merge commits | READY                               | readiness check, 0 open PRs                                                    | Lead                       |
+| Rulesets                                                    | UNVERIFIED                          | a private repo on a free plan cannot read them; `loop_gh.py merge` is the gate | Leo                        |
+| Database, migrations, connectors, secrets, hosting          | NOT REQUIRED                        | rule and docs only; no deploy                                                  | none                       |
+| Browser tests                                               | NOT REQUIRED                        | no web change                                                                  | none                       |
+| External APIs and costs                                     | NOT REQUIRED                        | none                                                                           | none                       |
+| Render value `sslmode=verify-full`                          | NEEDS SETUP (later, not this slice) | staging stays on `require`                                                     | Leo, after a staging check |
 
 Checklist for Leo by hand: (1) reply `APPROVED`, or `REVISE:` if the two extra `packages/shared` files are not acceptable; (2) at the end, tap Merge yourself (Risk: high); (3) later and separately, change `DATABASE_URL` in Render to `sslmode=verify-full` after checking staging.
 
