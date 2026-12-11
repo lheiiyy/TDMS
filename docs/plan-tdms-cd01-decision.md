@@ -45,4 +45,8 @@ Commits (all start with `TDMS-CD01-DECISION`): the plan, then one each for tasks
 
 Checklist for Leo by hand: (1) reply `APPROVED`, or `REVISE:`; (2) at the end, tap Merge yourself (Risk: high). Note: the issue dates the decision 2026-12-12 and the plan uses that date as written.
 
-AWAITING APPROVAL
+APPROVED by Leo on 2026-12-11
+
+## Status
+
+Built 2026-12-11 (Code). D093 added; CONFIGURATION, PLAN, ROADMAP, DECISION-GATE (G-01, the only place it touches the sender; CD-01 is not named there), PROJECT-STATE and CHANGELOG updated. Decision: D069 not edited. Tests: see the PR.

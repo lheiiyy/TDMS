@@ -4,7 +4,7 @@
 
 **Recently merged:** FS-16 (PR #115, merge `0afa102`); FS-16-FIX (PR #119, merge `92dcbf0`); PR #117, LOOP-AUDIT-01 (merge `3d63d80`, lockfile-only bump of `cross-spawn` to 7.1.2, advisory GHSA-ghv9-86vm-4v8m, no code change); PR #110, FS-14 PR 4 (merge `2c58771`, first-Admin bootstrap script, the staging runbook section and review fold-ins).
 
-**Next slices (agreed order):** (1) FS-04-SSL (`sslmode=verify-full` in the startup rule; done, in review, Leo taps Merge); then the small slices: (done: the Render Blueprint entry for the web site, FS-04-BP; done, in review, Leo taps Merge: bootstrap without `PORT`, FS-04-BOOT); (2) M2 decision pack; (3) FS-18. Each needs its own plan and Leo's OK.
+**Next slices (agreed order):** (1) FS-04-SSL (`sslmode=verify-full` in the startup rule; done, in review, Leo taps Merge); then the small slices: (done: the Render Blueprint entry for the web site, FS-04-BP; done, in review, Leo taps Merge: bootstrap without `PORT`, FS-04-BOOT); (2) M2 decision pack; (3) FS-18, then FS-17 (no longer blocked by CD-01, D093). FS-04 (SSL, Blueprint, BOOT, BP2, BP3) is complete: Leo's Manual sync of the Render Blueprint on 2026-12-12 passed, both services are Deployed, and Leo verified the health check and the web page. Each needs its own plan and Leo's OK.
 
 **Open follow-ups (one line each, with the owner):**
 
@@ -46,7 +46,7 @@
 | FS-14 | Done    | PRs #105, #106, #108 and #110 (bootstrap, PR 4 of 4)                                          |
 | FS-15 | Done    | PR #94; CI e2e step (Chromium and WebKit) goes to CI-E2E; FS-15-FIX (theme) PR #125 in review |
 | FS-16 | Done    | PR #115 (merge 0afa102); FS-16-FIX PR #119 (merge 92dcbf0); M1 reached 2026-12-03             |
-| FS-17 | Blocked | Email provider and sender address (CD-01, PLAN §15 item 4)                                    |
+| FS-17 | Next    | CD-01 answered by D093 (interim sender until FS-33); builds with a fake provider and an SMTP adapter |
 
 **Phase:** PH-0 Repository and environments. TDMS-0-001, 0-002 (tooling) and 0-003 merged. TDMS-0-004 (live shell), email configurability (CFG-107, ARC-13), the Windows deploy fix and the G-08 spelling are merged. Slice 0-005 (spikes S-06 and S-08) is done: results recorded 2026-10-15 in [spikes/S-06-S-08](spikes/S-06-S-08.md) and the test web app deployment archived. Slice 0-011 (spike S-09): **done 2026-10-19, T1 to T14 recorded** ([spikes/S-09](spikes/S-09.md)). Slice 0-006 (spikes S-01 and S-05): **S-01 done, S-05 Android done, iOS open** (results recorded 2026-10-15 in [spikes/S-01-S-05](spikes/S-01-S-05.md); the iPhone could not be used). The Apps Script projects (dev, test, live) and their Script Properties exist ([runbook](../archive/apps-script/runbooks/dev-environment.md)). Roadmap: [ROADMAP](ROADMAP.md) v1.0.
 **Milestone:** Baseline documentation set v0.1 delivered 2026-10-07; awaiting Leo's review.
