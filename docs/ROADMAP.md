@@ -115,7 +115,7 @@ PH-0 ─ PH-1 ─ PH-2 ─ PH-3 ─ PH-4 ─ PH-5 ─ PH-6 ─ PH-7 ─ PH-8
 | 2-003 | S-04, S-07 | Spikes S-04 and S-07 (slice 0-008, Leo runs them) before the first repository slice (D074) |
 | 3-002 | CD-38 | Approve the bundle-version stamp (PROP-006) |
 | 4-001 | S-02 | Spike S-02 (slice 0-007, Leo runs it) before the first slice that hashes passwords (D074) |
-| 4-005 | CD-01 | Company email address that sends reset links |
+| 4-005 | CD-01 | Company email address that sends reset links. Status 2026-12-12 (D093): interim D069 sender confirmed until FS-33; final sender and provider chosen before go-live; not a build blocker |
 | 5-004 | AMB-14, CD-24 | Delegation details and any maximum length |
 | 5-007 | **G-06** (AMB-01, AMB-02) | Who edits the permission matrix; does Admin count as "higher" |
 | 6-004 | ISS-P1-16 | Reassignment queue: table or view |
@@ -302,7 +302,7 @@ Each phase has: objective, prerequisites, modules, database work, backend work, 
 | 4-002 | S | Implement SessionService (random token, hash at rest, cache read-through, sliding idle timeout, once-a-minute touch, end, purge job) + tests | 4-001 | — | AUTH | M |
 | 4-003 | S | Implement `auth.signIn`, `auth.signOut`, `auth.me`, the throttle under lock, generic failure, `AUTH_LOCKED`, pipeline steps 4–5 (authenticate, context) and the `must_change_password` gate + audit events + tests | 4-002, 2-005 | — | AUTH, API | L |
 | 4-004 | S | Implement `auth.changePassword` (rule, end other sessions, audit) + tests | 4-003 | — | AUTH | S |
-| 4-005 | S | Implement the reset flow (`requestReset`, `completeReset`, hashed single-use 30-minute token, mail through the job queue with `email_log`) + tests | 4-003, 2-008 | CD-01 | AUTH | M |
+| 4-005 | S | Implement the reset flow (`requestReset`, `completeReset`, hashed single-use 30-minute token, mail through the job queue with `email_log`) + tests | 4-003, 2-008 | CD-01 (interim answer confirmed, D093) | AUTH | M |
 | 4-006 | U | Build the shell, sign-in, forced password change and reset screens with idle timer and expiry handling; phone/tablet/desktop; acceptance §12 sign-in checks. Lazy-load rules from spike S-01 (finding F2): one shared pending fetch per module, and the first fetch took 2.0 to 3.5 s on a phone. Acceptance: lazy load verified on iOS Safari; if it fails, use the AD-03 fallback (ship all modules in the first load) | 4-003 to 4-005, 0-006 (S-01 result recorded: Android Chrome and desktop Chrome passed) | — | AUTH, UI smoke | L |
 
 ---
