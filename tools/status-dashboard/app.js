@@ -1,4 +1,4 @@
-/* TDMS-STATUS-DASH: the only file with fetch, the clock and localStorage. Read-only GitHub REST calls.
+/* TDMS-STATUS-DASH, TDMS-STATUS-LIVE: the only file with fetch, the clock and localStorage. Read-only GitHub REST calls.
  * Everything that comes from GitHub is untrusted and is written with textContent only. */
 (function () {
   'use strict';
@@ -26,7 +26,7 @@
   var etags = {};
   // Last good result per panel key: { res, at, extra }. Kept per panel (spec section 9).
   var lastGood = {};
-  var PANEL_KEYS = ['issues', 'prs', 'closed', 'commits', 'plan', 'runs'];
+  var PANEL_KEYS = ['issues', 'prs', 'commits', 'plan', 'state', 'runs'];
   var lastOkAt = null;
   var timer = null;
   var busy = false;
@@ -93,17 +93,6 @@
     var etag = res.headers.get('etag');
     if (etag) etags[path] = { etag: etag, data: data };
     return { ok: true, data: data };
-  }
-
-  async function getPages(cfg, path, pages) {
-    var all = [];
-    for (var p = 1; p <= pages; p++) {
-      var r = await get(cfg, path + (path.indexOf('?') === -1 ? '?' : '&') + 'page=' + p);
-      if (!r.ok) return all.length ? { ok: true, data: all } : r;
-      all = all.concat(r.data);
-      if (r.data.length < 100) break;
-    }
-    return { ok: true, data: all };
   }
 
   function decodePlan(content) {
@@ -179,9 +168,9 @@
             : 'unknown';
       }),
     );
-    out.panels.closed = await getPages(cfg, base + '/pulls?state=closed&per_page=100', 3);
     out.panels.commits = await get(cfg, base + '/commits?sha=main&per_page=5');
     out.panels.plan = await get(cfg, base + '/contents/docs/PLAN.md');
+    out.panels.state = await get(cfg, base + '/contents/docs/PROJECT-STATE.md');
     out.panels.runs = await get(cfg, base + '/actions/runs?per_page=5');
     out.extra = {
       issues: { comments: out.comments, since: out.since },
@@ -281,6 +270,19 @@
       return;
     }
     addStale(body, data.panels.issues);
+    body.appendChild(el('h3', null, 'Current loop work'));
+    var work = core.loopWork(data.issues);
+    if (!work.length) body.appendChild(el('p', 'note', 'No open Autopilot issues.'));
+    else {
+      var wl = el('ul');
+      work.forEach(function (w) {
+        var li = el('li', 'item');
+        li.appendChild(link(cfg, 'issue', w.number, '#' + Number(w.number) + ' ' + w.name));
+        li.appendChild(el('div', 'note', 'Turn: ' + w.turn + '. ' + w.labels.join(', ')));
+        wl.appendChild(li);
+      });
+      body.appendChild(wl);
+    }
     var groups = {};
     data.issues
       .filter(function (i) {
@@ -395,6 +397,14 @@
     return b;
   }
 
+  var STATUS_CLASS = {
+    Done: 'ok',
+    'In progress': 'warn',
+    Next: 'warn',
+    Blocked: 'bad',
+    'Not started': 'note',
+  };
+
   function renderPlan(data) {
     var body = $('plan').querySelector('.body');
     clear(body);
@@ -402,10 +412,14 @@
       body.appendChild(el('div', 'msg', panelError(data.panels.plan)));
       return;
     }
+    if (!data.panels.state.ok) {
+      body.appendChild(el('div', 'msg', 'Slice status: ' + panelError(data.panels.state)));
+      return;
+    }
     addStale(body, data.panels.plan);
-    addStale(body, data.panels.closed);
-    if (!data.planRows.length) {
-      body.appendChild(el('div', 'msg', 'The plan file has changed shape: no FS rows were found.'));
+    addStale(body, data.panels.state);
+    if (data.planError) {
+      body.appendChild(el('div', 'msg bad', data.planError));
       return;
     }
     var prog = data.progress;
@@ -419,29 +433,51 @@
           ' done, ' +
           prog.inProgress +
           ' in progress, ' +
+          prog.blocked +
+          ' blocked, ' +
+          (prog.nextCount ? prog.nextCount + ' next, ' : '') +
           prog.notStarted +
           ' not started',
       ),
     );
     body.appendChild(bar(prog.done, prog.total));
-    prog.phases.forEach(function (p) {
-      body.appendChild(el('h3', null, p.phase + ': ' + p.done + ' of ' + p.total));
-      body.appendChild(bar(p.done, p.total));
-    });
+    if (data.milestones.length) {
+      body.appendChild(el('h3', null, 'Milestones'));
+      var ml = el('ul');
+      data.milestones.forEach(function (m) {
+        var tag =
+          m.state === 'reached' ? 'reached' : m.state === 'pending' ? 'not yet' : 'not tracked';
+        ml.appendChild(
+          el(
+            'li',
+            m.state === 'reached' ? 'ok' : null,
+            m.id + ' (after ' + m.after + '): ' + tag + '. ' + m.what,
+          ),
+        );
+      });
+      body.appendChild(ml);
+    }
     if (prog.next)
       body.appendChild(el('p', null, 'Next: ' + prog.next.id + ' ' + prog.next.feature));
-    var blocked = prog.rows.filter(function (r) {
-      return r.status !== 'done' && !/^none\b/i.test(r.blockedBy);
+    prog.phases.forEach(function (p) {
+      var d = el('details');
+      d.appendChild(el('summary', null, p.phase + ': ' + p.done + ' of ' + p.total));
+      d.appendChild(bar(p.done, p.total));
+      var ul = el('ul');
+      prog.rows
+        .filter(function (r) {
+          return r.phase === p.phase;
+        })
+        .forEach(function (r) {
+          var li = el('li');
+          li.appendChild(el('span', STATUS_CLASS[r.status] || 'note', r.status));
+          li.appendChild(el('span', null, ' ' + r.id + ' ' + r.feature));
+          if (r.note) li.appendChild(el('div', 'note', r.note));
+          ul.appendChild(li);
+        });
+      d.appendChild(ul);
+      body.appendChild(d);
     });
-    body.appendChild(el('h3', null, 'Blocked (' + blocked.length + ')'));
-    var ul = el('ul');
-    blocked.slice(0, 8).forEach(function (r) {
-      var waits = core.waitsFor(r.blockedBy);
-      ul.appendChild(
-        el('li', null, waits ? r.id + ': Waits for ' + waits : r.id + ': ' + r.blockedBy),
-      );
-    });
-    body.appendChild(ul);
   }
 
   function showSetup(message) {
@@ -485,14 +521,38 @@
       $('setup').classList.add('hidden');
       $('grid').classList.remove('hidden');
       $('forget').classList.remove('hidden');
-      if (data.panels.plan.ok) {
-        data.planRows = core.parsePlan(decodePlan(data.panels.plan.data.content));
-      } else data.planRows = [];
-      data.done = data.panels.closed.ok ? Array.from(core.fsDone(data.panels.closed.data)) : [];
-      var openTitles = data.issues.concat(data.prs).map(function (x) {
-        return x.title;
-      });
-      data.progress = core.planProgress(data.planRows, data.done, openTitles);
+      data.planRows = [];
+      data.planError = null;
+      data.done = [];
+      data.milestones = [];
+      if (data.panels.plan.ok && data.panels.state.ok) {
+        try {
+          var planMd = decodePlan(data.panels.plan.data.content);
+          data.planRows = core.parsePlan(planMd);
+          if (!data.planRows.length)
+            throw new Error('The plan file has changed shape: no FS rows were found.');
+          var table = core.parseStatusTable(
+            decodePlan(data.panels.state.data.content),
+            data.planRows.map(function (r) {
+              return r.id;
+            }),
+          );
+          var openTitles = data.issues.concat(data.prs).map(function (x) {
+            return x.title;
+          });
+          data.progress = core.planProgress(data.planRows, table, openTitles);
+          data.milestones = core.milestoneState(core.parseMilestones(planMd), data.progress);
+          data.done = data.progress.rows
+            .filter(function (r) {
+              return r.status === 'Done';
+            })
+            .map(function (r) {
+              return r.id;
+            });
+        } catch (e) {
+          data.planError = String((e && e.message) || e);
+        }
+      }
       renderNeeds(cfg, data, now);
       renderLoop(cfg, data, now);
       renderPlan(data);
