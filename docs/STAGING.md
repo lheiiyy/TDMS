@@ -28,17 +28,17 @@ The API reads one list of settings (`API_SETTINGS` in `packages/shared/src/confi
 | `VITE_API_BASE_URL` | Render, `tdms-web-staging`, Environment (read at build time) | no, public | `https://` origin with no path                                                                       |
 | `NODE_VERSION`      | Render, `tdms-web-staging`, Environment                      | no         | `22.12.0`                                                                                            |
 
-`render.yaml` lists `APP_ENV`, `DATABASE_URL` and `WEB_ORIGIN` with `sync: false`, so it holds no value; Render asks for them once when the Blueprint is created.
+`render.yaml` lists `APP_ENV`, `DATABASE_URL` and `WEB_ORIGIN` (API) and `VITE_API_BASE_URL` and `NODE_VERSION` (web site, FS-04-BP) with `sync: false`, so it holds no value; Render asks for them once when the Blueprint is created or synced.
 
 ## How a deploy happens
 
 - Both Render services build from `main` and wait for green checks: each redeploys on a merge to `main` only after the commit's CI checks pass. While CI on `main` is red, neither service moves.
 - API: `autoDeployTrigger: checksPass` in `render.yaml`.
-- Web: the Auto-Deploy setting "After CI Checks Pass" on the static site's Settings page (L3 step 5).
+- Web: `autoDeployTrigger: checksPass` on `tdms-web-staging` in `render.yaml` (FS-04-BP); the live site still has the Auto-Deploy setting "After CI Checks Pass" that Leo set by hand (L3 step 5).
 - The CI job `e2e` (Chromium and WebKit) is one of those checks, so a merge to `main` deploys only after `e2e` passes (it adds about 4 minutes before a deploy starts). On a failed run the Playwright report and traces are the `playwright-report` artifact of that workflow run (kept 7 days).
 - A rollback (Manual Deploy of the previous commit, see Rollback) is the only manual deploy action.
 - The API container runs, in order: the settings check (`check-config.js`), `node tools/migrate.mjs up`, then the API. A failed check or migration stops the start, and the previous deploy keeps serving.
-- The web static site is not in `render.yaml`, so its Auto-Deploy setting lives only on its own Settings page in Render.
+- The web static site is now described in `render.yaml` (FS-04-BP: build command, publish folder, Auto-Deploy, setting names and the `/api/*` rewrite). FS-04-BP changed no live service setting. Leo's one manual step, only when Leo chooses and after a staging check: in Render, sync or re-link the Blueprint. It is never automatic.
 - Render free services sleep after idle time, and the Neon free database sleeps too. The first load after a sleep takes 30 to 60 seconds. This is expected on staging. Since FS-16-FIX the web app shows a "server is starting" message while it waits, and a retry screen with a Try again button if the server still does not answer; wait a moment and tap Try again.
 
 ## Leo's steps (done 2026-11-18)
@@ -70,7 +70,7 @@ One action per line. Stop after each step and reply on the issue with what the s
 2. Build command: `npm ci && npm run build -w packages/shared && npm run build -w apps/web`
 3. Publish directory: `apps/web/dist`
 4. Environment: `NODE_VERSION` = `22.12.0`; `VITE_API_BASE_URL` = the web site's own address from the table above (same-origin setup, D092; the API address is not used here).
-5. Settings > Build & Deploy > Auto-Deploy: After CI Checks Pass. (Added after the review on 2026-11-18; Leo sets it by hand.)
+5. Settings > Build & Deploy > Auto-Deploy: After CI Checks Pass. (Added after the review on 2026-11-18; Leo set it by hand. Since FS-04-BP the same settings are described in `render.yaml`; the live site is unchanged until Leo syncs the Blueprint.)
 6. Worked when: `https://tdms-web-staging.onrender.com` shows the web page over HTTPS and Auto-Deploy shows "After CI Checks Pass". Stop.
 
 Cloudflare Pages was tried first and failed on every attempt with "Failed: an internal error occurred" before the build started; see D090.
