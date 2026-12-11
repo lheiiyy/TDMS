@@ -43,6 +43,7 @@ Checked against: Handover (D1–D68, §3, §9, §10, §11), Plan Audit, and the 
 - Description: D12 is approved but no account is named. The Roles spec names a personal Gmail.
 - Source: D12, §2, §11 (listed "needed before Phase 0").
 - Why: it owns the database, script, Drive and sender address; ownership cannot be moved cheaply later.
+- Status 2026-12-12 (D093): the sender part (CD-01) stays on the D069 interim address until FS-33; the final sender and provider are chosen before go-live; not a build blocker for FS-17.
 - Affects: all modules; Auth (reset email), CAPAR (QA email), backup.
 - Decision: name the account and confirm it is Workspace or standard and that it will own script, sheets and Drive.
 - Recommended: a dedicated shared company account (not a person's), with two named co-owners.
