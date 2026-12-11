@@ -81,8 +81,16 @@ test('static entry has no region key', () => {
   assert.equal(/^\s*region:/m.test(web), false, 'a static site cannot have a region');
 });
 
-test('api entry still has region: singapore', () => {
+// FS-04-BP3: Render refuses a plan on a static site ("no such plan free for service type web").
+test('static entry has no plan key', () => {
+  const web = serviceBlock('tdms-web-staging');
+  assert.match(web, /^\s*runtime: static$/m);
+  assert.equal(/^\s*plan:/m.test(web), false, 'a static site cannot have a plan');
+});
+
+test('api entry still has region: singapore and plan: free', () => {
   const api = serviceBlock('tdms-api-staging');
   assert.match(api, /^\s*runtime: docker$/m);
   assert.match(api, /^\s*region: singapore$/m);
+  assert.match(api, /^\s*plan: free$/m);
 });
