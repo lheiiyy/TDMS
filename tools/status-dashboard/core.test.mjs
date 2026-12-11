@@ -1,7 +1,17 @@
 // TDMS-STATUS-DASH: unit tests for core.js (node:test). Run: node --test tools/status-dashboard/core.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+} from 'node:fs';
+import { execSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -389,6 +399,25 @@ test('loopWork: open Autopilot issues including slices that are not FS rows', ()
 test('guard: the title-based fsDone count is gone from the dashboard files', () => {
   for (const f of ['core.js', 'app.js', 'README.md']) {
     assert.equal(/fsDone/.test(read(f)), false, `${f} still mentions fsDone`);
+  }
+});
+
+test('hosting: the README build command publishes exactly index.html, app.js and core.js', () => {
+  const m = /```\n(mkdir -p dist\/status && cp [^\n]+)\n```/.exec(read('README.md'));
+  assert.ok(m, 'the README holds the Render build command');
+  const tmp = mkdtempSync(join(tmpdir(), 'status-build-'));
+  try {
+    mkdirSync(join(tmp, 'tools'), { recursive: true });
+    cpSync(here, join(tmp, 'tools', 'status-dashboard'), { recursive: true });
+    execSync(m[1], { cwd: tmp, shell: '/bin/sh' });
+    assert.deepEqual(readdirSync(join(tmp, 'dist', 'status')).sort(), [
+      'app.js',
+      'core.js',
+      'index.html',
+    ]);
+    assert.equal(existsSync(join(tmp, 'dist', 'status', 'fixtures')), false);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
   }
 });
 
