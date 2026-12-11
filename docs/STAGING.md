@@ -39,6 +39,7 @@ The API reads one list of settings (`API_SETTINGS` in `packages/shared/src/confi
 - A rollback (Manual Deploy of the previous commit, see Rollback) is the only manual deploy action.
 - The API container runs, in order: the settings check (`check-config.js`), `node tools/migrate.mjs up`, then the API. A failed check or migration stops the start, and the previous deploy keeps serving.
 - The web static site is now described in `render.yaml` (FS-04-BP: build command, publish folder, Auto-Deploy, setting names and the `/api/*` rewrite). FS-04-BP changed no live service setting. Leo's one manual step, only when Leo chooses and after a staging check: in Render, sync or re-link the Blueprint. It is never automatic.
+- Render does not accept a region on a static site ("static sites cannot have a region"), so the `tdms-web-staging` entry in `render.yaml` has no `region` key; the web site's location is chosen by Render (FS-04-BP2). Only the API entry sets `region: singapore`. FS-04-BP2 changed no live Render, Neon or service setting.
 - Render free services sleep after idle time, and the Neon free database sleeps too. The first load after a sleep takes 30 to 60 seconds. This is expected on staging. Since FS-16-FIX the web app shows a "server is starting" message while it waits, and a retry screen with a Try again button if the server still does not answer; wait a moment and tap Try again.
 
 ## Leo's steps (done 2026-11-18)

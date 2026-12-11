@@ -60,4 +60,9 @@ Commits (all start with `FS-04-BP2`): the plan, then one each for tasks 1, 2 and
 
 Checklist for Leo by hand: (1) reply `APPROVED`, or `REVISE:`; (2) at the end, tap Merge yourself (Risk: high); (3) after the merge, re-run the Blueprint sync in Render and report pass or the new error text.
 
-AWAITING APPROVAL
+APPROVED by Leo on 2026-12-11 (owner action on Leo's delegation)
+
+
+## Status
+
+Built on `claude/fs-04-bp2`. Status: ready for review. Decision: only `region` removed from the static entry; the API entry is untouched. `plan: free` on the static entry is UNVERIFIED (Render's error names only `region`); if the next sync reports it, that is a further small fix. The new static-region test failed before the `render.yaml` change and passes after. Test results are in the PR description. No live Render, Neon or service setting changed.
