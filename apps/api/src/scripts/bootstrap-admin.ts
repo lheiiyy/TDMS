@@ -186,7 +186,10 @@ export async function runCli(
     databaseUrl = (env['DATABASE_URL'] ?? '').trim();
     if (databaseUrl === '') return fail('DATABASE_URL: is missing or blank.');
   } else {
-    const config = configRules.validateConfig(env);
+    // The script opens no port, so a missing or blank PORT gets a fixed internal value (FS-04-BOOT).
+    // A PORT that is given is passed on unchanged, so the shared rule still refuses an invalid one.
+    const checked: Env = (env['PORT'] ?? '').trim() === '' ? { ...env, PORT: '1' } : env;
+    const config = configRules.validateConfig(checked);
     if (!config.ok) {
       io.err('Refused: configuration is missing or invalid.');
       for (const p of config.problems) io.err(`- ${p.message} [${p.code}]`);

@@ -205,9 +205,29 @@ describe('first-Admin bootstrap (integration, real PostgreSQL)', () => {
   });
 
   it('refuses an invalid configuration without echoing a value', async () => {
+    const r = await run(env({ WEB_ORIGIN: undefined }));
+    expect(r.code).toBe(1);
+    expect(r.err.join(' ')).toContain('WEB_ORIGIN');
+    expect(await count('users')).toBe(0);
+  });
+
+  it('runs without PORT', async () => {
     const r = await run(env({ PORT: undefined }));
+    expect(r.code).toBe(0);
+    expect(await count('users')).toBe(1);
+  });
+
+  it('runs with a blank PORT (counts as absent)', async () => {
+    const r = await run(env({ PORT: '  ' }));
+    expect(r.code).toBe(0);
+    expect(await count('users')).toBe(1);
+  });
+
+  it('still refuses an invalid PORT, naming the setting and not echoing the value', async () => {
+    const r = await run(env({ PORT: 'abc-secret-7' }));
     expect(r.code).toBe(1);
     expect(r.err.join(' ')).toContain('PORT');
+    expect(r.err.join(' ') + r.out.join(' ')).not.toContain('abc-secret-7');
     expect(await count('users')).toBe(0);
   });
 

@@ -102,26 +102,24 @@ Steps:
    npm run build -w @tdms/shared
    npm run build -w @tdms/api
    ```
-2. Set these variables for the one run only: `APP_ENV`, `DATABASE_URL`, `WEB_ORIGIN` and `PORT`. The settings check runs in the script too, so `PORT` is needed even though Render sets it for the API itself; any whole number from 1 to 65535 will do (the script opens no port), for example `3000`. Never put them in a file in the repository, a chat, an issue or a commit. `CI` must not be set. `DATABASE_URL` is the Neon staging connection string from the Neon dashboard; use the direct host (no `-pooler`) with `sslmode=require` (the same rule as the API).
+2. Set these variables for the one run only: `APP_ENV`, `DATABASE_URL` and `WEB_ORIGIN`. `PORT` is not needed for the script, because it opens no port; if `PORT` is set anyway it must still be a whole number from 1 to 65535. Never put them in a file in the repository, a chat, an issue or a commit. `CI` must not be set. `DATABASE_URL` is the Neon staging connection string from the Neon dashboard; use the direct host (no `-pooler`) with `sslmode=require` (the same rule as the API).
 3. Run the script with a made-up Employee ID (digits only), not a real one. Use the block that matches your terminal; placeholders only, replace them on your own computer.
 
    macOS or Linux (bash):
 
    ```
-   APP_ENV=staging PORT=3000 DATABASE_URL='<neon staging connection string>' WEB_ORIGIN='https://tdms-web-staging.onrender.com' node apps/api/dist/scripts/bootstrap-admin.js --employee-no <made-up digits> --short-name "<name>"
+   APP_ENV=staging DATABASE_URL='<neon staging connection string>' WEB_ORIGIN='https://tdms-web-staging.onrender.com' node apps/api/dist/scripts/bootstrap-admin.js --employee-no <made-up digits> --short-name "<name>"
    ```
 
    Windows PowerShell:
 
    ```
    $env:APP_ENV = 'staging'
-   $env:PORT = '3000'
    $env:DATABASE_URL = '<neon staging connection string>'
    $env:WEB_ORIGIN = 'https://tdms-web-staging.onrender.com'
    node apps/api/dist/scripts/bootstrap-admin.js --employee-no <made-up digits> --short-name "<name>"
    Remove-Item Env:DATABASE_URL
    Remove-Item Env:APP_ENV
-   Remove-Item Env:PORT
    Remove-Item Env:WEB_ORIGIN
    ```
 
