@@ -60,4 +60,8 @@ Commits (all start with `FS-04-BP3`): the plan, then one each for tasks 1, 2 and
 
 Checklist for Leo by hand: (1) reply `APPROVED`, or `REVISE:`; (2) at the end, tap Merge yourself (Risk: high); (3) after the merge, re-run the Blueprint sync in Render and report pass or the new error text.
 
-AWAITING APPROVAL
+APPROVED by Leo on 2026-12-11
+
+## Status
+
+Built. Tasks 1-3 done in three commits after the plan (test red then green, `plan: free` removed from the static entry only, docs). Decision: only the key Render named was removed. Render may report a further error on the next sync; that would be a further small fix, and Leo reports the new error text. No live Render, Neon or service setting changed. Test results: see the phase 2 result on issue #152.
