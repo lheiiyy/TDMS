@@ -25,7 +25,6 @@ services:
   - type: web
     name: tdms-web-staging
     runtime: static
-    plan: free
     branch: main
     autoDeployTrigger: checksPass
     buildCommand: npm ci && npm run build -w packages/shared && npm run build -w apps/web
