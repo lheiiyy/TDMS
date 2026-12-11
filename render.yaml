@@ -25,7 +25,6 @@ services:
   - type: web
     name: tdms-web-staging
     runtime: static
-    region: singapore
     plan: free
     branch: main
     autoDeployTrigger: checksPass

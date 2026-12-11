@@ -73,3 +73,16 @@ test('api entry keeps the keys and values it had on main', () => {
         sync: false`;
   assert.equal(api.trimEnd(), expected);
 });
+
+// FS-04-BP2: Render refuses a region on a static site ("static sites cannot have a region").
+test('static entry has no region key', () => {
+  const web = serviceBlock('tdms-web-staging');
+  assert.match(web, /^\s*runtime: static$/m);
+  assert.equal(/^\s*region:/m.test(web), false, 'a static site cannot have a region');
+});
+
+test('api entry still has region: singapore', () => {
+  const api = serviceBlock('tdms-api-staging');
+  assert.match(api, /^\s*runtime: docker$/m);
+  assert.match(api, /^\s*region: singapore$/m);
+});
