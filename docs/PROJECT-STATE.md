@@ -4,7 +4,7 @@
 
 **Recently merged:** FS-16 (PR #115, merge `0afa102`); FS-16-FIX (PR #119, merge `92dcbf0`); PR #117, LOOP-AUDIT-01 (merge `3d63d80`, lockfile-only bump of `cross-spawn` to 7.1.2, advisory GHSA-ghv9-86vm-4v8m, no code change); PR #110, FS-14 PR 4 (merge `2c58771`, first-Admin bootstrap script, the staging runbook section and review fold-ins).
 
-**Next slices (agreed order):** (1) FS-04-SSL (`sslmode=verify-full` in the startup rule; done, in review, Leo taps Merge); then the small slices: (done: the Render Blueprint entry for the web site, FS-04-BP) bootstrap without `PORT`; (2) M2 decision pack; (3) FS-18. Each needs its own plan and Leo's OK.
+**Next slices (agreed order):** (1) FS-04-SSL (`sslmode=verify-full` in the startup rule; done, in review, Leo taps Merge); then the small slices: (done: the Render Blueprint entry for the web site, FS-04-BP; done, in review, Leo taps Merge: bootstrap without `PORT`, FS-04-BOOT); (2) M2 decision pack; (3) FS-18. Each needs its own plan and Leo's OK.
 
 **Open follow-ups (one line each, with the owner):**
 

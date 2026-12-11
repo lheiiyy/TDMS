@@ -58,4 +58,8 @@ Model plan: build sonnet; review opus (Risk: high, bootstrap and configuration v
 
 Owner checklist: reply `APPROVED`; after the Lead's verdict and the Opus audit, tap Merge yourself. Afterwards the `PORT=3000` in your own bootstrap command is no longer needed.
 
-AWAITING APPROVAL
+APPROVED by Leo (owner action on Leo's delegation) on 2026-12-11
+
+## Status
+
+Built on branch `claude/fs-04-boot`: script (`bootstrap-admin.ts`, 3 lines in `runCli`), tests (`bootstrap-admin.int.spec.ts`: runs without PORT, blank PORT, invalid PORT refused without echo, missing WEB_ORIGIN refused), docs. The API rule still refusing a missing `PORT` is covered by `apps/api/src/startup/load-config.spec.ts` ("exits 1 and names every missing setting when nothing is set" lists `PORT`), so that file is unchanged. Decision: fixed internal value `1`, no change to the shared rule. Test results: see the PR and CI.
