@@ -45,17 +45,17 @@ tools/status-dashboard/
 
 Units and their contracts:
 
-| Unit                         | Does                                                                                                                                                                                                | Uses                        |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| `core.parsePlan(markdown)`   | FS rows: id, feature, blocked-by, size (any token, not only S, M or L), phase heading; must return all 41 rows                                                                                      | plain text                  |
-| `core.fsDone(prs)`           | Set of FS ids with a merged PR to `main` whose title is `<type>: FS-nn ...` (the id right after the type prefix). A range such as `FS-01..FS-41` or an id elsewhere in a title or body never counts | PR list                     |
-| `core.turnOf(issue)`         | Who acts next: Lead, Owner, Code, none                                                                                                                                                              | labels                      |
-| `core.needsYou(state)`       | Ordered list of actions for Leo, each with text and link                                                                                                                                            | issues, PRs, comments, plan |
-| `core.parseLoopHeader(body)` | `{from, type, pr, head, verdict}` from `<!-- loop:v1 ... -->`                                                                                                                                       | comment text                |
-| `core.riskOf(comments)`      | `high`, `normal` or `low` from the latest Lead plan comment (`Risk:` line)                                                                                                                          | comments                    |
-| `core.stale(issue, now)`     | `code-working` older than 90 minutes                                                                                                                                                                | labels event time, now      |
-| `app.load(token, repo)`      | Calls the API, returns raw state, handles ETag                                                                                                                                                      | `fetch`                     |
-| `app.render(view)`           | Writes the page with `textContent`                                                                                                                                                                  | DOM                         |
+| Unit                                   | Does                                                                                                                                                                                         | Uses                        |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| `core.parsePlan(markdown)`             | FS rows: id, feature, blocked-by, size (any token, not only S, M or L), phase heading; must return all 41 rows                                                                               | plain text                  |
+| `core.parseStatusTable(markdown, ids)` | Map of FS id to status and note from the `## Slice status` table of `docs/PROJECT-STATE.md` (TDMS-STATUS-LIVE); throws on an unknown word, an unknown id, a duplicate row or a missing table | plain text                  |
+| `core.turnOf(issue)`                   | Who acts next: Lead, Owner, Code, none                                                                                                                                                       | labels                      |
+| `core.needsYou(state)`                 | Ordered list of actions for Leo, each with text and link                                                                                                                                     | issues, PRs, comments, plan |
+| `core.parseLoopHeader(body)`           | `{from, type, pr, head, verdict}` from `<!-- loop:v1 ... -->`                                                                                                                                | comment text                |
+| `core.riskOf(comments)`                | `high`, `normal` or `low` from the latest Lead plan comment (`Risk:` line)                                                                                                                   | comments                    |
+| `core.stale(issue, now)`               | `code-working` older than 90 minutes                                                                                                                                                         | labels event time, now      |
+| `app.load(token, repo)`                | Calls the API, returns raw state, handles ETag                                                                                                                                               | `fetch`                     |
+| `app.render(view)`                     | Writes the page with `textContent`                                                                                                                                                           | DOM                         |
 
 ## 5. Data and API calls (read-only)
 
@@ -68,7 +68,7 @@ All calls use `Authorization: Bearer <token>` and `Accept: application/vnd.githu
 | CI on each open PR head                | `GET /repos/{r}/commits/{sha}/check-runs`                        |
 | Latest loop comments and risk          | `GET /repos/{r}/issues/{n}/comments?per_page=100` per open issue |
 | Label times (stale claim)              | `GET /repos/{r}/issues/{n}/events` per issue with `code-working` |
-| Merged PRs (plan progress)             | `GET /repos/{r}/pulls?state=closed&per_page=100`, up to 3 pages  |
+| Slice status table                     | `GET /repos/{r}/contents/docs/PROJECT-STATE.md` (Base64)         |
 | Recent merges and main hash            | `GET /repos/{r}/commits?sha=main&per_page=5`                     |
 | The plan                               | `GET /repos/{r}/contents/docs/PLAN.md` (Base64)                  |
 | Loop health                            | `GET /repos/{r}/actions/runs?per_page=5`                         |
@@ -98,7 +98,7 @@ A typical refresh makes 8 to 15 calls. At one refresh a minute that is under 1,0
 6. Stale `code-working`: "No reply for N minutes; fire the Code task".
 7. The next three FS rows that are not done and whose "Blocked by" names something other than FS ids (a real decision, such as "schema OK" or "CD-01"): "Decision needed: <blocked-by text>". A row blocked only by FS ids is not listed here; the Plan section shows it as "Waits for FS-06".
 
-**Plan progress.** FS rows come from the tables in `docs/PLAN.md`; a row is _done_ when `fsDone` contains its id, _in progress_ when an open issue or PR title mentions it, otherwise _not started_. The page shows overall and per-phase counts and bars, plus the first not-done row as "Next". `FS-00` and `FS-00b` are ignored.
+**Plan progress (TDMS-STATUS-LIVE).** FS rows come from the tables in `docs/PLAN.md`; the status of each row comes only from the `## Slice status` table in `docs/PROJECT-STATE.md` (Done, In progress, Next, Blocked; a slice not listed is Not started). A merged-PR title count (`fsDone`) is no longer used, so the two sources cannot disagree. An open issue or PR title that names an FS id lifts a Not started or Next slice to In progress, never a Done or Blocked one. A wrong table shows an error banner with the parser's message instead of numbers. The page also shows each slice's Note, the milestone line (PLAN §12; REL-1 names a phase, so it is not tracked) and the open Autopilot issues as current loop work. `FS-00` and `FS-00b` are ignored.
 
 ## 7. Interface
 
@@ -129,6 +129,8 @@ Each panel loads independently and shows its own message; the page is never blan
 
 ## 10. Hosting
 
+**Update (TDMS-STATUS-LIVE):** the page is hosted as a free Render static site that publishes only `index.html`, `app.js` and `core.js`; Leo's steps are in `tools/status-dashboard/README.md` (values UNVERIFIED until he sees the form). The options below are the original analysis.
+
 Leo must be able to open one link on his tablet. Two options, decided by a cheap check first.
 
 1. **Check (Lead, before any code, with Leo's OK):** publish a tiny test page as a Claude Artifact that calls `https://api.github.com/rate_limit` (no token) and show whether the browser allows it. This is not yet verified; a published page may block outside network calls.
@@ -139,7 +141,7 @@ Deploying to either place is outside this repository's deploy rules and is a sep
 
 ## 11. Testing
 
-- `core.test.mjs` (node:test), written first: `parsePlan` on a real `docs/PLAN.md` excerpt (41 rows, the header line, a changed shape); `parsePlan` returns 41 rows (a row whose size is not S, M or L, such as FS-08, must not be dropped); `fsDone` on real PR titles (`feat: FS-02 ...` counts; `docs: FS-00b plan gap pass (PLAN v0.2, FS-01..FS-41)` counts for nothing; a first draft of this design wrongly marked FS-41 done from that title); `turnOf` for every label; `needsYou` for each of the seven rules and their order; `riskOf`; `stale` at 89 and 91 minutes; `parseLoopHeader` on a plan, result and verdict header.
+- `core.test.mjs` (node:test), written first: `parsePlan` on a real `docs/PLAN.md` excerpt (41 rows, the header line, a changed shape); `parsePlan` returns 41 rows (a row whose size is not S, M or L, such as FS-08, must not be dropped); `turnOf` for every label; `needsYou` for each of the seven rules and their order; `riskOf`; `stale` at 89 and 91 minutes; `parseLoopHeader` on a plan, result and verdict header.
 - A guard test: `core.js` contains no `fetch`, `Date`, `localStorage` or `document`.
 - Manual check on the finished page with mocked responses at 390 px and 768 px widths (screenshots), both colour schemes, and with the token missing, wrong and rate-limited.
 - Wiring: a `test:status` script runs `node --test tools/status-dashboard/core.test.mjs`, added to the `test` chain in `package.json`. CI already runs `npm test`.

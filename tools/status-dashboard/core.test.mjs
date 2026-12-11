@@ -1,7 +1,17 @@
 // TDMS-STATUS-DASH: unit tests for core.js (node:test). Run: node --test tools/status-dashboard/core.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+} from 'node:fs';
+import { execSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,8 +19,19 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(join(here, p), 'utf8');
 const core = createRequire(import.meta.url)('./core.js');
-const { parsePlan, fsDone, turnOf, needsYou, parseLoopHeader, riskOf, stale, planProgress } = core;
-const pulls = JSON.parse(read('fixtures/pulls-closed.json'));
+const {
+  parsePlan,
+  parseStatusTable,
+  parseMilestones,
+  milestoneState,
+  loopWork,
+  turnOf,
+  needsYou,
+  parseLoopHeader,
+  riskOf,
+  stale,
+  planProgress,
+} = core;
 const MIN = 60000;
 
 test('parsePlan: all 41 FS rows from the current docs/PLAN.md', () => {
@@ -45,29 +66,6 @@ test('parsePlan: FS-00 and FS-00b are ignored; a changed shape gives no rows', (
   );
   assert.deepEqual(parsePlan(read('fixtures/plan-changed-shape.md')), []);
   assert.deepEqual(parsePlan(''), []);
-});
-
-test('fsDone: counts only the id right after the type prefix on a merged PR to main', () => {
-  const done = fsDone(pulls);
-  assert.deepEqual([...done].sort(), ['FS-01', 'FS-02', 'FS-03']);
-});
-
-test('fsDone: ignores ranges, FS-00, ids elsewhere, unmerged and other bases', () => {
-  const p = (title, extra = {}) => ({
-    title,
-    merged_at: '2026-11-01T00:00:00Z',
-    base: { ref: 'main' },
-    ...extra,
-  });
-  assert.equal(fsDone([p('docs: FS-00b plan gap pass (PLAN v0.2, FS-01..FS-41)')]).size, 0);
-  assert.equal(fsDone([p('docs: FS-01..FS-41 range')]).size, 0);
-  assert.equal(fsDone([p('docs: FS-00 drop Apps Script')]).size, 0);
-  assert.equal(fsDone([p('feat: add FS-07 later in the title')]).size, 0);
-  assert.equal(fsDone([p('FS-07 no type prefix')]).size, 0);
-  assert.equal(fsDone([p('feat: FS-09 x', { merged_at: null })]).size, 0);
-  assert.equal(fsDone([p('feat: FS-09 x', { base: { ref: 'dev' } })]).size, 0);
-  assert.deepEqual([...fsDone([p('feat(api): FS-06 port kernel')])], ['FS-06']);
-  assert.deepEqual([...fsDone([p('feat: FS-10: settings')])], ['FS-10']);
 });
 
 test('turnOf: every label', () => {
@@ -227,15 +225,200 @@ test('needsYou: rule 7 skips done rows and rows blocked by none; PRs linked to a
   assert.deepEqual(needsYou({ now: 0, issues: [], prs: [], comments: {}, plan: [], done: [] }), []);
 });
 
-test('planProgress: done, in progress (open title mentions id), not started, next', () => {
-  const rows = rowsFor(4);
-  const p = planProgress(rows, ['FS-01'], ['feat: FS-02 something']);
-  assert.equal(p.total, 4);
-  assert.equal(p.done, 1);
+const PLAN_IDS = parsePlan(read('../../docs/PLAN.md')).map((r) => r.id);
+const stateExcerpt = read('fixtures/project-state-excerpt.md');
+
+test('parseStatusTable: real excerpt gives 16 Done and FS-17 Blocked, the Note is kept', () => {
+  const t = parseStatusTable(stateExcerpt, PLAN_IDS);
+  assert.equal(t.size, 17);
+  const done = [...t.values()].filter((r) => r.status === 'Done');
+  assert.equal(done.length, 16);
+  assert.equal(t.get('FS-17').status, 'Blocked');
+  assert.match(t.get('FS-17').note, /Email provider/);
+  assert.match(t.get('FS-16').note, /M1 reached/);
+  assert.equal(t.has('FS-18'), false, 'a slice that is not listed is Not started');
+});
+
+const tableOf = (...rows) =>
+  `## Slice status\n\n| ID | Status | Note |\n| --- | --- | --- |\n${rows.join('\n')}\n`;
+
+test('parseStatusTable: errors for an unknown word, an unknown id, a duplicate and a missing table', () => {
+  assert.throws(
+    () => parseStatusTable(tableOf('| FS-01 | Finished | x |'), PLAN_IDS),
+    /FS-01 has "Finished"/,
+  );
+  assert.throws(
+    () => parseStatusTable(tableOf('| FS-99 | Done | x |'), PLAN_IDS),
+    /"FS-99" is not an FS id/,
+  );
+  assert.throws(
+    () => parseStatusTable(tableOf('| FS-01 | Done | a |', '| FS-01 | Next | b |'), PLAN_IDS),
+    /duplicate row for FS-01/,
+  );
+  assert.throws(() => parseStatusTable('# no table here\n', PLAN_IDS), /no "## Slice status"/);
+  assert.throws(() => parseStatusTable('', PLAN_IDS), /no "## Slice status"/);
+});
+
+test('parseStatusTable: all four status words are accepted, the case must match', () => {
+  const t = parseStatusTable(
+    tableOf(
+      '| FS-01 | Done | a |',
+      '| FS-02 | In progress | b |',
+      '| FS-03 | Next | c |',
+      '| FS-04 | Blocked | d |',
+    ),
+    PLAN_IDS,
+  );
+  assert.deepEqual(
+    [...t.values()].map((r) => r.status),
+    ['Done', 'In progress', 'Next', 'Blocked'],
+  );
+  assert.throws(() => parseStatusTable(tableOf('| FS-01 | done | a |'), PLAN_IDS), /"done"/);
+});
+
+test('parseMilestones: M1 to M3 and REL-1 from PLAN section 12 (fixture and the real PLAN.md)', () => {
+  for (const md of [read('fixtures/plan-milestones.md'), read('../../docs/PLAN.md')]) {
+    const ms = parseMilestones(md);
+    assert.deepEqual(
+      ms.map((m) => [m.id, m.after]),
+      [
+        ['M1', 'FS-16'],
+        ['M2', 'FS-30'],
+        ['M3', 'FS-40'],
+        ['REL-1', 'PH-9'],
+      ],
+    );
+  }
+  assert.deepEqual(parseMilestones('no milestones'), []);
+});
+
+test('parity: the dashboard parsers return the same result as tools/roadmap-page', async () => {
+  const road = await import('../roadmap-page/core.mjs');
+  const plan = read('../../docs/PLAN.md');
+  assert.deepEqual(
+    [...parseStatusTable(stateExcerpt, PLAN_IDS)],
+    [...road.parseStatusTable(stateExcerpt, PLAN_IDS)],
+  );
+  assert.deepEqual(parseMilestones(plan), road.parseMilestones(plan));
+  for (const bad of [
+    tableOf('| FS-01 | Finished | x |'),
+    tableOf('| FS-99 | Done | x |'),
+    tableOf('| FS-01 | Done | a |', '| FS-01 | Done | a |'),
+    'nothing',
+  ]) {
+    let mine;
+    let theirs;
+    try {
+      parseStatusTable(bad, PLAN_IDS);
+    } catch (e) {
+      mine = e.message;
+    }
+    try {
+      road.parseStatusTable(bad, PLAN_IDS);
+    } catch (e) {
+      theirs = e.message;
+    }
+    assert.ok(mine, 'the dashboard parser throws');
+    assert.equal(mine, theirs);
+  }
+});
+
+const progressOf = (titles = []) =>
+  planProgress(
+    parsePlan(read('../../docs/PLAN.md')),
+    parseStatusTable(stateExcerpt, PLAN_IDS),
+    titles,
+  );
+
+test('planProgress: the table is the only source of Done and Blocked (16 of 41, FS-17 Blocked)', () => {
+  const p = progressOf();
+  assert.equal(p.total, 41);
+  assert.equal(p.done, 16);
+  assert.equal(p.blocked, 1);
+  assert.equal(p.inProgress, 0);
+  assert.equal(p.notStarted, 24);
+  assert.equal(p.rows.find((r) => r.id === 'FS-17').status, 'Blocked');
+  assert.equal(p.rows.find((r) => r.id === 'FS-18').status, 'Not started');
+  assert.match(p.rows.find((r) => r.id === 'FS-16').note, /M1 reached/);
+  assert.equal(p.next.id, 'FS-18', 'the first slice that is neither Done nor Blocked');
+  assert.equal(p.phases[0].done, 5);
+});
+
+test('planProgress: an open title naming an FS id marks Not started or Next as In progress, never Done or Blocked', () => {
+  const p = progressOf(['Autopilot: FS-18 audit', 'FS-17: email', 'FS-01 again', 'FS-19x thing']);
+  assert.equal(p.rows.find((r) => r.id === 'FS-18').status, 'In progress');
+  assert.equal(p.rows.find((r) => r.id === 'FS-17').status, 'Blocked');
+  assert.equal(p.rows.find((r) => r.id === 'FS-01').status, 'Done');
+  assert.equal(p.rows.find((r) => r.id === 'FS-19').status, 'Not started');
   assert.equal(p.inProgress, 1);
-  assert.equal(p.notStarted, 2);
-  assert.equal(p.next.id, 'FS-02');
-  assert.equal(p.rows.find((r) => r.id === 'FS-02').status, 'in progress');
+  assert.equal(p.done, 16);
+  const nextRow = planProgress(
+    [{ id: 'FS-02', feature: 'f', blockedBy: 'none', size: 'S', phase: 'P' }],
+    new Map([['FS-02', { status: 'Next', note: '' }]]),
+    ['FS-02 build'],
+  );
+  assert.equal(nextRow.rows[0].status, 'In progress');
+});
+
+test('milestoneState: M1 reached from the table, the others not, REL-1 not tracked', () => {
+  const ms = milestoneState(parseMilestones(read('fixtures/plan-milestones.md')), progressOf());
+  assert.deepEqual(
+    ms.map((m) => [m.id, m.state]),
+    [
+      ['M1', 'reached'],
+      ['M2', 'pending'],
+      ['M3', 'pending'],
+      ['REL-1', 'not tracked'],
+    ],
+  );
+});
+
+test('loopWork: open Autopilot issues including slices that are not FS rows', () => {
+  const issues = [
+    { number: 150, title: 'Autopilot: FS-04-BP2', labels: [{ name: 'awaiting-approval' }] },
+    { number: 148, title: 'Autopilot: TDMS-STATUS-LIVE', labels: [{ name: 'code-working' }] },
+    { number: 12, title: 'Some other issue', labels: [] },
+    {
+      number: 9,
+      title: 'Autopilot: FS-04-BOOT',
+      labels: [{ name: 'to-review' }],
+      pull_request: {},
+    },
+  ];
+  const w = loopWork(issues);
+  assert.deepEqual(
+    w.map((x) => [x.number, x.name, x.turn]),
+    [
+      [148, 'TDMS-STATUS-LIVE', 'Code'],
+      [150, 'FS-04-BP2', 'Owner'],
+    ],
+  );
+  assert.deepEqual(loopWork([]), []);
+});
+
+test('guard: the title-based fsDone count is gone from the dashboard files', () => {
+  for (const f of ['core.js', 'app.js', 'README.md']) {
+    assert.equal(/fsDone/.test(read(f)), false, `${f} still mentions fsDone`);
+  }
+});
+
+test('hosting: the README build command publishes exactly index.html, app.js and core.js', () => {
+  const m = /```\n(mkdir -p dist\/status && cp [^\n]+)\n```/.exec(read('README.md'));
+  assert.ok(m, 'the README holds the Render build command');
+  const tmp = mkdtempSync(join(tmpdir(), 'status-build-'));
+  try {
+    mkdirSync(join(tmp, 'tools'), { recursive: true });
+    cpSync(here, join(tmp, 'tools', 'status-dashboard'), { recursive: true });
+    execSync(m[1], { cwd: tmp, shell: '/bin/sh' });
+    assert.deepEqual(readdirSync(join(tmp, 'dist', 'status')).sort(), [
+      'app.js',
+      'core.js',
+      'index.html',
+    ]);
+    assert.equal(existsSync(join(tmp, 'dist', 'status', 'fixtures')), false);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
 });
 
 test('guard: core.js has no fetch, Date, localStorage or document', () => {
