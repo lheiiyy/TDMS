@@ -40,4 +40,8 @@ Readiness: repository, labels, CI and merge commits READY; rulesets UNVERIFIED (
 
 Checklist for Leo by hand: (1) reply `APPROVED`; (2) after the merge, follow the Render steps in `tools/status-dashboard/README.md` on the tablet; (3) create the fine-grained read-only token for this repository.
 
-AWAITING APPROVAL
+APPROVED by Leo (owner action on his delegation) on 2026-12-11
+
+## Status
+
+Built on `claude/tdms-status-live`, tasks 1 to 5 done. Decisions: the README names the repository as `<owner>/tdms` because the existing guard test forbids the owner name in dashboard files; `pulls-closed.json` and the closed-PR request were removed with `fsDone`. Tests: `npm run test:status` 26 pass (parity with `tools/roadmap-page`, build-command test); `npm run test:roadmap` 22 pass. Playwright (Chromium, mocked GitHub) at 1280, 768 and 375 px: no horizontal scroll; a bad table shows the parser error. Screenshots: `tools/status-dashboard/screenshots/live-1280.png`, `live-768.png`, `live-375.png`. WebKit and a real Render deploy UNVERIFIED.
