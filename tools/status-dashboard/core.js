@@ -1,4 +1,4 @@
-/* TDMS-STATUS-DASH: pure derivation rules for the status dashboard (docs/design-status-dashboard.md).
+/* TDMS-STATUS-DASH, TDMS-STATUS-LIVE: pure derivation rules for the status dashboard (docs/design-status-dashboard.md).
  * No I/O and no clock: the caller passes the current time as a number. Classic script: it sets
  * globalThis.StatusCore in a browser and exports with CommonJS under Node. */
 (function (root) {
@@ -43,15 +43,127 @@
     return rows;
   }
 
-  // FS ids with a merged PR to main whose title is "<type>: FS-nn ..." (id right after the type prefix).
-  function fsDone(prs) {
-    var out = new Set();
-    (prs || []).forEach(function (pr) {
-      if (!pr || !pr.merged_at || !pr.base || pr.base.ref !== 'main') return;
-      var m = /^[a-z]+(?:\([^)]*\))?!?:\s*(FS-\d{2})(?!\w|\.\.)/i.exec(String(pr.title || ''));
-      if (m && m[1].toUpperCase() !== 'FS-00') out.add(m[1].toUpperCase());
-    });
+  // The status words allowed in the Slice status table of docs/PROJECT-STATE.md.
+  var STATUSES = ['Done', 'In progress', 'Next', 'Blocked'];
+  var NOT_STARTED = 'Not started';
+
+  function cells(line) {
+    return line
+      .split('|')
+      .slice(1, -1)
+      .map(function (c) {
+        return c.trim();
+      });
+  }
+
+  // Lines of the section whose heading matches, up to the next heading of any level; null if absent.
+  function section(markdown, heading) {
+    var lines = String(markdown || '').split(/\r?\n/);
+    var start = -1;
+    for (var i = 0; i < lines.length; i++) {
+      if (heading.test(lines[i])) {
+        start = i;
+        break;
+      }
+    }
+    if (start < 0) return null;
+    var out = [];
+    for (var j = start + 1; j < lines.length; j++) {
+      if (/^#{1,6}\s/.test(lines[j])) break;
+      out.push(lines[j]);
+    }
     return out;
+  }
+
+  function plainText(value) {
+    return String(value == null ? '' : value)
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/\*\*|~~|`/g, '')
+      .trim();
+  }
+
+  // Same rules as tools/roadmap-page/core.mjs (a parity test keeps them equal). Returns a Map of FS id
+  // to { status, note }. Throws on a missing table, an unknown word, an unknown id or a duplicate row.
+  function parseStatusTable(markdown, knownIds) {
+    var lines = section(markdown, /^##\s+Slice status\s*$/);
+    if (!lines) throw new Error('docs/PROJECT-STATE.md has no "## Slice status" table');
+    var known = new Set(knownIds);
+    var rows = new Map();
+    var inTable = false;
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      if (line.indexOf('|') !== 0) {
+        if (inTable) break;
+        continue;
+      }
+      inTable = true;
+      var c = cells(line);
+      var id = c[0];
+      var status = c[1];
+      var note = c[2] === undefined ? '' : c[2];
+      if (id === 'ID' || /^-+$/.test(id)) continue;
+      if (!/^FS-\d{2}$/.test(id) || !known.has(id)) {
+        throw new Error('Slice status: "' + id + '" is not an FS id in docs/PLAN.md');
+      }
+      if (STATUSES.indexOf(status) === -1) {
+        throw new Error(
+          'Slice status: ' + id + ' has "' + status + '"; use one of ' + STATUSES.join(', '),
+        );
+      }
+      if (rows.has(id)) throw new Error('Slice status: duplicate row for ' + id);
+      rows.set(id, { status: status, note: note });
+    }
+    return rows;
+  }
+
+  // Rows of the PLAN section 12 milestone table: { id, after, what }.
+  function parseMilestones(planMarkdown) {
+    var lines = section(planMarkdown, /^##\s+12\.\s/) || [];
+    return lines
+      .filter(function (l) {
+        return /^\|\s*(?:M\d+|REL-\d+)\s*\|/.test(l);
+      })
+      .map(function (l) {
+        var c = cells(l);
+        return { id: c[0], after: c[1], what: plainText(c[2]) };
+      });
+  }
+
+  // reached: the "After" FS id is Done. REL-1 names a phase, not an FS id, so it is not tracked.
+  function milestoneState(milestones, progress) {
+    var byId = {};
+    ((progress && progress.rows) || []).forEach(function (r) {
+      byId[r.id] = r.status;
+    });
+    return (milestones || []).map(function (m) {
+      var state = !/^FS-\d{2}$/.test(m.after)
+        ? 'not tracked'
+        : byId[m.after] === 'Done'
+          ? 'reached'
+          : 'pending';
+      return { id: m.id, after: m.after, what: m.what, state: state };
+    });
+  }
+
+  // Open Autopilot issues (not PRs), including small slices that have no FS row. Lowest number first.
+  function loopWork(issues) {
+    return (issues || [])
+      .filter(function (i) {
+        return i && !i.pull_request && /^Autopilot:\s*\S/i.test(String(i.title || ''));
+      })
+      .map(function (i) {
+        return {
+          number: i.number,
+          name: String(i.title)
+            .replace(/^Autopilot:\s*/i, '')
+            .trim(),
+          turn: turnOf(i),
+          labels: labelNames(i),
+        };
+      })
+      .sort(function (a, b) {
+        return a.number - b.number;
+      });
   }
 
   // Who acts next, from the labels of the github-loop skill: Lead, Owner, Code or none.
@@ -265,9 +377,10 @@
     return out;
   }
 
-  // Overall and per-phase progress; a row is in progress when an open title names its id.
-  function planProgress(rows, doneIds, openTitles) {
-    var done = new Set(doneIds || []);
+  // Overall and per-phase progress. The Slice status table (a Map from parseStatusTable) is the only
+  // source of Done and Blocked; an open title that names an FS id lifts Not started or Next to In progress.
+  function planProgress(rows, statusMap, openTitles) {
+    var table = statusMap || new Map();
     var titles = openTitles || [];
     var mentions = function (id) {
       var re = new RegExp('\\b' + id + '(?!\\w|\\.\\.)');
@@ -281,21 +394,28 @@
       total: rows.length,
       done: 0,
       inProgress: 0,
-      notStarted: 0,
+      blocked: 0,
       next: null,
+      notStarted: 0,
+      nextCount: 0,
       rows: [],
       phases: phases,
     };
     rows.forEach(function (r) {
-      var status = done.has(r.id) ? 'done' : mentions(r.id) ? 'in progress' : 'not started';
-      if (status === 'done') res.done++;
-      else if (status === 'in progress') res.inProgress++;
+      var entry = table.get(r.id);
+      var status = entry ? entry.status : NOT_STARTED;
+      if ((status === NOT_STARTED || status === 'Next') && mentions(r.id)) status = 'In progress';
+      if (status === 'Done') res.done++;
+      else if (status === 'In progress') res.inProgress++;
+      else if (status === 'Blocked') res.blocked++;
+      else if (status === 'Next') res.nextCount++;
       else res.notStarted++;
-      if (status !== 'done' && !res.next) res.next = r;
+      if (status !== 'Done' && status !== 'Blocked' && !res.next) res.next = r;
       res.rows.push({
         id: r.id,
         feature: r.feature,
         status: status,
+        note: plainText(entry ? entry.note : ''),
         phase: r.phase,
         blockedBy: r.blockedBy,
       });
@@ -305,14 +425,18 @@
       }
       var p = phases[phaseIndex[r.phase]];
       p.total++;
-      if (status === 'done') p.done++;
+      if (status === 'Done') p.done++;
     });
     return res;
   }
 
   var api = {
     parsePlan: parsePlan,
-    fsDone: fsDone,
+    parseStatusTable: parseStatusTable,
+    parseMilestones: parseMilestones,
+    milestoneState: milestoneState,
+    loopWork: loopWork,
+    STATUSES: STATUSES,
     turnOf: turnOf,
     isDecision: isDecision,
     waitsFor: waitsFor,
