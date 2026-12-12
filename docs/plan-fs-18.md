@@ -74,3 +74,6 @@ APPROVED by Leo on 2026-12-12 (L1 to L6, recommended options)
 ## Status
 
 Built on `claude/fs-18` (PR #157), tasks T1 to T6 committed in order, in review (Risk: high; Opus review, owner proxy audit, then Leo taps Merge). Decisions: D094 (G-06). Tests: see the PR body and the phase 2 result.
+
+
+Approved scope change (Leo, 2026-12-12, issue #156): six test files outside `Files in scope` are changed, and only these: `tools/migrate.int.test.mjs` (migration 0008 and `role_permissions` added to the expected lists) and five specs in `apps/api/src/observability` (`config-missing-envelope`, `conflict-envelope`, `error-log-filter`, `logging`, `error-log.int`): one `@Public()` line on the test-only probe controller each. No production code changed outside the plan.

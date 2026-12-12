@@ -6,7 +6,9 @@ import { AppModule } from '../app.module.js';
 import { ErrorLogWriter } from '../database/error-log.writer.js';
 import { captureStdout } from '../test-support/capture-stdout.js';
 import { configureApp } from './configure-app.js';
+import { Public } from '../authz/perm.decorator.js';
 
+@Public()
 @Controller('probe')
 class ConfigMissingProbeController {
   @Get('config')

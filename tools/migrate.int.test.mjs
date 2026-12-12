@@ -66,6 +66,7 @@ test('the real db/migrations: up from empty, a second up is a no-op, down return
       '0005_id_counters',
       '0006_settings_bundles',
       '0007_auth',
+      '0008_role_permissions',
     ]);
     assert.deepEqual(await userTables(url), [
       '_meta',
@@ -78,6 +79,7 @@ test('the real db/migrations: up from empty, a second up is a no-op, down return
       'jobs',
       'lookups',
       'record_history',
+      'role_permissions',
       'roles',
       'sessions',
       'settings',
@@ -91,7 +93,7 @@ test('the real db/migrations: up from empty, a second up is a no-op, down return
     assert.deepEqual(again.ran, []);
     assert.deepEqual(
       again.applied.map((a) => a.version),
-      ['0001', '0002', '0003', '0004', '0005', '0006', '0007'],
+      ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008'],
     );
 
     const down = await runMigrations({
