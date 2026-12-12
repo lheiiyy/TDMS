@@ -24,3 +24,4 @@ export * as jobs from './jobs.js';
 export * as authRules from './auth-rules.js';
 export * as permissionMatrix from './permission-matrix.js';
 export * as permissionRules from './permission-rules.js';
+export * as masterData from './master-data.js';
