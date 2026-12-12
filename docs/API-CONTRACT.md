@@ -529,7 +529,7 @@ HTTP status per code: `AUTH_FAILED`, `AUTH_REQUIRED`, `SESSION_EXPIRED` 401; `FO
 
 **CSRF.** Every `POST`, `PUT`, `PATCH` and `DELETE`, sign-in included, must send `X-TDMS-CSRF: 1`; when an `Origin` header is present it must equal `WEB_ORIGIN`. Otherwise `FORBIDDEN` and nothing changes. CORS allows `WEB_ORIGIN` only, with credentials, and the headers `Content-Type`, `X-TDMS-CSRF` and `X-Request-Id`. The web client (FS-16) must send `credentials: 'include'` on every call and the CSRF header on every write.
 
-**Forced change.** While `must_change_password` is set, every endpoint except `me`, `change-password` and `sign-out` returns `FORBIDDEN`. Rule for FS-18: the session check and this gate must be the default for every new route (a route opts out only by an explicit public marker, listed in CLAUDE.md), because today the gate is attached only by `@SessionOnlyEndpoint`.
+**Forced change.** While `must_change_password` is set, every endpoint except `me`, `change-password` and `sign-out` returns `FORBIDDEN`. Since FS-18 the session check and this gate are global (`AuthzGuard`): a route with no marker is refused, and a route opts out only by an explicit `@Public()` marker (the three public endpoints listed in CLAUDE.md).
 
 **Expired session on sign-out (note for FS-16).** `sign-out` with an expired or ended session returns `SESSION_EXPIRED` or `AUTH_REQUIRED` 401 and does not clear the cookie; the web client treats any 401 as signed out and drops its own state.
 

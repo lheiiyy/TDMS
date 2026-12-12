@@ -69,4 +69,8 @@ Commits: FS-18 T1: record D094 and answer G-06 (and `FS-18 T2: ...` to `FS-18 T6
 
 Readiness and assumptions: FS-14 is merged (READY); the FS-09 seed framework, `Scope` type and `RPM` id prefix exist (READY, read in `apps/api/src/database/seed/seed-runner.ts`, `packages/shared/src/scope.ts`, `db/migrations/0005_id_counters.up.sql`); `role_permissions` does not exist yet, so migration `0008` is planned (L4); no new dependency (READY); CI Postgres service READY; local `test:db` in the cloud session UNVERIFIED. Owner checklist: reply `APPROVED` (recommended options for L1 to L6 apply) or name a different option; at the end, read the proxy audit and tap Merge.
 
-AWAITING APPROVAL
+APPROVED by Leo on 2026-12-12 (L1 to L6, recommended options)
+
+## Status
+
+Built on `claude/fs-18` (PR #157), tasks T1 to T6 committed in order, in review (Risk: high; Opus review, owner proxy audit, then Leo taps Merge). Decisions: D094 (G-06). Tests: see the PR body and the phase 2 result.

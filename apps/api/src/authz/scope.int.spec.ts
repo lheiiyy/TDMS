@@ -10,8 +10,8 @@ const COLUMNS: ScopeColumns = { own: 'owner_id', stores: 'location_id' };
 const READ = ['id', 'name'] as const;
 
 class Probe extends BaseRepository {
-  list(tx: Transaction, s: scope.Scope, columns: ScopeColumns | undefined = COLUMNS) {
-    return super.list(tx, 'probe_scope', s, READ, { scopeColumns: columns });
+  rows(tx: Transaction, s: scope.Scope, columns: ScopeColumns | undefined = COLUMNS) {
+    return this.list(tx, 'probe_scope', s, READ, { scopeColumns: columns });
   }
   total(tx: Transaction, s: scope.Scope, columns: ScopeColumns | undefined = COLUMNS) {
     return this.count(tx, 'probe_scope', s, columns);
@@ -48,7 +48,7 @@ describe('scope engine (integration, real PostgreSQL)', () => {
   });
 
   it('all behaves as before: every row, no columns needed', async () => {
-    expect((await uow.run((tx) => repo.list(tx, scope.SCOPE_ALL, {}))).map((r) => r.id)).toEqual([
+    expect((await uow.run((tx) => repo.rows(tx, scope.SCOPE_ALL, {}))).map((r) => r.id)).toEqual([
       'A',
       'B',
       'C',
@@ -58,14 +58,14 @@ describe('scope engine (integration, real PostgreSQL)', () => {
   });
 
   it('own: list, count and single read use the same predicate', async () => {
-    expect((await uow.run((tx) => repo.list(tx, mine))).map((r) => r.id)).toEqual(['A', 'C']);
+    expect((await uow.run((tx) => repo.rows(tx, mine))).map((r) => r.id)).toEqual(['A', 'C']);
     expect(await uow.run((tx) => repo.total(tx, mine))).toBe(2);
     expect(await uow.run((tx) => repo.one(tx, 'A', mine))).toEqual({ id: 'A', name: 'a' });
     expect(await uow.run((tx) => repo.one(tx, 'B', mine))).toBeNull();
   });
 
   it('stores: list, count and single read use the same predicate', async () => {
-    expect((await uow.run((tx) => repo.list(tx, stores))).map((r) => r.id)).toEqual([
+    expect((await uow.run((tx) => repo.rows(tx, stores))).map((r) => r.id)).toEqual([
       'A',
       'B',
       'D',
@@ -73,7 +73,7 @@ describe('scope engine (integration, real PostgreSQL)', () => {
     expect(await uow.run((tx) => repo.total(tx, stores))).toBe(3);
     expect(await uow.run((tx) => repo.one(tx, 'C', stores))).toBeNull();
     const none = scope.scopeFor('stores', { userId: 'USR-0001', locationIds: [] });
-    expect(await uow.run((tx) => repo.list(tx, none))).toEqual([]);
+    expect(await uow.run((tx) => repo.rows(tx, none))).toEqual([]);
   });
 
   it('a record outside the scope and an unknown id both answer NOT_FOUND', () => {
@@ -103,7 +103,7 @@ describe('scope engine (integration, real PostgreSQL)', () => {
   });
 
   it('a table without the needed column refuses the scope instead of widening it', async () => {
-    await expect(uow.run((tx) => repo.list(tx, mine, {}))).rejects.toThrow(/owner column/);
+    await expect(uow.run((tx) => repo.rows(tx, mine, {}))).rejects.toThrow(/owner column/);
     await expect(uow.run((tx) => repo.total(tx, stores, { own: 'owner_id' }))).rejects.toThrow(
       /store column/,
     );
@@ -112,7 +112,7 @@ describe('scope engine (integration, real PostgreSQL)', () => {
 
   it('a column name is checked and quoted, never taken as SQL', async () => {
     await expect(
-      uow.run((tx) => repo.list(tx, mine, { own: 'owner_id; drop table probe_scope' })),
+      uow.run((tx) => repo.rows(tx, mine, { own: 'owner_id; drop table probe_scope' })),
     ).rejects.toThrow(/Invalid/);
   });
 });
