@@ -13,7 +13,7 @@ const KEYED_TABLES: Record<string, string> = { id_counters: 'prefix,year', roles
 /** Counter table: UPDATE may only raise last_value; DELETE and TRUNCATE are rejected (migration 0005). */
 const COUNTER_TABLES = ['id_counters'];
 /** Tables that carry row_version: the MUT profile (DATA-MODEL §1.1) plus `jobs`, which is APP-like (plan FS-08) but versioned. */
-const MUT_TABLES = ['files', 'holidays', 'job_schedule', 'jobs', 'lookups', 'users'];
+const MUT_TABLES = ['brands', 'files', 'holidays', 'job_schedule', 'jobs', 'lookups', 'users'];
 /** Append-only tables: UPDATE, DELETE and TRUNCATE are rejected by a trigger. */
 const APPEND_ONLY_TABLES = [
   'audit_log',
@@ -28,9 +28,16 @@ const APPEND_ONLY_TABLES = [
 const INSERT_GUARDS: Record<string, string> = {
   settings_bundle_members: 'settings_bundle_members_insert_guard',
 };
-/** User-reference columns that got their foreign key to users in FS-14 migration 0007. */
+/**
+ * Mutable tables with a named BEFORE UPDATE row guard that refuses a change of a permanent column
+ * (FS-28 migration 0009: brand code is permanent, ENT-010). They are not append-only.
+ */
+const GUARDED_TABLES: Record<string, string> = { brands: 'brands_code_permanent' };
+/** User-reference columns that have their foreign key to users (FS-14 migration 0007, FS-18 0008, FS-28 0009). */
 const RESOLVED_FK = [
   'audit_log.user_id',
+  'brands.created_by',
+  'brands.updated_by',
   'role_permissions.created_by',
   'sessions.user_id',
   'users.created_by',
@@ -210,12 +217,24 @@ describe('schema lint (integration, real PostgreSQL)', () => {
     }
   });
 
-  it('only the append-only tables are locked', async () => {
+  it('only the append-only, counter and guarded tables have triggers', async () => {
     const locked = await q<{ t: string }>(
       `select distinct tgrelid::regclass::text as t from pg_trigger
        where not tgisinternal and tgrelid::regclass::text in (${(await tables()).map((x) => `'${x}'`).join(',')}) order by 1`,
     );
-    expect(locked.map((r) => r.t)).toEqual([...APPEND_ONLY_TABLES, ...COUNTER_TABLES].sort());
+    expect(locked.map((r) => r.t)).toEqual(
+      [...APPEND_ONLY_TABLES, ...COUNTER_TABLES, ...Object.keys(GUARDED_TABLES)].sort(),
+    );
+  });
+
+  it('every guarded table has exactly its BEFORE UPDATE row guard and nothing else', async () => {
+    for (const [t, guard] of Object.entries(GUARDED_TABLES)) {
+      const trg = await q<{ tgname: string; tgtype: number }>(
+        `select tgname, tgtype from pg_trigger where tgrelid = 'public.${t}'::regclass and not tgisinternal`,
+      );
+      // tgtype bits: 1 row, 2 before, 16 update; nothing else (19)
+      expect({ t, trg }).toEqual({ t, trg: [{ tgname: guard, tgtype: 19 }] });
+    }
   });
 
   it('every counter table has its decrease and delete lock and its truncate lock', async () => {
