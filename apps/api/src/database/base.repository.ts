@@ -8,6 +8,41 @@ function ident(name: string, what: string): string {
   return `"${name}"`;
 }
 
+/** The columns a table keeps its owner and its store in, so a narrower scope can filter on them (FS-18). */
+export interface ScopeColumns {
+  /** Column holding the user id the record belongs to; needed for the `own` scope. */
+  readonly own?: string;
+  /** Column holding the location id of the record; needed for the `stores` scope. */
+  readonly stores?: string;
+}
+
+/**
+ * The one scope predicate for a table: list, count and find-one all use it, so they never disagree
+ * (FS-18, AR-05). `all` adds nothing. A narrower scope on a table that has no matching column is refused
+ * (fail closed), never widened. `firstParam` is the number of the first free parameter.
+ */
+function scopeClause(
+  scope: scopes.Scope,
+  columns: ScopeColumns | undefined,
+  firstParam: number,
+): { sql: string; params: unknown[] } {
+  if (scope.kind === 'all') return { sql: '', params: [] };
+  if (scope.kind === 'own') {
+    if (!columns?.own)
+      throw new Error('This table has no owner column; an own scope cannot be applied.');
+    return {
+      sql: `${ident(columns.own, 'scope column')} = $${firstParam}`,
+      params: [scope.userId],
+    };
+  }
+  if (!columns?.stores)
+    throw new Error('This table has no store column; a stores scope cannot be applied.');
+  return {
+    sql: `${ident(columns.stores, 'scope column')} = any($${firstParam}::text[])`,
+    params: [[...scope.locationIds]],
+  };
+}
+
 /**
  * Shared repository rules (FS-09). `updateVersioned` is the one way to edit a row that has a
  * row_version (DATA-MODEL §8): the caller sends the version it read, the update applies only if the
@@ -21,7 +56,7 @@ export abstract class BaseRepository {
   /**
    * The one way to list rows (FS-09 PR 3). `scope` is a required argument, so a call without it does
    * not compile, and a missing or unknown scope at runtime is refused before any query. `all` adds no
-   * filter; the narrower scopes arrive with FS-18. Only `readableColumns` are returned (no default, no
+   * filter; `own` and `stores` (FS-18) filter on the `scopeColumns` the caller names. Only `readableColumns` are returned (no default, no
    * star). Rows come in a stable order by id; `limit` is 1 to 200.
    */
   protected async list(
@@ -29,7 +64,7 @@ export abstract class BaseRepository {
     table: string,
     scope: scopes.Scope,
     readableColumns: readonly string[],
-    options: { limit?: number; offset?: number } = {},
+    options: { limit?: number; offset?: number; scopeColumns?: ScopeColumns } = {},
   ): Promise<Record<string, unknown>[]> {
     scopes.assertScope(scope);
     assertTransaction(tx, 'BaseRepository.list');
@@ -46,11 +81,56 @@ export abstract class BaseRepository {
       throw errors.validation([
         { path: 'offset', code: 'FORMAT', message: 'Must be a whole number of 0 or more.' },
       ]);
+    const clause = scopeClause(scope, options.scopeColumns, 3);
     return tx.$queryRawUnsafe<Record<string, unknown>[]>(
-      `select ${readable} from ${ident(table, 'table')} order by "id" limit $1 offset $2`,
+      `select ${readable} from ${ident(table, 'table')}${clause.sql ? ` where ${clause.sql}` : ''} order by "id" limit $1 offset $2`,
       limit,
       offset,
+      ...clause.params,
     );
+  }
+
+  /** Rows of the table inside the scope; the same predicate as `list`. */
+  protected async count(
+    tx: Transaction,
+    table: string,
+    scope: scopes.Scope,
+    scopeColumns?: ScopeColumns,
+  ): Promise<number> {
+    scopes.assertScope(scope);
+    assertTransaction(tx, 'BaseRepository.count');
+    const clause = scopeClause(scope, scopeColumns, 1);
+    const rows = await tx.$queryRawUnsafe<{ n: bigint }[]>(
+      `select count(*) as n from ${ident(table, 'table')}${clause.sql ? ` where ${clause.sql}` : ''}`,
+      ...clause.params,
+    );
+    return Number(rows[0]!.n);
+  }
+
+  /**
+   * One row by id inside the scope, or null when it does not exist or lies outside the scope: the two
+   * cases are not told apart, so the service answers NOT_FOUND for both (`requireInScope`).
+   */
+  protected async findInScope(
+    tx: Transaction,
+    table: string,
+    id: string,
+    scope: scopes.Scope,
+    readableColumns: readonly string[],
+    scopeColumns?: ScopeColumns,
+  ): Promise<Record<string, unknown> | null> {
+    scopes.assertScope(scope);
+    assertTransaction(tx, 'BaseRepository.findInScope');
+    if (!Array.isArray(readableColumns) || readableColumns.length === 0)
+      throw new Error('findInScope needs the list of readable columns.');
+    const readable = readableColumns.map((c) => ident(c, 'readable column')).join(', ');
+    const clause = scopeClause(scope, scopeColumns, 2);
+    const rows = await tx.$queryRawUnsafe<Record<string, unknown>[]>(
+      `select ${readable} from ${ident(table, 'table')} where "id" = $1${clause.sql ? ` and ${clause.sql}` : ''}`,
+      id,
+      ...clause.params,
+    );
+    return rows[0] ?? null;
   }
 
   protected async updateVersioned(
