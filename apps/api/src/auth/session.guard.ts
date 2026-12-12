@@ -7,7 +7,8 @@ import { AuthService } from './auth.service.js';
 import { cookieSettings, readCookie } from './session-cookie.js';
 
 /**
- * The session gate for `@SessionOnlyEndpoint()` routes: finds the live session from the cookie (idle
+ * The session check used by the global AuthzGuard for every session and PERM route (FS-18; before FS-18 it
+ * was a per-route guard). It finds the live session from the cookie (idle
  * and deactivated users are refused by the service), puts it on the request, and applies the forced
  * password change gate. It builds no authorization (FS-18).
  */

@@ -1,5 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import type { HealthResponse } from '@tdms/shared';
+import { Public } from './authz/perm.decorator.js';
 
 /**
  * PUBLIC: one of the two endpoints without a PERM id (CLAUDE.md, PLAN section 5; /ready is the
@@ -9,6 +10,7 @@ import type { HealthResponse } from '@tdms/shared';
 @Controller('health')
 export class HealthController {
   @Get()
+  @Public()
   get(): HealthResponse {
     return { status: 'ok' };
   }
