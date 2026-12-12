@@ -15,7 +15,9 @@ import { ErrorLogWriter, type ErrorLogEntry } from '../database/error-log.writer
 import { recordsErrorLog } from './all-exceptions.filter.js';
 import { configureApp } from './configure-app.js';
 import { captureStdout } from '../test-support/capture-stdout.js';
+import { Public } from '../authz/perm.decorator.js';
 
+@Public()
 @Controller('probe')
 class ProbeController {
   @Get('boom')

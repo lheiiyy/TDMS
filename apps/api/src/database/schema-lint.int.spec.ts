@@ -18,6 +18,7 @@ const MUT_TABLES = ['files', 'holidays', 'job_schedule', 'jobs', 'lookups', 'use
 const APPEND_ONLY_TABLES = [
   'audit_log',
   'record_history',
+  'role_permissions',
   'settings',
   'settings_bundle_members',
   'settings_bundles',
@@ -30,6 +31,7 @@ const INSERT_GUARDS: Record<string, string> = {
 /** User-reference columns that got their foreign key to users in FS-14 migration 0007. */
 const RESOLVED_FK = [
   'audit_log.user_id',
+  'role_permissions.created_by',
   'sessions.user_id',
   'users.created_by',
   'users.updated_by',

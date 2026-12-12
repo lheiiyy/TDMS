@@ -1,4 +1,5 @@
 import { Controller, Get, Res } from '@nestjs/common';
+import { Public } from './authz/perm.decorator.js';
 import { ReadinessService } from './readiness.service.js';
 
 /**
@@ -12,6 +13,7 @@ export class ReadyController {
   constructor(private readonly readiness: ReadinessService) {}
 
   @Get()
+  @Public()
   async get(
     @Res({ passthrough: true }) res: { status: (code: number) => unknown },
   ): Promise<{ status: 'ready' | 'not_ready' }> {

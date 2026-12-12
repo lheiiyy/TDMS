@@ -144,7 +144,7 @@ Resolved 2026-10-17 (D072): §7.10 "one row per changed field" applies to histor
 
 - **Purpose:** the single server-side permission matrix (D023).
 - **Fields:** role_code, permission_code (PERM-nnn), scope_kind (all / brand / assigned stores / own), decision (allow/deny), effective_from, supersedes_id.
-- **PK / FK:** PK id; FK role_code. **History:** V + audit. **Owner:** PermissionService; **who may edit: undecided (gate G-06)**. **Deact/Delete:** X. **Version:** insert-only.
+- **PK / FK:** PK id; FK role_code. **History:** V + audit. **Owner:** PermissionService; **who may edit: Admin only (D094), with an audit row and a last-Admin guard**. **Deact/Delete:** X. **Version:** insert-only. FS-18 (migration `0008`) creates the table with the fields above plus `created_at` and `created_by`; `scope_kind` is one of all, brand, stores, own and `supersedes_id` is a foreign key to the same table.
 
 ### ENT-027 user_brands — `UBR-` — MUT
 

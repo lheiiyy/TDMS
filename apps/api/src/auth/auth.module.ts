@@ -4,6 +4,7 @@ import { SettingsModule } from '../settings/settings.module.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { Argon2idHasher, PasswordHasher } from './password-hasher.js';
+import { SessionGuard } from './session.guard.js';
 import { SessionsRepository } from './sessions.repository.js';
 import { UsersRepository } from './users.repository.js';
 
@@ -15,7 +16,8 @@ import { UsersRepository } from './users.repository.js';
     UsersRepository,
     SessionsRepository,
     AuthService,
+    SessionGuard,
   ],
-  exports: [AuthService, PasswordHasher, UsersRepository],
+  exports: [AuthService, SessionGuard, PasswordHasher, UsersRepository],
 })
 export class AuthModule {}

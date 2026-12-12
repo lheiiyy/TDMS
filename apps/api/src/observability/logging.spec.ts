@@ -5,7 +5,9 @@ import type { INestApplication } from '@nestjs/common';
 import { AppModule } from '../app.module.js';
 import { configureApp } from './configure-app.js';
 import { captureStdout } from '../test-support/capture-stdout.js';
+import { Public } from '../authz/perm.decorator.js';
 
+@Public()
 @Controller('probe')
 class ProbeController {
   @Get('boom')

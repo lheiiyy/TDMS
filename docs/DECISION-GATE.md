@@ -98,6 +98,7 @@ Checked against: Handover (D1–D68, §3, §9, §10, §11), Plan Audit, and the 
 - Why: it is the access model; unclear cells would become accidental permissions.
 - Affects: all modules; Admin; Calendar, CAPAR, TL.
 - Decision: (a) editor, (b) a Y/N for each `?`, (c) Admin's promote right.
+- **ANSWERED by Leo on 2026-12-12 (D094):** (a) System Admin edits the role-permission matrix, with an audit row and a last-Admin guard; (b) every `?` cell is DENY until a later decision; (c) "Supervisor or higher" includes System Admin, following the Roles spec, since Admin keeps its approval rights.
 - Recommended: (a) Admin edits with audit and a last-admin guard; (b) deny until decided (this is how I will implement); (c) follow the Roles spec for Admin, since Admin keeps its approval rights.
 - If different: wrong default grants access that was never approved.
 

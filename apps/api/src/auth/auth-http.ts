@@ -8,6 +8,8 @@ export interface AuthRequest {
   method?: string;
   headers: Record<string, string | string[] | undefined>;
   authSession?: CurrentSession;
+  /** Set by the AuthzGuard on a PERM route: the scope kind the matrix allows (FS-18). */
+  authScopeKind?: 'all' | 'brand' | 'stores' | 'own';
 }
 
 export interface AuthResponse {

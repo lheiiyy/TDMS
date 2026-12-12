@@ -4,6 +4,10 @@ The SQL files here are the single schema source (PLAN section 3). Prisma is only
 
 FS-03 shipped the tool; the tables arrive from FS-08 on, each slice with Leo's schema OK. `0001_audit_and_error_log` (FS-08 PR 1) creates `audit_log` (append-only, enforced by a trigger) and `error_log`; `0002_history_tables` (FS-08 PR 2) creates `status_history` and `record_history`, append-only the same way; `0003_settings_lookups_holidays` (PR 3) creates `settings` (insert-only), `lookups` and `holidays`; `0004_files_jobs` (PR 4) creates `files` (MUT), `jobs` and `job_schedule`; `0005_id_counters` (FS-09 PR 1) creates `id_counters` (SYS), the ID allocator's counters; `0006_settings_bundles` (FS-12 PR 1) creates `settings_bundles` (VER) and `settings_bundle_members` (APP), both insert-only, and extends the `id_counters` CHECK with `SBV` and `SBM`.; `0007_auth` (FS-14 PR 1) creates `roles` (seed), `users` (MUT) and `sessions`, and gives `audit_log.user_id` its foreign key.
 
+## Notes on `0008_role_permissions`
+
+FS-18 T2 (schema OK: Leo, issue #156, L4) creates `role_permissions` (ENT-026, insert-only: update, delete and truncate are refused by triggers). Columns: `id` (`RPM-nnnnnn`), `role_code` (key to `roles`), `permission_code` (`PERM-nnn`), `scope_kind` (all, brand, stores, own), `decision` (allow, deny), `effective_from`, `supersedes_id` (key to the same table), `created_at`, `created_by`. One row per role, PERM id and `effective_from`. No row means deny. The matrix rows come from the FS-18 seed (development, test and staging only); the production load path is decided later (plan L5). The `down` file removes the table and the trigger function; the `id_counters` row for RPM stays.
+
 ## Notes on `0007_auth`
 
 - DATA-MODEL ENT-024, ENT-025 and ENT-030. Schema OK: Leo, issue #103 (plan decision 2 of `docs/plan-fs-14.md`).

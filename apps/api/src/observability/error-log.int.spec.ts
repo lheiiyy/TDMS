@@ -7,9 +7,11 @@ import { AppModule } from '../app.module.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { setUpTestDatabase, type TestDatabase } from '../test-support/test-database.js';
 import { configureApp } from './configure-app.js';
+import { Public } from '../authz/perm.decorator.js';
 
 const SEEDS = ['P@ssw0rd-seed', 'tok-seed', '09171234567', 'query-seed', 'Juan Luna'];
 
+@Public()
 @Controller('probe')
 class ProbeController {
   @Post('invalid')
