@@ -109,7 +109,7 @@ Rule for Admin edits: D021 lets A edit/delete business data as a correction with
 | **Delegation** | own; A all | S M Sr (request) | requester cancels; ends early: requester, M (S's), A (any) | n/a | M (S), Sr (S, M), A (Sr) | n/a | n/a | n/a | n/a | n/a | n/a |
 | **Notifications / digest** | own, all roles | system | own read state | n/a | n/a | n/a | n/a | n/a | n/a | A (digest time, if decided) | n/a |
 | **Configuration** (settings, lookups, holidays) | M Sr A (view); S `?` | A | A | n/a | n/a | n/a | n/a | n/a | n/a | A | n/a |
-| **Permission matrix** | A; Sr `?` | n/a | editor `?` (AMB-01); recommended A | n/a | n/a | n/a | n/a | n/a | n/a | editor `?` (AMB-01) | n/a |
+| **Permission matrix** | A | n/a | A only (D094 a) | n/a | n/a | n/a | n/a | n/a | n/a | A only (D094 a) | n/a |
 | **Audit log** | Sr A | system | nobody | nobody | n/a | n/a | n/a | n/a | n/a | n/a | A (archive) |
 | **Recycle bin / data correction** | A | n/a | n/a | A (purge, audited) | n/a | n/a | n/a | n/a | A | n/a | A |
 | **Files (Drive)** | by category/role, checked on every request | via the owning record's create right | n/a | A | n/a | n/a | n/a | n/a | A | n/a | n/a |
@@ -158,8 +158,8 @@ One shared authorization service (not per-module copies) must provide:
 
 | ID | Ambiguity | Recommended decision | Blocks |
 | --- | --- | --- | --- |
-| AMB-01 | Who may edit the permission matrix (§7.4 says "in Configuration") | A only, with reason, audit and last-Admin guard | 1D authorization slice |
-| AMB-02 | Does D031 "Supervisor or higher" include System Admin; may Admin certify/promote TLs | Follow the Roles spec for Admin (no promote) unless Leo says otherwise | PERM-034, TL slice |
+| AMB-01 | Who may edit the permission matrix (§7.4 says "in Configuration") | A only, with reason, audit and last-Admin guard | RESOLVED by D094 (a), 2026-12-12 |
+| AMB-02 | Does D031 "Supervisor or higher" include System Admin; may Admin certify/promote TLs | Follow the Roles spec for Admin (no promote) unless Leo says otherwise | RESOLVED by D094 (c), 2026-12-12: \"higher\" includes Admin |
 | AMB-03 | Admin access to trainee monitoring and EXECom (D037 excludes SH/AM explicitly; Admin silent) — matrix shows Admin view as allowed (§3 scope "All"; D002 TDD roles) | Confirm | none (view only) |
 | AMB-04 | Who creates/edits a single employee (D025 says "TDD maintains" but names no role) | S M Sr A | 1F single-employee screens (HR import by A unaffected) |
 | AMB-05 | May officers schedule a CAPAR verification (CON-05) | Yes, assigned officer (follows D061/D062) | CAPAR slice |
@@ -178,11 +178,11 @@ One shared authorization service (not per-module copies) must provide:
 ## 12. Remaining blockers
 
 - **Before Phase 0 (repo bootstrap):** none from authorization.
-- **Before the authorization slice (1D):** **AMB-01** (matrix editor) and **AMB-02** (Admin and "higher") — gate item G-06. All other `?` cells are safe because they default to deny.
+- **Before the authorization slice (1D):** none. **AMB-01** and **AMB-02** (gate item G-06) were answered by D094 on 2026-12-12. All other `?` cells are DENY until a later decision (D094 b).
 - **Before the named module slice:** AMB-15 (1E deactivation), AMB-04 (1F single-employee edit), AMB-05 (CAPAR), AMB-06 and AMB-12 (Trainee/Import), AMB-08, 09 (KPI), AMB-10 (Month close), AMB-13 (LMS), AMB-14 (Delegation).
 - **Not blockers:** AMB-03, AMB-07, AMB-11, AMB-16.
 
-**AUTHORIZATION BLOCKERS FOR PHASE 0: NO. FOR THE AUTHORIZATION SLICE: YES (AMB-01, AMB-02).**
+**AUTHORIZATION BLOCKERS FOR PHASE 0: NO. FOR THE AUTHORIZATION SLICE: NO (AMB-01, AMB-02 resolved by D094).**
 
 ## Appendix A. Capability codes (`permission_code`)
 
@@ -209,7 +209,7 @@ Fine-grained codes used by `role_permissions`. The §8 matrix is the module view
 | PERM-031 | Certify, extend, close | Y | Y | Y | Y | ? | — | — | **D067** (no approval) |
 | PERM-032 | Record quit | Y | Y | Y | Y | ? | — | — | D068 |
 | PERM-033 | Return TL to Probationary | — | Y | Y | Y | ? | — | — | §5.7 step 4 |
-| PERM-034 | Promote | — | Y | Y | Y | ? | — | — | **D031** ("Supervisor or higher": does "higher" include Admin? ISS-P0-06) |
+| PERM-034 | Promote | — | Y | Y | Y | Y | — | — | **D031**, D094 (c): "Supervisor or higher" includes System Admin |
 | PERM-035 | Uniform transactions | Y | Y | Y | Y | ? | — | — | INFERRED |
 | **Trainees / EXECom** | | | | | | | | | |
 | PERM-040 | View trainee monitoring, EXECom | Y | Y | Y | Y | Y† (AMB-03) | **—** | **—** | D037, RULE-009 |
@@ -256,5 +256,5 @@ Fine-grained codes used by `role_permissions`. The §8 matrix is the module view
 | PERM-115 | Request deactivation of employee/store/TDD user | ? | ? | ? | ? | Y | — | — | E-03: "Admin-approved request"; requester role undefined. The request is an `approval_requests` row (kind EMPLOYEE_DEACTIVATION, D072); store and TDD user deactivation have no approval path stated (WF-011, WF-012) |
 | PERM-116 | Reassign/close items from a deactivation | — | Y | Y | Y | ? | — | — | D042 ("supervisor queue") |
 | PERM-117 | Set FLAG-001 (EXECom officer) | — | — | — | — | Y | — | — | D037 |
-| PERM-118 | Edit the permission matrix | ? | ? | ? | ? | ? | — | — | §7.4 "edited in Configuration"; **editor undefined** |
+| PERM-118 | Edit the permission matrix | — | — | — | — | Y | — | — | §7.4 "edited in Configuration"; D094 (a): Admin only, with audit row and last-Admin guard |
 | PERM-130 | Open/download a stored file | by category/role rule, checked per request | | | | | | | D027 |
