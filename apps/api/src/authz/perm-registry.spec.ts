@@ -1,0 +1,122 @@
+import 'reflect-metadata';
+import { Controller, Get, Post, RequestMethod } from '@nestjs/common';
+import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants.js';
+import { DiscoveryModule, DiscoveryService } from '@nestjs/core';
+import { Test } from '@nestjs/testing';
+import { permissionMatrix } from '@tdms/shared';
+import { AUTH_ENDPOINT_KEY, type AuthEndpointMeta } from '../auth/auth-endpoint-meta.js';
+import { AppModule } from '../app.module.js';
+import { Perm, Public } from './perm.decorator.js';
+
+/** The only public endpoints (CLAUDE.md, Layers; no other public endpoint without Leo's OK). */
+const PUBLIC_ROUTES = ['GET /health', 'GET /ready', 'POST /api/v1/auth/sign-in'];
+/** Session required, any role, no PERM id: the pre-authorization methods of API-CONTRACT section 5 (plan L3). */
+const SESSION_ONLY_ROUTES = [
+  'POST /api/v1/auth/sign-out',
+  'GET /api/v1/auth/me',
+  'POST /api/v1/auth/change-password',
+];
+
+interface Route {
+  key: string;
+  meta: AuthEndpointMeta | undefined;
+}
+
+const join = (a: string, b: string): string =>
+  '/' +
+  [a, b]
+    .map((p) => p.replace(/^\/+|\/+$/g, ''))
+    .filter(Boolean)
+    .join('/');
+
+/** Every route of the given controller classes with its marker (method marker wins over the class marker). */
+function routesOf(controllers: readonly (new (...args: never[]) => object)[]): Route[] {
+  const routes: Route[] = [];
+  for (const cls of controllers) {
+    const base = (Reflect.getMetadata(PATH_METADATA, cls) as string | undefined) ?? '/';
+    const proto = cls.prototype as Record<string, unknown>;
+    for (const name of Object.getOwnPropertyNames(proto)) {
+      const handler = proto[name];
+      if (typeof handler !== 'function') continue;
+      const verb = Reflect.getMetadata(METHOD_METADATA, handler) as RequestMethod | undefined;
+      if (verb === undefined) continue;
+      const path = (Reflect.getMetadata(PATH_METADATA, handler) as string | undefined) ?? '/';
+      const meta = (Reflect.getMetadata(AUTH_ENDPOINT_KEY, handler) ??
+        Reflect.getMetadata(AUTH_ENDPOINT_KEY, cls)) as AuthEndpointMeta | undefined;
+      routes.push({ key: `${RequestMethod[verb]} ${join(base, path)}`, meta });
+    }
+  }
+  return routes;
+}
+
+/** The rule of FS-18 request item 3. Returns one message per violation. */
+function violations(routes: readonly Route[]): string[] {
+  const out: string[] = [];
+  const keys = routes.map((r) => r.key);
+  for (const k of [...PUBLIC_ROUTES, ...SESSION_ONLY_ROUTES])
+    if (!keys.includes(k)) out.push(`listed route does not exist: ${k}`);
+  for (const r of routes) {
+    if (!r.meta) out.push(`no marker (PERM id) on ${r.key}`);
+    else if (r.meta.kind === 'public' && !PUBLIC_ROUTES.includes(r.key))
+      out.push(`public route not on the allowed list: ${r.key}`);
+    else if (r.meta.kind === 'session' && !SESSION_ONLY_ROUTES.includes(r.key))
+      out.push(`session-only route not on the allowed list: ${r.key}`);
+    else if (r.meta.kind === 'perm' && !permissionMatrix.isPermId(r.meta.perm ?? ''))
+      out.push(`unknown PERM id on ${r.key}: ${String(r.meta.perm)}`);
+    if (r.meta?.kind !== 'public' && PUBLIC_ROUTES.includes(r.key))
+      out.push(`${r.key} must be public`);
+    if (r.meta?.kind !== 'session' && SESSION_ONLY_ROUTES.includes(r.key))
+      out.push(`${r.key} must be session-only`);
+  }
+  return out;
+}
+
+describe('PERM registry (FS-18 request item 3)', () => {
+  it('every controller endpoint of the app carries a PERM id, or is one of the listed exceptions', async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule, DiscoveryModule],
+    }).compile();
+    const controllers = moduleRef
+      .get(DiscoveryService)
+      .getControllers()
+      .map((w) => w.metatype)
+      .filter((m): m is new (...args: never[]) => object => typeof m === 'function');
+    const routes = routesOf(controllers);
+    expect(routes.length).toBeGreaterThanOrEqual(6);
+    expect(violations(routes)).toEqual([]);
+    await moduleRef.close();
+  });
+
+  it('fails on a route with no PERM id (fixture)', () => {
+    @Controller('fixture')
+    class Unmarked {
+      @Get('x')
+      x(): void {}
+    }
+    expect(violations(routesOf([Unmarked]))).toContain('no marker (PERM id) on GET /fixture/x');
+  });
+
+  it('fails on an extra public route (fixture)', () => {
+    @Controller('fixture')
+    class ExtraPublic {
+      @Get('open')
+      @Public()
+      open(): void {}
+    }
+    expect(violations(routesOf([ExtraPublic]))).toContain(
+      'public route not on the allowed list: GET /fixture/open',
+    );
+  });
+
+  it('passes a marked route and refuses an unknown PERM id at load time', () => {
+    @Controller('fixture')
+    class Marked {
+      @Post('y')
+      @Perm('PERM-010')
+      y(): void {}
+    }
+    const found = violations(routesOf([Marked])).filter((v) => v.includes('/fixture/'));
+    expect(found).toEqual([]);
+    expect(() => Perm('PERM-999' as never)).toThrow(/Unknown PERM id/);
+  });
+});
