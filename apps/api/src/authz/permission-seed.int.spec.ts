@@ -14,7 +14,9 @@ describe('role_permissions and the permission seed (integration, real PostgreSQL
   const seed = () => permissionMatrixSeed(new IdService(new IdCounterRepository()));
   const count = async () =>
     Number(
-      (await db.prisma.$queryRawUnsafe<{ n: bigint }[]>(`select count(*) n from role_permissions`))[0]!.n,
+      (
+        await db.prisma.$queryRawUnsafe<{ n: bigint }[]>(`select count(*) n from role_permissions`)
+      )[0]!.n,
     );
 
   beforeAll(async () => {
@@ -47,11 +49,15 @@ describe('role_permissions and the permission seed (integration, real PostgreSQL
   });
 
   it('is insert-only: update, delete and truncate are refused', async () => {
-    await expect(db.prisma.$executeRawUnsafe(`update role_permissions set decision = 'allow'`)).rejects.toThrow(
+    await expect(
+      db.prisma.$executeRawUnsafe(`update role_permissions set decision = 'allow'`),
+    ).rejects.toThrow(/insert-only/);
+    await expect(db.prisma.$executeRawUnsafe(`delete from role_permissions`)).rejects.toThrow(
       /insert-only/,
     );
-    await expect(db.prisma.$executeRawUnsafe(`delete from role_permissions`)).rejects.toThrow(/insert-only/);
-    await expect(db.prisma.$executeRawUnsafe(`truncate role_permissions`)).rejects.toThrow(/insert-only/);
+    await expect(db.prisma.$executeRawUnsafe(`truncate role_permissions`)).rejects.toThrow(
+      /insert-only/,
+    );
   });
 
   it('refuses an unknown role, a bad PERM code and a bad scope kind', async () => {

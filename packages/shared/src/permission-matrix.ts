@@ -79,7 +79,11 @@ export type PermId = (typeof PERM_IDS)[number];
 const A = { decision: 'allow', scopeKind: 'all' } as const;
 const O = { decision: 'allow', scopeKind: 'own' } as const;
 const D = { decision: 'deny', scopeKind: 'all' } as const;
-const q = (cell: string, slice: string): MatrixCell => ({ decision: 'deny', scopeKind: 'all', refine: { cell, slice } });
+const q = (cell: string, slice: string): MatrixCell => ({
+  decision: 'deny',
+  scopeKind: 'all',
+  refine: { cell, slice },
+});
 
 type Row = readonly [MatrixCell, MatrixCell, MatrixCell, MatrixCell, MatrixCell];
 
@@ -132,7 +136,13 @@ export const PERMISSION_MATRIX: Readonly<Record<PermId, Row>> = {
   // Submit import for verification
   'PERM-044': [A, A, A, A, D],
   // Verify / commit / reject import
-  'PERM-045': [q('FLAG-001 only', 'FS-22'), q('FLAG-001 only', 'FS-22'), q('FLAG-001 only', 'FS-22'), q('FLAG-001 only', 'FS-22'), q('FLAG-001 only', 'FS-22')],
+  'PERM-045': [
+    q('FLAG-001 only', 'FS-22'),
+    q('FLAG-001 only', 'FS-22'),
+    q('FLAG-001 only', 'FS-22'),
+    q('FLAG-001 only', 'FS-22'),
+    q('FLAG-001 only', 'FS-22'),
+  ],
   // Pass a trainee below the mark / correct a final status
   'PERM-046': [D, D, D, D, D],
   // Record proficiency / cross-training
@@ -178,9 +188,21 @@ export const PERMISSION_MATRIX: Readonly<Record<PermId, Row>> = {
   // Request delegation
   'PERM-101': [D, A, A, A, D],
   // Approve delegation
-  'PERM-102': [D, D, q('Y (S requests)', 'FS-19/FS-20'), q('Y (S, M)', 'FS-19/FS-20'), q('Y (Sr)', 'FS-19/FS-20')],
+  'PERM-102': [
+    D,
+    D,
+    q('Y (S requests)', 'FS-19/FS-20'),
+    q('Y (S, M)', 'FS-19/FS-20'),
+    q('Y (Sr)', 'FS-19/FS-20'),
+  ],
   // End delegation early
-  'PERM-103': [D, q('requester', 'FS-19/FS-20'), q('requester, M', 'FS-19/FS-20'), q('requester', 'FS-19/FS-20'), A],
+  'PERM-103': [
+    D,
+    q('requester', 'FS-19/FS-20'),
+    q('requester, M', 'FS-19/FS-20'),
+    q('requester', 'FS-19/FS-20'),
+    A,
+  ],
   // Create/edit users, roles, brands
   'PERM-110': [D, D, D, D, A],
   // Temporary password, clear cooldown
@@ -200,7 +222,13 @@ export const PERMISSION_MATRIX: Readonly<Record<PermId, Row>> = {
   // Edit the permission matrix
   'PERM-118': [D, D, D, D, A],
   // Open/download a stored file
-  'PERM-130': [q('by category/role rule, checked per request', 'FS-25'), q('', 'FS-25'), q('', 'FS-25'), q('', 'FS-25'), q('', 'FS-25')],
+  'PERM-130': [
+    q('by category/role rule, checked per request', 'FS-25'),
+    q('', 'FS-25'),
+    q('', 'FS-25'),
+    q('', 'FS-25'),
+    q('', 'FS-25'),
+  ],
 };
 
 /**
@@ -209,7 +237,10 @@ export const PERMISSION_MATRIX: Readonly<Record<PermId, Row>> = {
  * `Own` allows with scope own; every other token (`—`, `?`, `Asg`, `Asg/Own`, `Y (edit)`, `FLAG-001 only`,
  * `requester`, `Y (S requests)`, a text rule) denies.
  */
-export function mapCell(perm: string, token: string): { decision: PermDecision; scopeKind: PermScopeKind } {
+export function mapCell(
+  perm: string,
+  token: string,
+): { decision: PermDecision; scopeKind: PermScopeKind } {
   const t = token.replace(/\s*\(AMB-03\)$/, '').trim();
   if (['Y', 'Y (logged)', 'Y†', 'Y (reason)', 'V/E'].includes(t))
     return { decision: 'allow', scopeKind: 'all' };

@@ -46,7 +46,8 @@ describe('permission matrix data agrees with PERMISSIONS.md Appendix A', () => {
   it('every question-mark cell of the document is deny in the data (D094 b)', () => {
     for (const [perm, cells] of rows)
       matrix.MATRIX_ROLES.forEach((role, i) => {
-        if (cells[i] === '?') expect(matrix.matrixCell(perm as matrix.PermId, role).decision).toBe('deny');
+        if (cells[i] === '?')
+          expect(matrix.matrixCell(perm as matrix.PermId, role).decision).toBe('deny');
       });
   });
 });
