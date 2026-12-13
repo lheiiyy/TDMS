@@ -57,7 +57,7 @@ Request items to tasks (D083, N = 6): item 1 -> T3, T4, T5; item 2 -> T5; item 3
 
 Risk: high
 CI required: yes
-Files in scope: apps/api/src/master-data/, apps/api/src/app.module.ts, apps/api/src/authz/, apps/api/src/database/, apps/api/src/test-support/, apps/api/prisma/, packages/shared/src/, db/migrations/, tools/migrate.int.test.mjs, docs/patterns/, docs/DATA-MODEL.md, docs/PROJECT-STATE.md, docs/CHANGELOG.md, docs/plan-fs-28.md
+Files in scope: apps/api/src/master-data/, apps/api/src/app.module.ts, apps/api/src/authz/, apps/api/src/database/, apps/api/src/test-support/, apps/api/prisma/, packages/shared/src/, db/migrations/, tools/migrate.int.test.mjs, docs/patterns/, docs/DATA-MODEL.md, docs/PROJECT-STATE.md, docs/CHANGELOG.md, docs/plan-fs-28.md, apps/api/src/observability/all-exceptions.filter.ts (one line, approved 2026-12-13)
 
 Commits: `FS-28 T1: ...` to `FS-28 T6: ...`; the plan commit is `FS-28 Plan: fs-28 (awaiting approval)`.
 
@@ -76,4 +76,12 @@ Commits: `FS-28 T1: ...` to `FS-28 T6: ...`; the plan commit is `FS-28 Plan: fs-
 
 Checklist for Leo: reply `APPROVED` and state any L1 to L5 option you change (default: the recommended ones); at the end, tap Merge yourself after the Opus verdict and the proxy audit `PASS`.
 
-AWAITING APPROVAL
+APPROVED by lheiiyy on 2026-12-12 (L1 to L5 as in the approval comment; L3 alternative: no DELETE endpoint, deactivate only, delete deferred to FS-24)
+
+## Status
+
+Built T1 to T6 on `claude/fs-28`, PR #159. Decisions: L1 migration 0009_brands; L2 writes PERM-061, the two GETs `@SessionOnly`; L3 no DELETE endpoint; L4 temporary `BrandReferenceCheck` port; L5 field rules as recommended.
+
+Approved widening of the Files in scope (Leo, 2026-12-13, CONTINUE on issue #158): one line `NOT_FOUND: 404` in `ENVELOPE_STATUS` of `apps/api/src/observability/all-exceptions.filter.ts`, with one HTTP test (unknown brand id gives 404 NOT_FOUND in the envelope). Only that code was added; `NOT_IN_SCOPE` is a follow-up.
+
+Tests: `npm run test:db` (local Postgres 16): 34 suites, 642 tests passed. `npm test`: passed.
