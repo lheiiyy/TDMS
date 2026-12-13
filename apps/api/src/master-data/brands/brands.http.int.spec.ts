@@ -369,6 +369,13 @@ describe('Brands HTTP API (integration, real PostgreSQL)', () => {
       ).toBe(1);
     });
 
+    it('an unknown brand id gives NOT_FOUND 404 in the envelope', async () => {
+      const r = await call('GET', '/api/v1/brands/BRD-9999', { role: 'admin' });
+      expect(r.status).toBe(404);
+      expect(r.body.ok).toBe(false);
+      expect(r.body.error.code).toBe('NOT_FOUND');
+    });
+
     it('there is no delete route', async () => {
       const r = await call('DELETE', '/api/v1/brands/BRD-0001', { role: 'admin' });
       expect(r.status).toBe(404);
