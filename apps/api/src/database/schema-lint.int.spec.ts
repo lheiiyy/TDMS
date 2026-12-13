@@ -13,7 +13,16 @@ const KEYED_TABLES: Record<string, string> = { id_counters: 'prefix,year', roles
 /** Counter table: UPDATE may only raise last_value; DELETE and TRUNCATE are rejected (migration 0005). */
 const COUNTER_TABLES = ['id_counters'];
 /** Tables that carry row_version: the MUT profile (DATA-MODEL §1.1) plus `jobs`, which is APP-like (plan FS-08) but versioned. */
-const MUT_TABLES = ['brands', 'files', 'holidays', 'job_schedule', 'jobs', 'lookups', 'users'];
+const MUT_TABLES = [
+  'brands',
+  'files',
+  'holidays',
+  'job_schedule',
+  'jobs',
+  'lookups',
+  'regions',
+  'users',
+];
 /** Append-only tables: UPDATE, DELETE and TRUNCATE are rejected by a trigger. */
 const APPEND_ONLY_TABLES = [
   'audit_log',
@@ -33,11 +42,13 @@ const INSERT_GUARDS: Record<string, string> = {
  * (FS-28 migration 0009: brand code is permanent, ENT-010). They are not append-only.
  */
 const GUARDED_TABLES: Record<string, string> = { brands: 'brands_code_permanent' };
-/** User-reference columns that have their foreign key to users (FS-14 migration 0007, FS-18 0008, FS-28 0009). */
+/** User-reference columns that have their foreign key to users (FS-14 migration 0007, FS-18 0008, FS-28 0009, FS-29 0011 to 0014). */
 const RESOLVED_FK = [
   'audit_log.user_id',
   'brands.created_by',
   'brands.updated_by',
+  'regions.created_by',
+  'regions.updated_by',
   'role_permissions.created_by',
   'sessions.user_id',
   'users.created_by',

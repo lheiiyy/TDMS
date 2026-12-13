@@ -5,6 +5,13 @@ import { BrandReferenceCheck, NotReferencedCheck } from './brands/brand-referenc
 import { BrandsController } from './brands/brands.controller.js';
 import { BrandsRepository } from './brands/brands.repository.js';
 import { BrandsService } from './brands/brands.service.js';
+import {
+  RegionNotReferencedCheck,
+  RegionReferenceCheck,
+} from './regions/region-reference-check.port.js';
+import { RegionsController } from './regions/regions.controller.js';
+import { RegionsRepository } from './regions/regions.repository.js';
+import { RegionsService } from './regions/regions.service.js';
 
 /**
  * Master data (FS-28 brands; FS-29 adds regions, locations, positions, stations and programs in the same
@@ -12,13 +19,17 @@ import { BrandsService } from './brands/brands.service.js';
  */
 @Module({
   imports: [DatabaseModule, SettingsModule],
-  controllers: [BrandsController],
+  controllers: [BrandsController, RegionsController],
   providers: [
     BrandsRepository,
     BrandsService,
     // Temporary until the first module that references a brand (plan L4); FS-24 delete uses it.
     { provide: BrandReferenceCheck, useClass: NotReferencedCheck },
+    // FS-29: the same shape per entity, on the shared master record repository and service.
+    RegionsRepository,
+    RegionsService,
+    { provide: RegionReferenceCheck, useClass: RegionNotReferencedCheck },
   ],
-  exports: [BrandsService, BrandReferenceCheck],
+  exports: [BrandsService, BrandReferenceCheck, RegionsService, RegionReferenceCheck],
 })
 export class MasterDataModule {}
