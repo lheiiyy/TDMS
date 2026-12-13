@@ -97,4 +97,17 @@ Files in scope: apps/api/src/master-data/, apps/api/src/app.module.ts, apps/api/
 
 Checklist for Leo: reply `APPROVED` and state any S1 to S9 option you change (default: the recommended ones); after PR 1 is reviewed, tap Merge yourself (Opus verdict and proxy audit `PASS` first), then the loop starts PR 2.
 
-AWAITING APPROVAL
+APPROVED by lheiiyy on 2026-12-13
+
+## Status
+
+PR 1 built on `claude/fs-29` (T1 to T7), with the recommended options S1 to S9:
+
+- T1: shared rules (`trimName`, generic list query and transition, region, position, station and program schemas) in `packages/shared/src/master-data.ts`; migration `0010_brands_name_ci`; the brands repository makes one UPDATE (`BaseRepository.updateVersioned` gained the option `stampUpdatedAt`); `NOT_IN_SCOPE` maps to 403 in `ENVELOPE_STATUS` (S8) with one HTTP test (`apps/api/src/authz/not-in-scope-envelope.spec.ts`).
+- T2 to T5: regions, positions, stations and programs (migrations `0011` to `0014`), each with a repository, service, reference-check port and controller on the shared `master-record.repository.ts`, `master-record.service.ts` and `master-record.controller.ts`; reads `@SessionOnly`, writes PERM-061; the PERM registry test lists the new routes. ENT-019 keeps its DATA-MODEL table name `training_programs`; the API path is `/api/v1/programs`.
+- T6: `apps/api/src/master-data/master-data.conformance.int.spec.ts` over brands, regions, positions, stations and programs.
+- T7: DATA-MODEL notes, `db/migrations/README.md`, the pattern doc, PROJECT-STATE, CHANGELOG and this Status.
+
+PR 2 (`claude/fs-29-locations`, after Leo merges PR 1): locations (`0015_locations`, ENT-012) and the WF-011 skeleton (T8 to T11), with the locations descriptor added to the conformance test.
+
+Follow-ups: brand scope of positions and stations (S3, Leo defines the table); `training_type` lookup values before real use (FS-33 gate).

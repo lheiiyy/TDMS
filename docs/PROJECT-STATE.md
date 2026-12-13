@@ -8,6 +8,8 @@
 
 **Open follow-ups (one line each, with the owner):**
 
+- FS-29 PR 1 (issue #160): brand scope of positions and stations is not built (plan S3; DATA-MODEL defines no structure); owner Leo. No `training_type` lookup values are seeded; Admin adds them before real use (FS-33 gate); owner Leo. Locations (ENT-012) and the WF-011 skeleton are FS-29 PR 2.
+
 - FS-15 items 1 and 2 (Playwright browser install, e2e step with WebKit in CI, `.prettierignore` entries): done by FS-15-E2E (the `e2e` job in `ci.yml`; in review, PR #124, Leo taps Merge). Check name for branch protection: `e2e` (no setting changed). Render deploys `main` only after the checks pass, so `e2e` on `main` gates staging deploys.
 - e2e install hang (FS-15-E2E-FIX, issue #126, 2026-12-04, PR in review, Risk: high, Leo taps Merge): `apt-get` stalled twice in `npx playwright install --with-deps` (PR #124; `main` at 4749f91) until the 15-minute job limit. Both install steps now have `timeout-minutes: 8`, one retry of the install only (each attempt `timeout -k 10 180`, stalled apt stopped between attempts), and an apt fail-fast config (`Acquire::Retries 2`, 20 s timeouts). Normal install time: about 1 minute (measured value is in the PR result). The e2e checks are never retried.
 - WebKit finding (FS-15-E2E): WebKit does not expose the `Cookie` header on a request that `page.route` fulfils (no network). A local echo server (`apps/web/e2e/echo-server.mjs`, reached through an e2e-only Vite proxy) receives the `tdms_session` cookie and the `X-TDMS-CSRF` header in both Chromium and WebKit, so WebKit does send them. The mocked-request Cookie assertion therefore runs in Chromium only; both browsers assert cookie and CSRF through the echo server.
@@ -49,6 +51,7 @@
 | FS-17 | Next    | CD-01 answered by D093 (interim sender until FS-33); builds with a fake provider and an SMTP adapter |
 | FS-18 | In progress | PR #157 (issue #156), built, in review, Risk: high, Leo taps Merge |
 | FS-28 | In progress | PR #159 (issue #158), built, in review, Risk: high, Leo taps Merge |
+| FS-29 | In progress | PR 1 (issue #160): regions, positions, stations, programs, conformance test; built, in review, Risk: high, Leo taps Merge; PR 2 (locations, WF-011) after the merge |
 
 **Phase:** PH-0 Repository and environments. TDMS-0-001, 0-002 (tooling) and 0-003 merged. TDMS-0-004 (live shell), email configurability (CFG-107, ARC-13), the Windows deploy fix and the G-08 spelling are merged. Slice 0-005 (spikes S-06 and S-08) is done: results recorded 2026-10-15 in [spikes/S-06-S-08](spikes/S-06-S-08.md) and the test web app deployment archived. Slice 0-011 (spike S-09): **done 2026-10-19, T1 to T14 recorded** ([spikes/S-09](spikes/S-09.md)). Slice 0-006 (spikes S-01 and S-05): **S-01 done, S-05 Android done, iOS open** (results recorded 2026-10-15 in [spikes/S-01-S-05](spikes/S-01-S-05.md); the iPhone could not be used). The Apps Script projects (dev, test, live) and their Script Properties exist ([runbook](../archive/apps-script/runbooks/dev-environment.md)). Roadmap: [ROADMAP](ROADMAP.md) v1.0.
 **Milestone:** Baseline documentation set v0.1 delivered 2026-10-07; awaiting Leo's review.
