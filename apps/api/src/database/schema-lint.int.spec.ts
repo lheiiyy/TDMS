@@ -20,6 +20,7 @@ const MUT_TABLES = [
   'job_schedule',
   'jobs',
   'lookups',
+  'positions',
   'regions',
   'users',
 ];
@@ -47,6 +48,8 @@ const RESOLVED_FK = [
   'audit_log.user_id',
   'brands.created_by',
   'brands.updated_by',
+  'positions.created_by',
+  'positions.updated_by',
   'regions.created_by',
   'regions.updated_by',
   'role_permissions.created_by',

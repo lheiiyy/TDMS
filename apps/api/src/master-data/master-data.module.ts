@@ -6,6 +6,13 @@ import { BrandsController } from './brands/brands.controller.js';
 import { BrandsRepository } from './brands/brands.repository.js';
 import { BrandsService } from './brands/brands.service.js';
 import {
+  PositionNotReferencedCheck,
+  PositionReferenceCheck,
+} from './positions/position-reference-check.port.js';
+import { PositionsController } from './positions/positions.controller.js';
+import { PositionsRepository } from './positions/positions.repository.js';
+import { PositionsService } from './positions/positions.service.js';
+import {
   RegionNotReferencedCheck,
   RegionReferenceCheck,
 } from './regions/region-reference-check.port.js';
@@ -19,7 +26,7 @@ import { RegionsService } from './regions/regions.service.js';
  */
 @Module({
   imports: [DatabaseModule, SettingsModule],
-  controllers: [BrandsController, RegionsController],
+  controllers: [BrandsController, RegionsController, PositionsController],
   providers: [
     BrandsRepository,
     BrandsService,
@@ -29,7 +36,17 @@ import { RegionsService } from './regions/regions.service.js';
     RegionsRepository,
     RegionsService,
     { provide: RegionReferenceCheck, useClass: RegionNotReferencedCheck },
+    PositionsRepository,
+    PositionsService,
+    { provide: PositionReferenceCheck, useClass: PositionNotReferencedCheck },
   ],
-  exports: [BrandsService, BrandReferenceCheck, RegionsService, RegionReferenceCheck],
+  exports: [
+    BrandsService,
+    BrandReferenceCheck,
+    RegionsService,
+    RegionReferenceCheck,
+    PositionsService,
+    PositionReferenceCheck,
+  ],
 })
 export class MasterDataModule {}
