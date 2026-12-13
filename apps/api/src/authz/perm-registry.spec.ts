@@ -28,6 +28,8 @@ const SESSION_ONLY_ROUTES = [
   'GET /api/v1/positions/:id',
   'GET /api/v1/stations',
   'GET /api/v1/stations/:id',
+  'GET /api/v1/programs',
+  'GET /api/v1/programs/:id',
 ];
 /** FS-28: every brands write carries PERM-061 (API-CONTRACT section 8.4; plan L2). No delete route (plan L3). */
 const BRAND_WRITE_ROUTES = [
@@ -38,7 +40,7 @@ const BRAND_WRITE_ROUTES = [
 ];
 
 /** FS-29 (plan S5): the master data entities whose writes carry PERM-061 and whose reads are session-only. */
-const MASTER_ENTITIES = ['regions', 'positions', 'stations'];
+const MASTER_ENTITIES = ['regions', 'positions', 'stations', 'programs'];
 const writeRoutes = (e: string): string[] => [
   `POST /api/v1/${e}`,
   `PATCH /api/v1/${e}/:id`,

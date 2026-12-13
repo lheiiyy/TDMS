@@ -23,6 +23,7 @@ const MUT_TABLES = [
   'positions',
   'regions',
   'stations',
+  'training_programs',
   'users',
 ];
 /** Append-only tables: UPDATE, DELETE and TRUNCATE are rejected by a trigger. */
@@ -57,6 +58,8 @@ const RESOLVED_FK = [
   'sessions.user_id',
   'stations.created_by',
   'stations.updated_by',
+  'training_programs.created_by',
+  'training_programs.updated_by',
   'users.created_by',
   'users.updated_by',
 ];

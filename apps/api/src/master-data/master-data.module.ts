@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../database/database.module.js';
+import { LookupsModule } from '../lookups/lookups.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 import { BrandReferenceCheck, NotReferencedCheck } from './brands/brand-reference-check.port.js';
 import { BrandsController } from './brands/brands.controller.js';
@@ -12,6 +13,13 @@ import {
 import { PositionsController } from './positions/positions.controller.js';
 import { PositionsRepository } from './positions/positions.repository.js';
 import { PositionsService } from './positions/positions.service.js';
+import {
+  ProgramNotReferencedCheck,
+  ProgramReferenceCheck,
+} from './programs/program-reference-check.port.js';
+import { ProgramsController } from './programs/programs.controller.js';
+import { ProgramsRepository } from './programs/programs.repository.js';
+import { ProgramsService } from './programs/programs.service.js';
 import {
   RegionNotReferencedCheck,
   RegionReferenceCheck,
@@ -32,8 +40,14 @@ import { StationsService } from './stations/stations.service.js';
  * shape, see docs/patterns/master-data-api.md). The authorization guard is global (AppModule).
  */
 @Module({
-  imports: [DatabaseModule, SettingsModule],
-  controllers: [BrandsController, RegionsController, PositionsController, StationsController],
+  imports: [DatabaseModule, SettingsModule, LookupsModule],
+  controllers: [
+    BrandsController,
+    RegionsController,
+    PositionsController,
+    StationsController,
+    ProgramsController,
+  ],
   providers: [
     BrandsRepository,
     BrandsService,
@@ -49,6 +63,10 @@ import { StationsService } from './stations/stations.service.js';
     StationsRepository,
     StationsService,
     { provide: StationReferenceCheck, useClass: StationNotReferencedCheck },
+    // Programs check training_type against the active lookups (FS-11 LookupService; plan S1).
+    ProgramsRepository,
+    ProgramsService,
+    { provide: ProgramReferenceCheck, useClass: ProgramNotReferencedCheck },
   ],
   exports: [
     BrandsService,
@@ -59,6 +77,8 @@ import { StationsService } from './stations/stations.service.js';
     PositionReferenceCheck,
     StationsService,
     StationReferenceCheck,
+    ProgramsService,
+    ProgramReferenceCheck,
   ],
 })
 export class MasterDataModule {}
