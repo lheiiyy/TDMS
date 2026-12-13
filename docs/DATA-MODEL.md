@@ -221,6 +221,8 @@ to/user, template, record ref, sent_at, result (CAPAR PDF send date lives here a
 
 code (permanent), name, colour. History F. Owner MasterDataService. D; B if unreferenced. Optimistic.
 
+- **Schema note (FS-28 T1, migration `0009`; schema OK: Leo, issue #158, plan L1 and L5):** columns `id` (`BRD-nnnn`), `code`, `name`, `colour`, `status` (`active`, `inactive`; the active flag, as on `users`), `row_version`, `created_at`, `created_by`, `updated_at`, `updated_by` (keys to `users`); no `is_active` and no `legacy_ref` column. `code` is 2 to 10 capital letters or digits, unique without regard to case and permanent (a trigger refuses a change). `name` is 1 to 80 characters, unique among active brands. `colour` is `#RRGGBB` or empty (stored as null). Delete is not built in FS-28 (Leo, L3): brands are deactivated only; delete through the Recycle bin arrives with FS-24.
+
 ### ENT-011 regions — `REG-` — MUT
 
 name. Filter only, not an assignment (D005). F. D; B if unreferenced.

@@ -10,11 +10,24 @@ import { Perm, Public } from './perm.decorator.js';
 
 /** The only public endpoints (CLAUDE.md, Layers; no other public endpoint without Leo's OK). */
 const PUBLIC_ROUTES = ['GET /health', 'GET /ready', 'POST /api/v1/auth/sign-in'];
-/** Session required, any role, no PERM id: the pre-authorization methods of API-CONTRACT section 5 (plan L3). */
+/**
+ * Session required, any role, no PERM id: the pre-authorization methods of API-CONTRACT section 5 (FS-18
+ * plan L3), and the two master data reads of brands, which API-CONTRACT section 8.4 gives to every
+ * signed-in role ("view all"; Leo, FS-28 plan L2, these two routes only).
+ */
 const SESSION_ONLY_ROUTES = [
   'POST /api/v1/auth/sign-out',
   'GET /api/v1/auth/me',
   'POST /api/v1/auth/change-password',
+  'GET /api/v1/brands',
+  'GET /api/v1/brands/:id',
+];
+/** FS-28: every brands write carries PERM-061 (API-CONTRACT section 8.4; plan L2). No delete route (plan L3). */
+const BRAND_WRITE_ROUTES = [
+  'POST /api/v1/brands',
+  'PATCH /api/v1/brands/:id',
+  'POST /api/v1/brands/:id/deactivate',
+  'POST /api/v1/brands/:id/reactivate',
 ];
 
 interface Route {
@@ -82,8 +95,19 @@ describe('PERM registry (FS-18 request item 3)', () => {
       .map((w) => w.metatype)
       .filter((m): m is new (...args: never[]) => object => typeof m === 'function');
     const routes = routesOf(controllers);
-    expect(routes.length).toBeGreaterThanOrEqual(6);
+    expect(routes.length).toBeGreaterThanOrEqual(12);
     expect(violations(routes)).toEqual([]);
+    // FS-28: the brands routes are exactly the two session-only reads and the four PERM-061 writes.
+    const brands = routes.filter((r) => r.key.includes('/api/v1/brands'));
+    expect(brands.map((r) => r.key).sort()).toEqual(
+      ['GET /api/v1/brands', 'GET /api/v1/brands/:id', ...BRAND_WRITE_ROUTES].sort(),
+    );
+    for (const r of brands.filter((x) => BRAND_WRITE_ROUTES.includes(x.key)))
+      expect({ route: r.key, kind: r.meta?.kind, perm: r.meta?.perm }).toEqual({
+        route: r.key,
+        kind: 'perm',
+        perm: 'PERM-061',
+      });
     await moduleRef.close();
   });
 

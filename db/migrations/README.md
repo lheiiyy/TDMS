@@ -2,7 +2,16 @@
 
 The SQL files here are the single schema source (PLAN section 3). Prisma is only the query client: `apps/api/prisma/schema.prisma` is generated from a migrated database with `npm run db:pull -w apps/api` and is never used to change the schema.
 
-FS-03 shipped the tool; the tables arrive from FS-08 on, each slice with Leo's schema OK. `0001_audit_and_error_log` (FS-08 PR 1) creates `audit_log` (append-only, enforced by a trigger) and `error_log`; `0002_history_tables` (FS-08 PR 2) creates `status_history` and `record_history`, append-only the same way; `0003_settings_lookups_holidays` (PR 3) creates `settings` (insert-only), `lookups` and `holidays`; `0004_files_jobs` (PR 4) creates `files` (MUT), `jobs` and `job_schedule`; `0005_id_counters` (FS-09 PR 1) creates `id_counters` (SYS), the ID allocator's counters; `0006_settings_bundles` (FS-12 PR 1) creates `settings_bundles` (VER) and `settings_bundle_members` (APP), both insert-only, and extends the `id_counters` CHECK with `SBV` and `SBM`.; `0007_auth` (FS-14 PR 1) creates `roles` (seed), `users` (MUT) and `sessions`, and gives `audit_log.user_id` its foreign key.
+FS-03 shipped the tool; the tables arrive from FS-08 on, each slice with Leo's schema OK. `0001_audit_and_error_log` (FS-08 PR 1) creates `audit_log` (append-only, enforced by a trigger) and `error_log`; `0002_history_tables` (FS-08 PR 2) creates `status_history` and `record_history`, append-only the same way; `0003_settings_lookups_holidays` (PR 3) creates `settings` (insert-only), `lookups` and `holidays`; `0004_files_jobs` (PR 4) creates `files` (MUT), `jobs` and `job_schedule`; `0005_id_counters` (FS-09 PR 1) creates `id_counters` (SYS), the ID allocator's counters; `0006_settings_bundles` (FS-12 PR 1) creates `settings_bundles` (VER) and `settings_bundle_members` (APP), both insert-only, and extends the `id_counters` CHECK with `SBV` and `SBM`.; `0007_auth` (FS-14 PR 1) creates `roles` (seed), `users` (MUT) and `sessions`, and gives `audit_log.user_id` its foreign key; `0008_role_permissions` (FS-18 T2) creates `role_permissions` (insert-only); `0009_brands` (FS-28 T1) creates `brands` (MUT).
+
+## Notes on `0009_brands`
+
+- DATA-MODEL ENT-010. Schema OK: Leo, issue #158 (plan L1 of `docs/plan-fs-28.md`, recommended option). The `id_counters` CHECK already lists `BRD` (0005, no year part), so it is not changed.
+- Columns: `id` (`BRD-nnnn`), `code`, `name`, `colour`, `status` (`active`, `inactive`), `row_version`, `created_at`, `created_by`, `updated_at`, `updated_by`. No other column. `status` carries the active flag, as `users.status` does (0007); there is no `is_active` and no `legacy_ref` column.
+- Field rules (plan L5): `code` 2 to 10 capital letters or digits (`brands_code_format`), unique without regard to case (`brands_code_unique` on `lower(code)`); `name` 1 to 80 characters and not blank, unique among active brands (partial index `brands_name_active_unique`); `colour` `#RRGGBB` or null (no colour).
+- `code` is permanent: the BEFORE UPDATE row trigger `brands_code_permanent` refuses any change of it. The schema lint lists `brands` as a guarded table (a mutable table with a named row guard; not append-only).
+- `created_by` and `updated_by` have their foreign key to `users`.
+- `down` drops the table and the trigger function; the `BRD` counter row in `id_counters` stays.
 
 ## Notes on `0008_role_permissions`
 
