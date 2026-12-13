@@ -19,6 +19,13 @@ import {
 import { RegionsController } from './regions/regions.controller.js';
 import { RegionsRepository } from './regions/regions.repository.js';
 import { RegionsService } from './regions/regions.service.js';
+import {
+  StationNotReferencedCheck,
+  StationReferenceCheck,
+} from './stations/station-reference-check.port.js';
+import { StationsController } from './stations/stations.controller.js';
+import { StationsRepository } from './stations/stations.repository.js';
+import { StationsService } from './stations/stations.service.js';
 
 /**
  * Master data (FS-28 brands; FS-29 adds regions, locations, positions, stations and programs in the same
@@ -26,7 +33,7 @@ import { RegionsService } from './regions/regions.service.js';
  */
 @Module({
   imports: [DatabaseModule, SettingsModule],
-  controllers: [BrandsController, RegionsController, PositionsController],
+  controllers: [BrandsController, RegionsController, PositionsController, StationsController],
   providers: [
     BrandsRepository,
     BrandsService,
@@ -39,6 +46,9 @@ import { RegionsService } from './regions/regions.service.js';
     PositionsRepository,
     PositionsService,
     { provide: PositionReferenceCheck, useClass: PositionNotReferencedCheck },
+    StationsRepository,
+    StationsService,
+    { provide: StationReferenceCheck, useClass: StationNotReferencedCheck },
   ],
   exports: [
     BrandsService,
@@ -47,6 +57,8 @@ import { RegionsService } from './regions/regions.service.js';
     RegionReferenceCheck,
     PositionsService,
     PositionReferenceCheck,
+    StationsService,
+    StationReferenceCheck,
   ],
 })
 export class MasterDataModule {}

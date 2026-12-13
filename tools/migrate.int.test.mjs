@@ -71,6 +71,7 @@ test('the real db/migrations: up from empty, a second up is a no-op, down return
       '0010_brands_name_ci',
       '0011_regions',
       '0012_positions',
+      '0013_stations',
     ]);
     assert.deepEqual(await userTables(url), [
       '_meta',
@@ -92,6 +93,7 @@ test('the real db/migrations: up from empty, a second up is a no-op, down return
       'settings',
       'settings_bundle_members',
       'settings_bundles',
+      'stations',
       'status_history',
       'users',
     ]);
@@ -113,6 +115,7 @@ test('the real db/migrations: up from empty, a second up is a no-op, down return
         '0010',
         '0011',
         '0012',
+        '0013',
       ],
     );
 

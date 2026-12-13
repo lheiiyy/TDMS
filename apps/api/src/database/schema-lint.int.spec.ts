@@ -22,6 +22,7 @@ const MUT_TABLES = [
   'lookups',
   'positions',
   'regions',
+  'stations',
   'users',
 ];
 /** Append-only tables: UPDATE, DELETE and TRUNCATE are rejected by a trigger. */
@@ -54,6 +55,8 @@ const RESOLVED_FK = [
   'regions.updated_by',
   'role_permissions.created_by',
   'sessions.user_id',
+  'stations.created_by',
+  'stations.updated_by',
   'users.created_by',
   'users.updated_by',
 ];
