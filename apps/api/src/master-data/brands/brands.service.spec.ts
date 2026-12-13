@@ -114,6 +114,14 @@ describe('BrandsService (unit, fake repository)', () => {
     });
   });
 
+  it('create stores the trimmed name and checks the trimmed name for duplicates (FS-29 S9)', async () => {
+    const saved = await svc.create({ code: 'FIG', name: '  Figaro  ' }, ACTOR);
+    expect(saved.name).toBe('Figaro');
+    await expect(svc.create({ code: 'NEW', name: ' Figaro' }, ACTOR)).rejects.toMatchObject({
+      details: { fields: [{ path: 'name', code: 'VALUE' }] },
+    });
+  });
+
   it('create refuses a bad body, a taken code and a taken active name with VALIDATION and writes nothing', async () => {
     await expect(svc.create({ code: 'x', name: '' }, ACTOR)).rejects.toMatchObject({
       code: 'VALIDATION',

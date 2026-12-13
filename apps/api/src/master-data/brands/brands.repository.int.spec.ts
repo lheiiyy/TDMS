@@ -126,6 +126,16 @@ describe('BrandsRepository (integration, real PostgreSQL)', () => {
       code: 'VALIDATION',
       details: { fields: [{ path: 'name', code: 'VALUE' }] },
     });
+    // FS-29 S9: a name that differs only in case is the same name
+    await expect(
+      uow.run((tx) =>
+        repo.insert(tx, { id: 'BRD-0010', code: 'NEW', name: 'FIGARO', colour: null }, null),
+      ),
+    ).rejects.toMatchObject({
+      code: 'VALIDATION',
+      details: { fields: [{ path: 'name', code: 'VALUE' }] },
+    });
+    expect(await uow.run((tx) => repo.activeNameTaken(tx, 'fIgArO', null))).toBe(true);
     // the name of an inactive brand is free
     await uow.run((tx) =>
       repo.insert(tx, { id: 'BRD-0010', code: 'NEW', name: 'Tom', colour: null }, null),
@@ -142,6 +152,14 @@ describe('BrandsRepository (integration, real PostgreSQL)', () => {
     );
     expect(saved).toMatchObject({ name: 'Angel Two', colour: '#123456', row_version: 2 });
     expect(saved.updated_at >= before.updated_at).toBe(true);
+    // FS-29 S9: one UPDATE stamps updated_at with the transaction time of the change
+    const stamped = await uow.run(async (tx) => {
+      const r = await repo.update(tx, 'BRD-0002', 2, { colour: null }, 'USR-0001');
+      const t = await tx.$queryRawUnsafe<{ now: Date }[]>(`select now() as now`);
+      return { r, now: t[0]!.now.toISOString() };
+    });
+    expect(stamped.r.updated_at).toBe(stamped.now);
+    expect(stamped.r.row_version).toBe(3);
     await expect(
       uow.run((tx) => repo.update(tx, 'BRD-0002', 1, { name: 'Stale' }, 'USR-0001')),
     ).rejects.toMatchObject({ code: 'CONFLICT' });
