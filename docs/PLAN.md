@@ -266,9 +266,9 @@ This is a working checklist for Leo, HR and whoever advises on the Philippine Da
 ## 15. Open items for Leo
 
 1. ~~Hosting choice, account owner, budget and region (§7), before FS-04.~~ Decided in D082 (2026-11-10/11).
-2. ORM: Prisma 7.10.1 as the query client only, confirmed by Leo in FS-03 (D081). Migrations are plain SQL (`db/migrations`) run by `tools/migrate.mjs`.
+2. ~~ORM choice, before FS-03.~~ Decided in D081: Prisma 7.10.1 as the query client only, confirmed by Leo in FS-03. Migrations are plain SQL (`db/migrations`) run by `tools/migrate.mjs`.
 3. Confirm the TDMS sheets hold test data only (§6).
 4. Email provider and sender address for reset mail (FS-17, CD-01). **Status 2026-12-12 (D093):** CD-01 stays on the D069 interim sender until FS-33, so FS-17 is not blocked by it for the build. The final sender and provider (candidate: a transactional email provider by API with a role address on figaro.ph, needing SPF and DKIM from company IT) are chosen by Leo before go-live.
 5. G-08 and G-09, restated for the new stack (2026-11-11, DECISION-GATE), stay open and must be resolved before FS-21 (the first slice that can store personal data) and re-confirmed in the FS-33 gate.
 6. Answers to the §13 checklist (FS-33).
-7. Gates carried over from ROADMAP, each blocking the slice named: CD-38 (FS-12), AMB-14 and CD-24 (FS-20), AMB-15 (FS-21, FS-36), G-06 (FS-22), AMB-16 (FS-23), ISS-P1-16 and CD-25 (FS-24), CD-17 (FS-25), G-02 (FS-26), AMB-07 (FS-27), G-07 (FS-37, FS-38), ISS-P2-09 (FS-19).
+7. Gates carried over from ROADMAP, each blocking the slice named: AMB-14 and CD-24 (FS-20), AMB-15 (FS-21, FS-36), G-06 (FS-22), AMB-16 (FS-23), ISS-P1-16 and CD-25 (FS-24), CD-17 (FS-25), G-02 (FS-26), AMB-07 (FS-27), G-07 (FS-37, FS-38), ISS-P2-09 (FS-19).
