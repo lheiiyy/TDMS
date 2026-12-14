@@ -47,6 +47,7 @@ describe('loadConfigOrExit (FS-04 startup validation)', () => {
       webOrigin: STAGING.WEB_ORIGIN,
       port: 10000,
       jobsWorkerEnabled: false,
+      trustedProxyHops: 0,
       mail: {
         provider: 'off',
         sendEnabled: false,
