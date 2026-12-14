@@ -1,5 +1,5 @@
 import { FixedClock } from '../settings/clock.port.js';
-import { ResetRateLimiter } from './reset-rate-limiter.js';
+import { clientAddress, proxyHopsFromEnv, ResetRateLimiter } from './reset-rate-limiter.js';
 
 // FS-17 decision 3: 10 calls per address per minute on the reset routes, in memory only.
 describe('ResetRateLimiter (FS-17)', () => {
@@ -26,5 +26,32 @@ describe('ResetRateLimiter (FS-17)', () => {
     const limiter = new ResetRateLimiter(clock);
     for (let i = 0; i < 10_005; i += 1) limiter.hit(`198.51.${Math.floor(i / 256)}.${i % 256}`);
     expect(limiter.size).toBe(10_000);
+  });
+});
+
+// FS-17 PR 2: the limiter keys on the client, not on the proxy in front of the API.
+describe('clientAddress and proxyHopsFromEnv (FS-17 PR 2)', () => {
+  it('0 hops uses the socket address and ignores X-Forwarded-For', () => {
+    expect(clientAddress('203.0.113.9', '10.0.0.1', 0)).toBe('10.0.0.1');
+    expect(clientAddress(undefined, undefined, 0)).toBe('unknown');
+  });
+
+  it('n hops uses the nth entry from the right, so a forged left entry changes nothing', () => {
+    expect(clientAddress('198.51.100.7, 203.0.113.9', '10.0.0.1', 1)).toBe('203.0.113.9');
+    expect(clientAddress('1.1.1.1, 198.51.100.7, 203.0.113.9', '10.0.0.1', 2)).toBe('198.51.100.7');
+    expect(clientAddress(['198.51.100.7', '203.0.113.9'], '10.0.0.1', 1)).toBe('203.0.113.9');
+  });
+
+  it('falls back to the socket address when the header is missing, short or oversized', () => {
+    expect(clientAddress(undefined, '10.0.0.1', 1)).toBe('10.0.0.1');
+    expect(clientAddress('203.0.113.9', '10.0.0.1', 2)).toBe('10.0.0.1');
+    expect(clientAddress('x'.repeat(65), '10.0.0.1', 1)).toBe('10.0.0.1');
+  });
+
+  it('reads TRUSTED_PROXY_HOPS as 0 to 2 and 0 for anything else', () => {
+    expect(proxyHopsFromEnv({})).toBe(0);
+    expect(proxyHopsFromEnv({ TRUSTED_PROXY_HOPS: '1' })).toBe(1);
+    expect(proxyHopsFromEnv({ TRUSTED_PROXY_HOPS: '2' })).toBe(2);
+    expect(proxyHopsFromEnv({ TRUSTED_PROXY_HOPS: '9' })).toBe(0);
   });
 });

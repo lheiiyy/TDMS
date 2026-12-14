@@ -114,13 +114,23 @@ describe('PasswordResetService and the mail.send job (integration, real PostgreS
     auth = new AuthService(uow, users, sessions, hasher, settings, clock, audit, ids);
     await auth.onModuleInit();
     const registry = new JobHandlerRegistry();
-    new MailSendHandler(registry, uow, users, new EmailLogRepository(), ids, mail, {
-      provider: 'fake',
-      sendEnabled: false,
-      fromAddress: null,
-      fromName: null,
-      appBaseUrl: BASE,
-    }).onModuleInit();
+    new MailSendHandler(
+      registry,
+      uow,
+      users,
+      new PasswordResetsRepository(),
+      new EmailLogRepository(),
+      ids,
+      mail,
+      {
+        provider: 'fake',
+        sendEnabled: false,
+        fromAddress: null,
+        fromName: null,
+        appBaseUrl: BASE,
+        smtp: null,
+      },
+    ).onModuleInit();
     worker = new JobWorkerService(
       jobs,
       registry,
@@ -253,6 +263,47 @@ describe('PasswordResetService and the mail.send job (integration, real PostgreS
     ).toBe(0);
     expect(
       await count(`select count(*)::int as n from jobs where payload->>'user_id' = $1`, u.id),
+    ).toBe(0);
+  });
+
+  it('FS-17 PR 2: a replacement or a completion drops the earlier queued mail and its raw token', async () => {
+    const u = await addUser();
+    await svc.requestReset(u.no);
+    await svc.requestReset(u.no); // before any delivery: the first mail job is dropped
+    const open = `select status, payload from jobs where dedupe_key like 'reset:%' order by id desc limit 2`;
+    const jobs = await db.prisma.$queryRawUnsafe<{ status: string; payload: unknown }[]>(open);
+    expect(jobs.map((j) => j.status).sort()).toEqual(['Done', 'Pending']);
+    expect(jobs.filter((j) => j.status === 'Done')[0]!.payload).toBeNull();
+    const token = await deliver();
+    expect(mail.sent).toHaveLength(1); // only the newest reset is mailed
+    await svc.requestReset(u.no);
+    await svc.requestReset(u.no); // third: fine, still within the hourly limit
+    mail.clear();
+    while (await worker.runOnce());
+    const newest = /#token=([A-Za-z0-9_-]{43})$/m.exec(mail.sent[mail.sent.length - 1]!.text)![1]!;
+    expect(newest).not.toBe(token);
+    await svc.requestReset(u.no); // 4th in the hour: nothing new
+    await svc.completeReset(newest, NEXT);
+    const left = await db.prisma.$queryRawUnsafe<{ n: number }[]>(
+      `select count(*)::int as n from jobs where dedupe_key like 'reset:%' and status = 'Pending'`,
+    );
+    expect(left[0]!.n).toBe(0);
+  });
+
+  it('FS-17 PR 2: a mail whose reset expired while queued is not sent and the job ends Done with no payload', async () => {
+    const u = await addUser();
+    await svc.requestReset(u.no);
+    await db.prisma.$executeRaw`update password_resets set created_at = now() - interval '2 hours',
+      expires_at = now() - interval '1 minute'
+      where user_id = ${u.id}`;
+    while (await worker.runOnce());
+    expect(mail.sent).toHaveLength(0);
+    const job = await one<{ status: string; payload: unknown }>(
+      `select status, payload from jobs where dedupe_key like 'reset:%' order by id desc limit 1`,
+    );
+    expect(job).toEqual({ status: 'Done', payload: null });
+    expect(
+      await count(`select count(*)::int as n from email_log where to_user_id = $1`, u.id),
     ).toBe(0);
   });
 
