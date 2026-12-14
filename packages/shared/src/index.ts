@@ -25,3 +25,4 @@ export * as authRules from './auth-rules.js';
 export * as permissionMatrix from './permission-matrix.js';
 export * as permissionRules from './permission-rules.js';
 export * as masterData from './master-data.js';
+export * as wf011 from './wf-011.js';
