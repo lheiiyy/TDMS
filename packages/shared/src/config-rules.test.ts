@@ -3,7 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   API_SETTINGS,
+  MAIL_SETTINGS,
   OPTIONAL_API_SETTINGS,
+  readMailConfig,
   validateConfig,
   type ConfigProblem,
 } from './config-rules.js';
@@ -50,6 +52,13 @@ test('a valid staging and a valid development configuration are accepted', () =>
       webOrigin: 'https://tdms-staging.example.dev',
       port: 10000,
       jobsWorkerEnabled: false,
+      mail: {
+        provider: 'off',
+        sendEnabled: false,
+        fromAddress: null,
+        fromName: null,
+        appBaseUrl: null,
+      },
     });
   assert.equal(validateConfig(DEV).ok, true);
   assert.equal(validateConfig({ ...DEV, APP_ENV: 'test' }).ok, true);
@@ -240,10 +249,7 @@ test('no message ever contains a value (secret or not)', () => {
 
 // FS-13: the job worker switch (plan task 4, decision 3).
 test('JOBS_WORKER_ENABLED is optional: unset, blank or off is off; on is on', () => {
-  assert.deepEqual(
-    OPTIONAL_API_SETTINGS.map((s) => s.name),
-    ['JOBS_WORKER_ENABLED'],
-  );
+  assert.equal(OPTIONAL_API_SETTINGS[0]?.name, 'JOBS_WORKER_ENABLED');
   const enabled = (value: string | undefined): boolean | null => {
     const r = validateConfig({ ...STAGING, JOBS_WORKER_ENABLED: value });
     return r.ok ? r.config.jobsWorkerEnabled : null;
@@ -265,5 +271,135 @@ test('any other JOBS_WORKER_ENABLED value refuses the start, naming the setting 
       bad,
     );
     assert.ok(!JSON.stringify(ps).includes(bad), `leaks ${bad}`);
+  }
+});
+
+// FS-17 PR 1: the mail settings (plan task 3). Placeholders only: no real address or host.
+const OFF = {
+  provider: 'off',
+  sendEnabled: false,
+  fromAddress: null,
+  fromName: null,
+  appBaseUrl: null,
+};
+
+test('mail settings are named once; only the SMTP password is secret; every one is optional', () => {
+  assert.deepEqual(
+    MAIL_SETTINGS.map((s) => s.name),
+    [
+      'MAIL_PROVIDER',
+      'MAIL_SEND_ENABLED',
+      'MAIL_FROM_ADDRESS',
+      'MAIL_FROM_NAME',
+      'MAIL_SMTP_HOST',
+      'MAIL_SMTP_PORT',
+      'MAIL_SMTP_USER',
+      'MAIL_SMTP_PASSWORD',
+      'MAIL_SMTP_SECURE',
+      'APP_BASE_URL',
+    ],
+  );
+  assert.deepEqual(
+    MAIL_SETTINGS.filter((s) => s.secret).map((s) => s.name),
+    ['MAIL_SMTP_PASSWORD'],
+  );
+  assert.deepEqual(
+    OPTIONAL_API_SETTINGS.map((s) => s.name),
+    ['JOBS_WORKER_ENABLED', ...MAIL_SETTINGS.map((s) => s.name)],
+  );
+});
+
+test('MAIL_PROVIDER unset, blank or off is off: a send is refused and nothing else is needed', () => {
+  for (const value of [undefined, '', ' off ', 'off']) {
+    const r = validateConfig({ ...STAGING, MAIL_PROVIDER: value });
+    assert.ok(r.ok, String(value));
+    if (r.ok) assert.deepEqual(r.config.mail, OFF);
+  }
+  assert.deepEqual(readMailConfig({}, 'test'), { ok: true, config: OFF });
+});
+
+test('MAIL_PROVIDER=fake needs APP_BASE_URL (a bare origin); it opens no connection', () => {
+  assert.deepEqual(codes({ ...DEV, MAIL_PROVIDER: 'fake' }), ['APP_BASE_URL:MISSING']);
+  const r = validateConfig({
+    ...DEV,
+    MAIL_PROVIDER: 'fake',
+    APP_BASE_URL: 'http://localhost:5173',
+    MAIL_FROM_ADDRESS: 'sender@example.test',
+    MAIL_FROM_NAME: 'TDMS',
+  });
+  assert.ok(r.ok);
+  if (r.ok)
+    assert.deepEqual(r.config.mail, {
+      provider: 'fake',
+      sendEnabled: false,
+      fromAddress: 'sender@example.test',
+      fromName: 'TDMS',
+      appBaseUrl: 'http://localhost:5173',
+    });
+});
+
+test('APP_BASE_URL: a bare origin; https and not localhost outside development and test', () => {
+  const fake = { ...STAGING, MAIL_PROVIDER: 'fake' };
+  assert.equal(
+    validateConfig({ ...fake, APP_BASE_URL: 'https://tdms-staging.example.dev' }).ok,
+    true,
+  );
+  assert.deepEqual(codes({ ...fake, APP_BASE_URL: 'https://tdms-staging.example.dev/' }), [
+    'APP_BASE_URL:FORMAT',
+  ]);
+  assert.deepEqual(codes({ ...fake, APP_BASE_URL: 'http://tdms-staging.example.dev' }), [
+    'APP_BASE_URL:NOT_HTTPS',
+  ]);
+  assert.deepEqual(codes({ ...fake, APP_BASE_URL: 'https://localhost' }), [
+    'APP_BASE_URL:LOCALHOST',
+  ]);
+  // checked when present, even with the provider off
+  assert.deepEqual(codes({ ...STAGING, APP_BASE_URL: 'not a url' }), ['APP_BASE_URL:FORMAT']);
+});
+
+test('MAIL_PROVIDER=smtp is refused in this build, and always when APP_ENV is test', () => {
+  assert.deepEqual(codes({ ...STAGING, MAIL_PROVIDER: 'smtp' }), ['MAIL_PROVIDER:NOT_AVAILABLE']);
+  assert.deepEqual(codes({ ...DEV, APP_ENV: 'test', MAIL_PROVIDER: 'smtp' }), [
+    'MAIL_PROVIDER:NOT_IN_TEST',
+  ]);
+});
+
+test('MAIL_PROVIDER and MAIL_SEND_ENABLED accept only their exact words', () => {
+  for (const bad of ['FAKE', 'mailgun', 'on', 'placeholder-secret'])
+    assert.deepEqual(codes({ ...STAGING, MAIL_PROVIDER: bad }), ['MAIL_PROVIDER:NOT_ALLOWED'], bad);
+  for (const bad of ['true', 'ON', 'yes', 'placeholder-secret'])
+    assert.deepEqual(
+      codes({ ...STAGING, MAIL_SEND_ENABLED: bad }),
+      ['MAIL_SEND_ENABLED:NOT_ALLOWED'],
+      bad,
+    );
+  const r = validateConfig({ ...STAGING, MAIL_SEND_ENABLED: 'on' });
+  assert.ok(r.ok && r.config.mail.sendEnabled);
+});
+
+test('MAIL_FROM_ADDRESS must be one address; MAIL_FROM_NAME one line of at most 100 characters', () => {
+  for (const bad of ['nobody', 'a@b', 'a@b.test, c@d.test', 'a@b.test\nBcc: c@d.test'])
+    assert.deepEqual(
+      codes({ ...STAGING, MAIL_FROM_ADDRESS: bad }),
+      ['MAIL_FROM_ADDRESS:FORMAT'],
+      bad,
+    );
+  for (const bad of ['TDMS\r\nBcc: x@y.test', 'x'.repeat(101)])
+    assert.deepEqual(codes({ ...STAGING, MAIL_FROM_NAME: bad }), ['MAIL_FROM_NAME:FORMAT']);
+});
+
+test('a mail problem never contains the value', () => {
+  const hidden = 'placeholder-secret';
+  const cases: Record<string, string>[] = [
+    { MAIL_PROVIDER: hidden },
+    { MAIL_SEND_ENABLED: hidden },
+    { MAIL_FROM_ADDRESS: hidden },
+    { MAIL_FROM_NAME: hidden.repeat(10) },
+    { MAIL_PROVIDER: 'fake', APP_BASE_URL: `https://${hidden}.example.dev/x` },
+  ];
+  for (const extra of cases) {
+    const ps = problems({ ...STAGING, ...extra });
+    assert.ok(ps.length > 0, JSON.stringify(Object.keys(extra)));
+    for (const p of ps) assert.ok(!JSON.stringify(p).includes(hidden), JSON.stringify(p));
   }
 });

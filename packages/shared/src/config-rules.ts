@@ -42,6 +42,54 @@ export const API_SETTINGS: readonly ConfigSetting[] = [
  * Optional API settings: each has a safe default when unset, and any value other than the allowed
  * ones refuses the start (FS-13).
  */
+/**
+ * The mail settings (FS-17; plan docs/plan-fs-17.md, Architecture). Names only: no value is ever in the
+ * repository. The MAIL_SMTP_* names are read by the SMTP adapter (FS-17 PR 2); this build ignores them.
+ */
+export const MAIL_SETTINGS: readonly ConfigSetting[] = [
+  {
+    name: 'MAIL_PROVIDER',
+    secret: false,
+    description:
+      'off (default; every send is refused), fake (in memory, no connection) or smtp (FS-17 PR 2; refused in this build and always when APP_ENV is test).',
+  },
+  {
+    name: 'MAIL_SEND_ENABLED',
+    secret: false,
+    description:
+      'on or off (default off): the real-send gate. The SMTP adapter opens no connection while it is off. Only Leo turns it on.',
+  },
+  {
+    name: 'MAIL_FROM_ADDRESS',
+    secret: false,
+    description: 'The sender address (one address; the interim D069 sender until CD-01).',
+  },
+  {
+    name: 'MAIL_FROM_NAME',
+    secret: false,
+    description: 'The sender display name: one line, at most 100 characters.',
+  },
+  { name: 'MAIL_SMTP_HOST', secret: false, description: 'SMTP host (FS-17 PR 2).' },
+  { name: 'MAIL_SMTP_PORT', secret: false, description: 'SMTP port (FS-17 PR 2).' },
+  { name: 'MAIL_SMTP_USER', secret: false, description: 'SMTP user name (FS-17 PR 2).' },
+  {
+    name: 'MAIL_SMTP_PASSWORD',
+    secret: true,
+    description: 'SMTP password (FS-17 PR 2). Only in the host settings page.',
+  },
+  {
+    name: 'MAIL_SMTP_SECURE',
+    secret: false,
+    description: 'on or off: TLS from the first byte (FS-17 PR 2).',
+  },
+  {
+    name: 'APP_BASE_URL',
+    secret: false,
+    description:
+      'The web origin used in mailed links, e.g. https://name.example (no path). Required when MAIL_PROVIDER is not off.',
+  },
+];
+
 export const OPTIONAL_API_SETTINGS: readonly ConfigSetting[] = [
   {
     name: 'JOBS_WORKER_ENABLED',
@@ -49,7 +97,22 @@ export const OPTIONAL_API_SETTINGS: readonly ConfigSetting[] = [
     description:
       'on or off (default off): run the job worker and scheduler inside the API process (FS-13).',
   },
+  ...MAIL_SETTINGS,
 ];
+
+export const MAIL_PROVIDERS = ['off', 'fake', 'smtp'] as const;
+export type MailProvider = (typeof MAIL_PROVIDERS)[number];
+
+/** The checked mail configuration (FS-17). */
+export interface MailConfig {
+  provider: MailProvider;
+  /** MAIL_SEND_ENABLED=on. False when unset. */
+  sendEnabled: boolean;
+  fromAddress: string | null;
+  fromName: string | null;
+  /** The web origin of mailed links; never null when the provider is not off. */
+  appBaseUrl: string | null;
+}
 
 /** The checked configuration, ready for the API. */
 export interface ApiConfig {
@@ -59,6 +122,8 @@ export interface ApiConfig {
   port: number;
   /** JOBS_WORKER_ENABLED=on. False when unset. */
   jobsWorkerEnabled: boolean;
+  /** FS-17: the mail provider and its settings. */
+  mail: MailConfig;
 }
 
 /** A refused setting: its name, a code and a fixed message. Never the value. */
@@ -185,13 +250,112 @@ export function validateConfig(env: Readonly<Record<string, string | undefined>>
   else if (jobsRaw !== '' && jobsRaw !== 'off')
     add('JOBS_WORKER_ENABLED', 'NOT_ALLOWED', 'must be on or off (default off).');
 
+  // FS-17: the mail settings, all optional.
+  const mail = readMailConfig(env, appEnv);
+  if (!mail.ok) problems.push(...mail.problems);
+
   if (
     problems.length > 0 ||
+    !mail.ok ||
     appEnv === null ||
     databaseUrl === null ||
     webOrigin === null ||
     port === null
   )
     return { ok: false, problems };
-  return { ok: true, config: { appEnv, databaseUrl, webOrigin, port, jobsWorkerEnabled } };
+  return {
+    ok: true,
+    config: { appEnv, databaseUrl, webOrigin, port, jobsWorkerEnabled, mail: mail.config },
+  };
+}
+
+export type MailConfigResult =
+  { ok: true; config: MailConfig } | { ok: false; problems: ConfigProblem[] };
+
+const MAIL_ADDRESS_RE = /^[^\s@,;<>"()]+@[^\s@,;<>"()]+\.[^\s@,;<>"()]+$/;
+const MAIL_FROM_NAME_MAX = 100;
+
+/**
+ * FS-17: the mail settings (plan docs/plan-fs-17.md, Architecture). `appEnv` is the checked APP_ENV, or
+ * null when it is missing or refused (then the strict checks apply). Pure, and used by the startup check
+ * and by the mail module, so both read the same values the same way. A problem names the setting, never
+ * the value.
+ * - MAIL_PROVIDER: off (default), fake or smtp. smtp is refused in this build (FS-17 PR 2) and always
+ *   when APP_ENV is test, so tests and CI can never send.
+ * - MAIL_SEND_ENABLED: on or off (default off), the real-send gate for the SMTP adapter.
+ * - APP_BASE_URL: required unless the provider is off; a bare origin, https and not localhost outside
+ *   development and test. MAIL_FROM_ADDRESS: one address. MAIL_FROM_NAME: one line, at most 100.
+ */
+export function readMailConfig(
+  env: Readonly<Record<string, string | undefined>>,
+  appEnv: string | null,
+): MailConfigResult {
+  const problems: ConfigProblem[] = [];
+  const add = (name: string, code: string, message: string): void => {
+    problems.push({ name, code, message: `${name}: ${message}` });
+  };
+  const opt = (name: string): string | null => {
+    const raw = env[name]?.trim() ?? '';
+    return raw === '' ? null : raw;
+  };
+  const relaxed = appEnv === 'development' || appEnv === 'test';
+
+  const providerRaw = opt('MAIL_PROVIDER') ?? 'off';
+  let provider: MailProvider = 'off';
+  if (!(MAIL_PROVIDERS as readonly string[]).includes(providerRaw))
+    add('MAIL_PROVIDER', 'NOT_ALLOWED', 'must be off, fake or smtp (default off).');
+  else if (providerRaw === 'smtp' && appEnv === 'test')
+    add('MAIL_PROVIDER', 'NOT_IN_TEST', 'smtp is never allowed when APP_ENV is test.');
+  else if (providerRaw === 'smtp')
+    add('MAIL_PROVIDER', 'NOT_AVAILABLE', 'smtp is not available in this build (FS-17 PR 2).');
+  else provider = providerRaw as MailProvider;
+
+  const sendRaw = opt('MAIL_SEND_ENABLED') ?? 'off';
+  if (sendRaw !== 'on' && sendRaw !== 'off')
+    add('MAIL_SEND_ENABLED', 'NOT_ALLOWED', 'must be on or off (default off).');
+
+  const fromAddress = opt('MAIL_FROM_ADDRESS');
+  if (fromAddress !== null && !MAIL_ADDRESS_RE.test(fromAddress))
+    add('MAIL_FROM_ADDRESS', 'FORMAT', 'must be one email address.');
+
+  const fromName = opt('MAIL_FROM_NAME');
+  if (
+    fromName !== null &&
+    ([...fromName].length > MAIL_FROM_NAME_MAX || /[\r\n\u0000-\u001f\u007f]/.test(fromName))
+  )
+    add(
+      'MAIL_FROM_NAME',
+      'FORMAT',
+      `must be one line of at most ${String(MAIL_FROM_NAME_MAX)} characters.`,
+    );
+
+  const appBaseUrl = opt('APP_BASE_URL');
+  if (appBaseUrl === null) {
+    if (provider !== 'off' && problems.every((p) => p.name !== 'MAIL_PROVIDER'))
+      add('APP_BASE_URL', 'MISSING', 'is required when MAIL_PROVIDER is not off.');
+  } else {
+    const url = parseUrl(appBaseUrl);
+    if (
+      !url ||
+      (url.protocol !== 'https:' && url.protocol !== 'http:') ||
+      url.origin !== appBaseUrl
+    )
+      add(
+        'APP_BASE_URL',
+        'FORMAT',
+        'must be a bare origin such as https://name.example (no path or trailing slash).',
+      );
+    else if (!relaxed) {
+      if (url.protocol !== 'https:')
+        add('APP_BASE_URL', 'NOT_HTTPS', 'must use https outside development and test.');
+      else if (isLocalHost(url.hostname))
+        add('APP_BASE_URL', 'LOCALHOST', 'must not be localhost outside development and test.');
+    }
+  }
+
+  if (problems.length > 0) return { ok: false, problems };
+  return {
+    ok: true,
+    config: { provider, sendEnabled: sendRaw === 'on', fromAddress, fromName, appBaseUrl },
+  };
 }

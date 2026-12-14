@@ -47,6 +47,13 @@ describe('loadConfigOrExit (FS-04 startup validation)', () => {
       webOrigin: STAGING.WEB_ORIGIN,
       port: 10000,
       jobsWorkerEnabled: false,
+      mail: {
+        provider: 'off',
+        sendEnabled: false,
+        fromAddress: null,
+        fromName: null,
+        appBaseUrl: null,
+      },
     });
     expect(io.lines).toEqual([]);
   });
@@ -133,5 +140,34 @@ describe('loadConfigOrExit (FS-04 startup validation)', () => {
     const io = fakeIo();
     expect(exitCode(() => loadConfigOrExit({ ...STAGING, APP_ENV: 'production' }, io))).toBe(1);
     expect(io.lines.join('\n')).toContain('PRODUCTION_REFUSED');
+  });
+
+  it('MAIL_PROVIDER=fake with APP_BASE_URL starts; a bad mail setting exits 1 naming the setting only (FS-17)', () => {
+    const base = 'https://tdms-staging.example.dev';
+    expect(
+      loadConfigOrExit({ ...STAGING, MAIL_PROVIDER: 'fake', APP_BASE_URL: base }, fakeIo()).mail
+        .provider,
+    ).toBe('fake');
+    const cases: Array<[Record<string, string>, string]> = [
+      [{ MAIL_PROVIDER: 'fake' }, 'APP_BASE_URL'],
+      [{ MAIL_PROVIDER: 'smtp' }, 'NOT_AVAILABLE'],
+      [{ MAIL_PROVIDER: SECRET }, 'MAIL_PROVIDER'],
+      [{ MAIL_SEND_ENABLED: SECRET }, 'MAIL_SEND_ENABLED'],
+      [{ MAIL_PROVIDER: 'fake', APP_BASE_URL: `https://${SECRET}.example.dev/x` }, 'APP_BASE_URL'],
+    ];
+    for (const [extra, named] of cases) {
+      const io = fakeIo();
+      expect(exitCode(() => loadConfigOrExit({ ...STAGING, ...extra }, io))).toBe(1);
+      const out = io.lines.join('\n');
+      expect(out).toContain(named);
+      expect(out).not.toContain(SECRET);
+    }
+    const test = fakeIo();
+    expect(
+      exitCode(() =>
+        loadConfigOrExit({ ...STAGING, APP_ENV: 'test', MAIL_PROVIDER: 'smtp' }, test),
+      ),
+    ).toBe(1);
+    expect(test.lines.join('\n')).toContain('NOT_IN_TEST');
   });
 });

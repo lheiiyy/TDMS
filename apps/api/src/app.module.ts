@@ -13,6 +13,7 @@ import { ReadyController } from './ready.controller.js';
 import { HolidaysModule } from './holidays/holidays.module.js';
 import { JobsModule } from './jobs/jobs.module.js';
 import { LookupsModule } from './lookups/lookups.module.js';
+import { MailModule } from './mail/mail.module.js';
 import { MasterDataModule } from './master-data/master-data.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { WorkingDaysModule } from './working-days/working-days.module.js';
@@ -27,6 +28,8 @@ import { WorkingDaysModule } from './working-days/working-days.module.js';
     HolidaysModule,
     WorkingDaysModule,
     JobsModule,
+    // FS-17: the Mail port (provider chosen by MAIL_PROVIDER; off by default).
+    MailModule,
     MasterDataModule,
   ],
   controllers: [HealthController, ReadyController],
