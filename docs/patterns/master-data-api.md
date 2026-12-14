@@ -1,6 +1,6 @@
 # Pattern: master data API (FS-28, brands; FS-29, the other entities)
 
-Status: reference pattern for master data. The worked example is brands (ENT-010, `apps/api/src/master-data/brands/`). FS-29 PR 1 repeats it for regions, positions, stations and training programs (ENT-011, ENT-013, ENT-014, ENT-019) on shared helpers, and holds all of them to one conformance test. Locations (ENT-012) and WF-011 follow in FS-29 PR 2.
+Status: reference pattern for master data. The worked example is brands (ENT-010, `apps/api/src/master-data/brands/`). FS-29 PR 1 repeats it for regions, positions, stations and training programs (ENT-011, ENT-013, ENT-014, ENT-019) on shared helpers, and holds all of them to one conformance test. FS-29 PR 2 adds locations (ENT-012) and the WF-011 skeleton, with one conformance descriptor.
 
 ## File layout (per entity)
 
@@ -61,6 +61,17 @@ Each entity folder holds `<entity>.repository.ts`, `<entity>.service.ts`, `<enti
 - there is no DELETE route.
 
 A new master data entity adds one descriptor; the suite fails when a descriptor does not match the entity.
+
+What PR 2 adds to the conformance test (FS-29 T10): a `locations` descriptor (with setup rows for the `location_type` lookup and a brand). The deactivate calls of the test always send a `reason`, because WF-011 requires one (it is optional for the other entities). The audit rollback check also counts `status_history`, so a failure after the change leaves no status history row either.
+
+## Entities with extra rules (locations, FS-29 PR 2)
+
+- **Name group.** The active name of a location is unique inside its brand: `MasterTable.nameGroup` (`brand_id`) makes `activeNameTaken` compare inside the group, and the service checks again when the brand changes or a location is reactivated.
+- **Date columns.** `MasterTable.dateFields` names the SQL `date` columns: they are written with a `::date` cast and read as `yyyy-mm-dd`.
+- **Other modules.** The service checks `location_type` and `visit_frequency` against active lookups, and `brand_id` and `region_id` against active brands and regions, before the transaction; an unknown or inactive value is `VALIDATION` on that field.
+- **Status hooks.** `checkTransitionBody` lets an entity ask for a stricter deactivation body (WF-011: a required reason and an effective date); `afterStatusChange` writes extra rows in the transaction (the `status_history` row of a location).
+- **Reference checks.** Locations are the first table that stores a brand id and a region id, so `BrandReferencedByLocations` and `RegionReferencedByLocations` replace the temporary checks (the delete itself is FS-24). Locations keep a temporary `LocationNotReferencedCheck`.
+- **Follow-up (FS-30).** Station updates need `validity_months` null when `certification_required` is set to false in the same request (plan S1); the screens must send both fields.
 
 ## Checklist for the next entity
 

@@ -2,7 +2,7 @@
 
 The SQL files here are the single schema source (PLAN section 3). Prisma is only the query client: `apps/api/prisma/schema.prisma` is generated from a migrated database with `npm run db:pull -w apps/api` and is never used to change the schema.
 
-FS-03 shipped the tool; the tables arrive from FS-08 on, each slice with Leo's schema OK. `0001_audit_and_error_log` (FS-08 PR 1) creates `audit_log` (append-only, enforced by a trigger) and `error_log`; `0002_history_tables` (FS-08 PR 2) creates `status_history` and `record_history`, append-only the same way; `0003_settings_lookups_holidays` (PR 3) creates `settings` (insert-only), `lookups` and `holidays`; `0004_files_jobs` (PR 4) creates `files` (MUT), `jobs` and `job_schedule`; `0005_id_counters` (FS-09 PR 1) creates `id_counters` (SYS), the ID allocator's counters; `0006_settings_bundles` (FS-12 PR 1) creates `settings_bundles` (VER) and `settings_bundle_members` (APP), both insert-only, and extends the `id_counters` CHECK with `SBV` and `SBM`.; `0007_auth` (FS-14 PR 1) creates `roles` (seed), `users` (MUT) and `sessions`, and gives `audit_log.user_id` its foreign key; `0008_role_permissions` (FS-18 T2) creates `role_permissions` (insert-only); `0009_brands` (FS-28 T1) creates `brands` (MUT); `0010_brands_name_ci` (FS-29 T1) makes the active-name uniqueness of `brands` ignore case; `0011_regions`, `0012_positions`, `0013_stations` and `0014_programs` (FS-29 T2 to T5) create `regions`, `positions`, `stations` and `training_programs` (MUT).
+FS-03 shipped the tool; the tables arrive from FS-08 on, each slice with Leo's schema OK. `0001_audit_and_error_log` (FS-08 PR 1) creates `audit_log` (append-only, enforced by a trigger) and `error_log`; `0002_history_tables` (FS-08 PR 2) creates `status_history` and `record_history`, append-only the same way; `0003_settings_lookups_holidays` (PR 3) creates `settings` (insert-only), `lookups` and `holidays`; `0004_files_jobs` (PR 4) creates `files` (MUT), `jobs` and `job_schedule`; `0005_id_counters` (FS-09 PR 1) creates `id_counters` (SYS), the ID allocator's counters; `0006_settings_bundles` (FS-12 PR 1) creates `settings_bundles` (VER) and `settings_bundle_members` (APP), both insert-only, and extends the `id_counters` CHECK with `SBV` and `SBM`.; `0007_auth` (FS-14 PR 1) creates `roles` (seed), `users` (MUT) and `sessions`, and gives `audit_log.user_id` its foreign key; `0008_role_permissions` (FS-18 T2) creates `role_permissions` (insert-only); `0009_brands` (FS-28 T1) creates `brands` (MUT); `0010_brands_name_ci` (FS-29 T1) makes the active-name uniqueness of `brands` ignore case; `0011_regions`, `0012_positions`, `0013_stations` and `0014_programs` (FS-29 T2 to T5) create `regions`, `positions`, `stations` and `training_programs` (MUT); `0015_locations` (FS-29 T9) creates `locations` (MUT).
 
 ## Notes on `0010_brands_name_ci` to `0014_programs` (FS-29 PR 1)
 
@@ -13,6 +13,13 @@ FS-03 shipped the tool; the tables arrive from FS-08 on, each slice with Leo's s
 - `0013_stations`: `certification_required` (boolean, not null, no default), `validity_months` (1 to 120); `stations_validity_months_rule` requires a validity with a certificate and none without.
 - `0014_programs`: the table is `training_programs` (DATA-MODEL ENT-019); `training_type` (1 to 200 characters, not blank; checked by the service against an active lookup of the category `training_type`, no foreign key), `duration_days` (1 to 3650, plan S2), `has_post_test` (boolean, not null, no default).
 - Each `down` drops its table (and with it its index); the counter rows in `id_counters` stay.
+
+## Notes on `0015_locations` (FS-29 PR 2)
+
+- DATA-MODEL ENT-012. Schema OK: Leo, issue #160 (plan S1, S4 and S6 of `docs/plan-fs-29.md`, recommended options). The `id_counters` CHECK already lists `LOC` (0005, no year part), so it is not changed.
+- Columns: `id` (`LOC-nnnn`), `location_type`, `name`, `brand_id` (not null, key to `brands`), `region_id` (null, key to `regions`), `date_opened`, `date_closed`, `visit_frequency`, `ownership_type`, `address`, then the MUT columns of `0009`. `locations_dates_order` refuses a closing date before the opening date. `location_type` and `visit_frequency` are checked by the service against active lookups (no foreign key). No other column.
+- `locations_name_active_unique` is unique on `(brand_id, lower(name))` where `status = 'active'`; `locations_region_idx` serves the region filter.
+- The `down` drops the table (and its indexes); the `LOC` counter row stays.
 
 ## Notes on `0009_brands`
 

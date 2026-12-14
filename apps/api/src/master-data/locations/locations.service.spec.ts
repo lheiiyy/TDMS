@@ -37,15 +37,7 @@ describe('LocationsService (unit, fake repository and lookups)', () => {
       ownership_type: null,
       address: null,
     });
-    // The fake compares names across every brand; the real repository compares inside one brand.
-    repo.activeNameTaken = async (_t, name, exceptId, group) =>
-      [...repo.rows.values()].some(
-        (r) =>
-          r.brand_id === group &&
-          r.name.toLowerCase() === name.toLowerCase() &&
-          r.status === 'active' &&
-          r.id !== exceptId,
-      );
+    repo.groupField = 'brand_id';
     f = serviceFakes();
     statuses = [];
     (f.history as unknown as { writeStatus: unknown }).writeStatus = async (

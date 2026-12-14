@@ -220,6 +220,7 @@ Required data on the case: location, audit type (shared list), audit failed date
 **Prohibited:** deleting a store that records point to (§7.9) · rewriting past visits or Store Health history · closing items silently.
 **Open:** treatment of employees, TL and trainee enrollments tied to the store (store closure/transfer links are Audit W16, **not approved**); whether a deactivated store leaves coverage.
 **Audit events:** LOCATION.DEACTIVATED. **History:** status_history on the location; past visits keep the location ID.
+**Built (FS-29 PR 2, skeleton, plan S7):** `POST /api/v1/locations/:id/deactivate` with `row_version`, `reason` (required) and `effective_date` (default today). The pure rules are `packages/shared/src/wf-011.ts` (states Active and Deactivated, the one transition, the status record). In one transaction the service sets the location inactive, writes the `status_history` row (entity `locations`, from `active` to `inactive`, the effective date, the reason as remark), the field history and the audit row `LOCATION.DEACTIVATED`; the actor holds PERM-061 (the approval path stays TBD). Reactivation is the plain master data action and writes the way back to `status_history`. **Not built (follow-ups):** the supervisor queue and its notifications (ENT-115, WF-013), the approval path, and the effects on visit plans, expiry tasks and CAPAR cases (ENT-080, ENT-072, ENT-090 do not exist yet).
 
 ## WF-012 TDD user deactivation (MOD-003) — ENT-024, 029, 030, 115
 

@@ -34,10 +34,15 @@ export class FakeMasterRepo<Row extends MasterRecordRow> {
   async getForUpdate(_tx: unknown, id: string) {
     return this.rows.get(id) ?? null;
   }
-  async activeNameTaken(_tx: unknown, name: string, exceptId: string | null) {
+  /** The column inside which the active name is unique (locations: `brand_id`); none means the whole table. */
+  groupField: string | null = null;
+  async activeNameTaken(_tx: unknown, name: string, exceptId: string | null, group?: unknown) {
     return [...this.rows.values()].some(
       (r) =>
-        r.name.toLowerCase() === name.toLowerCase() && r.status === 'active' && r.id !== exceptId,
+        r.name.toLowerCase() === name.toLowerCase() &&
+        r.status === 'active' &&
+        r.id !== exceptId &&
+        (this.groupField === null || (r as Record<string, unknown>)[this.groupField] === group),
     );
   }
   async insert(_tx: unknown, r: { id: string; name: string } & Record<string, unknown>) {
