@@ -53,6 +53,7 @@ describe('loadConfigOrExit (FS-04 startup validation)', () => {
         fromAddress: null,
         fromName: null,
         appBaseUrl: null,
+        smtp: null,
       },
     });
     expect(io.lines).toEqual([]);
@@ -150,7 +151,8 @@ describe('loadConfigOrExit (FS-04 startup validation)', () => {
     ).toBe('fake');
     const cases: Array<[Record<string, string>, string]> = [
       [{ MAIL_PROVIDER: 'fake' }, 'APP_BASE_URL'],
-      [{ MAIL_PROVIDER: 'smtp' }, 'NOT_AVAILABLE'],
+      [{ MAIL_PROVIDER: 'smtp', APP_BASE_URL: base }, 'MAIL_SMTP_HOST'],
+      [{ TRUSTED_PROXY_HOPS: '5' }, 'TRUSTED_PROXY_HOPS'],
       [{ MAIL_PROVIDER: SECRET }, 'MAIL_PROVIDER'],
       [{ MAIL_SEND_ENABLED: SECRET }, 'MAIL_SEND_ENABLED'],
       [{ MAIL_PROVIDER: 'fake', APP_BASE_URL: `https://${SECRET}.example.dev/x` }, 'APP_BASE_URL'],

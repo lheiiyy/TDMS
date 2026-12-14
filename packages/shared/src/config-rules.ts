@@ -44,14 +44,15 @@ export const API_SETTINGS: readonly ConfigSetting[] = [
  */
 /**
  * The mail settings (FS-17; plan docs/plan-fs-17.md, Architecture). Names only: no value is ever in the
- * repository. The MAIL_SMTP_* names are read by the SMTP adapter (FS-17 PR 2); this build ignores them.
+ * repository. The MAIL_SMTP_* names are read by the SMTP adapter (FS-17 PR 2) and checked only when
+ * MAIL_PROVIDER is smtp.
  */
 export const MAIL_SETTINGS: readonly ConfigSetting[] = [
   {
     name: 'MAIL_PROVIDER',
     secret: false,
     description:
-      'off (default; every send is refused), fake (in memory, no connection) or smtp (FS-17 PR 2; refused in this build and always when APP_ENV is test).',
+      'off (default; every send is refused), fake (in memory, no connection) or smtp (real send; refused when APP_ENV is test; opens no connection while MAIL_SEND_ENABLED is off).',
   },
   {
     name: 'MAIL_SEND_ENABLED',
@@ -69,18 +70,31 @@ export const MAIL_SETTINGS: readonly ConfigSetting[] = [
     secret: false,
     description: 'The sender display name: one line, at most 100 characters.',
   },
-  { name: 'MAIL_SMTP_HOST', secret: false, description: 'SMTP host (FS-17 PR 2).' },
-  { name: 'MAIL_SMTP_PORT', secret: false, description: 'SMTP port (FS-17 PR 2).' },
-  { name: 'MAIL_SMTP_USER', secret: false, description: 'SMTP user name (FS-17 PR 2).' },
+  {
+    name: 'MAIL_SMTP_HOST',
+    secret: false,
+    description: 'SMTP host. Required when MAIL_PROVIDER is smtp.',
+  },
+  {
+    name: 'MAIL_SMTP_PORT',
+    secret: false,
+    description: 'SMTP port, 1 to 65535. Required when MAIL_PROVIDER is smtp.',
+  },
+  {
+    name: 'MAIL_SMTP_USER',
+    secret: false,
+    description: 'SMTP user name. Set together with MAIL_SMTP_PASSWORD, or neither.',
+  },
   {
     name: 'MAIL_SMTP_PASSWORD',
     secret: true,
-    description: 'SMTP password (FS-17 PR 2). Only in the host settings page.',
+    description: 'SMTP sign-in value. Only in the host settings page; set together with the user.',
   },
   {
     name: 'MAIL_SMTP_SECURE',
     secret: false,
-    description: 'on or off: TLS from the first byte (FS-17 PR 2).',
+    description:
+      'on or off (default off): TLS from the first byte; off uses STARTTLS when offered.',
   },
   {
     name: 'APP_BASE_URL',
@@ -97,6 +111,12 @@ export const OPTIONAL_API_SETTINGS: readonly ConfigSetting[] = [
     description:
       'on or off (default off): run the job worker and scheduler inside the API process (FS-13).',
   },
+  {
+    name: 'TRUSTED_PROXY_HOPS',
+    secret: false,
+    description:
+      'Whole number 0 to 2 (default 0): how many reverse proxies in front of the API append to X-Forwarded-For (FS-17). The reset limiter then keys on the client address, not the proxy. 0 uses the socket address.',
+  },
   ...MAIL_SETTINGS,
 ];
 
@@ -112,6 +132,17 @@ export interface MailConfig {
   fromName: string | null;
   /** The web origin of mailed links; never null when the provider is not off. */
   appBaseUrl: string | null;
+  /** The SMTP connection settings; set only when the provider is smtp (FS-17 PR 2). */
+  smtp: SmtpConfig | null;
+}
+
+/** The checked SMTP settings (FS-17 PR 2). `user` and `password` are both set or both null. */
+export interface SmtpConfig {
+  host: string;
+  port: number;
+  secure: boolean;
+  user: string | null;
+  password: string | null;
 }
 
 /** The checked configuration, ready for the API. */
@@ -122,6 +153,8 @@ export interface ApiConfig {
   port: number;
   /** JOBS_WORKER_ENABLED=on. False when unset. */
   jobsWorkerEnabled: boolean;
+  /** TRUSTED_PROXY_HOPS: proxies in front of the API (0 to 2, default 0). FS-17. */
+  trustedProxyHops: number;
   /** FS-17: the mail provider and its settings. */
   mail: MailConfig;
 }
@@ -250,6 +283,14 @@ export function validateConfig(env: Readonly<Record<string, string | undefined>>
   else if (jobsRaw !== '' && jobsRaw !== 'off')
     add('JOBS_WORKER_ENABLED', 'NOT_ALLOWED', 'must be on or off (default off).');
 
+  // FS-17: optional; unset or blank means 0 (use the socket address).
+  const hopsRaw = env['TRUSTED_PROXY_HOPS']?.trim() ?? '';
+  let trustedProxyHops = 0;
+  if (hopsRaw !== '') {
+    if (/^[0-2]$/.test(hopsRaw)) trustedProxyHops = Number(hopsRaw);
+    else add('TRUSTED_PROXY_HOPS', 'NOT_ALLOWED', 'must be 0, 1 or 2 (default 0).');
+  }
+
   // FS-17: the mail settings, all optional.
   const mail = readMailConfig(env, appEnv);
   if (!mail.ok) problems.push(...mail.problems);
@@ -265,7 +306,15 @@ export function validateConfig(env: Readonly<Record<string, string | undefined>>
     return { ok: false, problems };
   return {
     ok: true,
-    config: { appEnv, databaseUrl, webOrigin, port, jobsWorkerEnabled, mail: mail.config },
+    config: {
+      appEnv,
+      databaseUrl,
+      webOrigin,
+      port,
+      jobsWorkerEnabled,
+      trustedProxyHops,
+      mail: mail.config,
+    },
   };
 }
 
@@ -280,7 +329,7 @@ const MAIL_FROM_NAME_MAX = 100;
  * null when it is missing or refused (then the strict checks apply). Pure, and used by the startup check
  * and by the mail module, so both read the same values the same way. A problem names the setting, never
  * the value.
- * - MAIL_PROVIDER: off (default), fake or smtp. smtp is refused in this build (FS-17 PR 2) and always
+ * - MAIL_PROVIDER: off (default), fake or smtp. smtp is refused
  *   when APP_ENV is test, so tests and CI can never send.
  * - MAIL_SEND_ENABLED: on or off (default off), the real-send gate for the SMTP adapter.
  * - APP_BASE_URL: required unless the provider is off; a bare origin, https and not localhost outside
@@ -306,8 +355,6 @@ export function readMailConfig(
     add('MAIL_PROVIDER', 'NOT_ALLOWED', 'must be off, fake or smtp (default off).');
   else if (providerRaw === 'smtp' && appEnv === 'test')
     add('MAIL_PROVIDER', 'NOT_IN_TEST', 'smtp is never allowed when APP_ENV is test.');
-  else if (providerRaw === 'smtp')
-    add('MAIL_PROVIDER', 'NOT_AVAILABLE', 'smtp is not available in this build (FS-17 PR 2).');
   else provider = providerRaw as MailProvider;
 
   const sendRaw = opt('MAIL_SEND_ENABLED') ?? 'off';
@@ -353,9 +400,40 @@ export function readMailConfig(
     }
   }
 
+  // FS-17 PR 2: the SMTP settings, read and checked only when the provider is smtp.
+  let smtp: SmtpConfig | null = null;
+  if (provider === 'smtp') {
+    if (fromAddress === null)
+      add('MAIL_FROM_ADDRESS', 'MISSING', 'is required when MAIL_PROVIDER is smtp.');
+    const host = opt('MAIL_SMTP_HOST');
+    if (host === null) add('MAIL_SMTP_HOST', 'MISSING', 'is required when MAIL_PROVIDER is smtp.');
+    else if (!/^[A-Za-z0-9.-]{1,253}$/.test(host))
+      add('MAIL_SMTP_HOST', 'FORMAT', 'must be a host name or address only (no scheme or port).');
+    const portRaw = opt('MAIL_SMTP_PORT');
+    let port: number | null = null;
+    if (portRaw === null)
+      add('MAIL_SMTP_PORT', 'MISSING', 'is required when MAIL_PROVIDER is smtp.');
+    else if (/^[0-9]{1,5}$/.test(portRaw) && Number(portRaw) >= 1 && Number(portRaw) <= 65535)
+      port = Number(portRaw);
+    else add('MAIL_SMTP_PORT', 'NOT_ALLOWED', 'must be a whole number from 1 to 65535.');
+    const secureRaw = opt('MAIL_SMTP_SECURE') ?? 'off';
+    if (secureRaw !== 'on' && secureRaw !== 'off')
+      add('MAIL_SMTP_SECURE', 'NOT_ALLOWED', 'must be on or off (default off).');
+    const user = opt('MAIL_SMTP_USER');
+    const secretValue = opt('MAIL_SMTP_PASSWORD');
+    if ((user === null) !== (secretValue === null))
+      add(
+        user === null ? 'MAIL_SMTP_USER' : 'MAIL_SMTP_PASSWORD',
+        'MISSING',
+        'must be set together with the other sign-in setting, or both left unset.',
+      );
+    if (host !== null && port !== null && problems.length === 0)
+      smtp = { host, port, secure: secureRaw === 'on', user, password: secretValue };
+  }
+
   if (problems.length > 0) return { ok: false, problems };
   return {
     ok: true,
-    config: { provider, sendEnabled: sendRaw === 'on', fromAddress, fromName, appBaseUrl },
+    config: { provider, sendEnabled: sendRaw === 'on', fromAddress, fromName, appBaseUrl, smtp },
   };
 }

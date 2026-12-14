@@ -2,6 +2,7 @@ import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import type { configRules } from '@tdms/shared';
 import { IdService } from '../database/id.service.js';
 import { UnitOfWork } from '../database/unit-of-work.js';
+import { PasswordResetsRepository } from '../auth/password-resets.repository.js';
 import { UsersRepository } from '../auth/users.repository.js';
 import { JobHandlerRegistry, type JobContext } from '../jobs/job-handler.registry.js';
 import { EmailLogRepository } from './email-log.repository.js';
@@ -17,6 +18,8 @@ import { passwordResetMail } from './password-reset.template.js';
  * Failed with a safe code). A failed send throws, so the FS-13 retry and back-off apply; the payload,
  * which holds the raw token, is cleared when the job is Done or Failed (decision 2).
  * - provider off: MAIL_DISABLED is thrown and no email_log row is written (no provider was tried);
+ * - the reset is no longer live (used, replaced or expired): nothing is sent, no row is written, the job
+ *   ends Done;
  * - the user is gone, deactivated or has no address: one Failed row (MAIL_NO_RECIPIENT) and the job
  *   ends Done, because a retry cannot help.
  */
@@ -26,6 +29,7 @@ export class MailSendHandler implements OnModuleInit {
     private readonly registry: JobHandlerRegistry,
     private readonly uow: UnitOfWork,
     private readonly users: UsersRepository,
+    private readonly resets: PasswordResetsRepository,
     private readonly emailLog: EmailLogRepository,
     private readonly ids: IdService,
     private readonly mail: Mail,
@@ -59,6 +63,8 @@ export class MailSendHandler implements OnModuleInit {
         }),
       );
 
+    // The reset may have been used, replaced or expired while the job waited: then nothing is sent.
+    if (!(await this.uow.run((tx) => this.resets.isLive(tx, payload.record_id)))) return;
     const recipient = await this.uow.run((tx) => this.users.findMailRecipient(tx, payload.user_id));
     if (!recipient || recipient.status !== 'active' || !recipient.email) {
       if (recipient) await log('Failed', 'MAIL_NO_RECIPIENT');
@@ -72,6 +78,7 @@ export class MailSendHandler implements OnModuleInit {
       await log('Failed', failure.mailCode);
       throw failure;
     }
-    await log('Sent', null);
+    // The mail has gone out: a failed log write must not fail the job, or the retry would send it twice.
+    await log('Sent', null).catch(() => undefined);
   }
 }
