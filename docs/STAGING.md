@@ -16,7 +16,7 @@ These are public addresses, not secrets.
 
 ## Settings
 
-The API reads one list of settings (`API_SETTINGS` in `packages/shared/src/config-rules.ts`). At start the API checks them and stops with exit code 1 if one is missing or wrong; the message names the setting and the reason, never the value.
+The API reads one list of settings (`API_SETTINGS` in `packages/shared/src/config-rules.ts`), and the optional ones in `OPTIONAL_API_SETTINGS` (FS-13 `JOBS_WORKER_ENABLED`, FS-17 mail settings), each with a safe default when unset. At start the API checks them and stops with exit code 1 if one is missing or wrong; the message names the setting and the reason, never the value.
 
 | Setting             | Where it lives                                               | Secret     | Rule outside development and test                                                                    |
 | ------------------- | ------------------------------------------------------------ | ---------- | ---------------------------------------------------------------------------------------------------- |
@@ -27,6 +27,12 @@ The API reads one list of settings (`API_SETTINGS` in `packages/shared/src/confi
 | `NODE_ENV`          | set to `production` in the image (`apps/api/Dockerfile`)     | no         | `development` or `test` `APP_ENV` is refused under it                                                |
 | `VITE_API_BASE_URL` | Render, `tdms-web-staging`, Environment (read at build time) | no, public | `https://` origin with no path                                                                       |
 | `NODE_VERSION`      | Render, `tdms-web-staging`, Environment                      | no         | `22.12.0`                                                                                            |
+| `MAIL_PROVIDER`     | Render, `tdms-api-staging`, Environment (FS-17; optional)    | no         | `off` (default when unset), `fake` or `smtp` (FS-17 PR 2); leave it unset on staging until Leo decides |
+| `MAIL_SEND_ENABLED` | Render, `tdms-api-staging`, Environment (FS-17; optional)    | no         | `on` or `off` (default `off`); the real-send gate, set only by Leo                                   |
+| `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | Render, `tdms-api-staging`, Environment (FS-17; optional) | no | one address; one line of at most 100 characters (interim D069 sender until CD-01) |
+| `MAIL_SMTP_HOST`, `MAIL_SMTP_PORT`, `MAIL_SMTP_USER`, `MAIL_SMTP_SECURE` | Render, `tdms-api-staging`, Environment (FS-17 PR 2; optional) | no | read only by the SMTP adapter of FS-17 PR 2; ignored by this build |
+| `MAIL_SMTP_PASSWORD` | Render, `tdms-api-staging`, Environment (FS-17 PR 2; optional) | yes | read only by the SMTP adapter of FS-17 PR 2; ignored by this build |
+| `APP_BASE_URL`      | Render, `tdms-api-staging`, Environment (FS-17; optional)    | no         | `https://` origin with no path, not `localhost`; required unless `MAIL_PROVIDER` is `off`             |
 
 `render.yaml` lists `APP_ENV`, `DATABASE_URL` and `WEB_ORIGIN` (API) and `VITE_API_BASE_URL` and `NODE_VERSION` (web site, FS-04-BP) with `sync: false`, so it holds no value; Render asks for them once when the Blueprint is created or synced.
 
@@ -181,3 +187,5 @@ Do this after the FS-16 PR is merged and the staging web has redeployed.
 - TLS mode (FS-04-SSL): the startup rule accepts exactly `sslmode=require` or `sslmode=verify-full` and refuses every other mode. `require` is the current staging value and is unchanged. `verify-full` is the target, because the `pg` driver warns that `require` will be weaker in `pg` 9. Leo changes `DATABASE_URL` in Render to `verify-full` later, after a staging check; that is a separate step and no setting, `render.yaml` or `pg` version was changed by FS-04-SSL.
 - Staging deploys wait for green CI on `main`; see the open items in `docs/PROJECT-STATE.md`.
 - Production hosting is not decided (FS-40).
+- Password reset limit per client address (FS-17): the API does not set Express `trust proxy`, so behind the Render proxy every caller may share one address and the limit of 10 calls a minute would then apply to all callers together. To check on staging before real users; the fix (a `trust proxy` setting for the one Render hop) needs its own OK.
+- Mail on staging (FS-17): `MAIL_PROVIDER` unset means `off`, so a reset request is answered and queued but no mail is sent (the `mail.send` job ends `Failed` with `MAIL_DISABLED` when the worker runs). Nothing sends until Leo sets the mail settings himself.

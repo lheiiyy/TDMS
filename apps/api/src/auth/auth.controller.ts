@@ -1,10 +1,10 @@
 import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
-import { errors } from '@tdms/shared';
 import { Clock } from '../settings/clock.port.js';
 import { PublicAuthEndpoint, SessionOnlyEndpoint } from './auth-endpoint.js';
 import {
   configuredAppEnv,
   successEnvelope,
+  textFields,
   type AuthRequest,
   type AuthResponse,
 } from './auth-http.js';
@@ -21,30 +21,6 @@ function userBody(user: AuthUser): Record<string, unknown> {
     },
     must_change_password: user.mustChangePassword,
   };
-}
-
-/** The body must be an object whose named fields are text; a problem names the field, never a value. */
-function textFields(body: unknown, names: readonly string[]): Record<string, string> {
-  const fields: { path: string; code: string; message: string }[] = [];
-  const source =
-    body !== null && typeof body === 'object' && !Array.isArray(body)
-      ? (body as Record<string, unknown>)
-      : null;
-  if (source === null) fields.push({ path: '$', code: 'TYPE', message: 'Must be an object.' });
-  const out: Record<string, string> = {};
-  for (const name of names) {
-    const value = source?.[name];
-    if (value === undefined) fields.push({ path: name, code: 'REQUIRED', message: 'Required.' });
-    else if (typeof value !== 'string')
-      fields.push({ path: name, code: 'TYPE', message: 'Must be text.' });
-    else out[name] = value;
-  }
-  if (source !== null)
-    for (const key of Object.keys(source))
-      if (!names.includes(key))
-        fields.push({ path: 'unknown', code: 'UNKNOWN_FIELD', message: 'Unknown field.' });
-  if (fields.length > 0) throw errors.validation(fields, 'The request is not valid.');
-  return out;
 }
 
 /**

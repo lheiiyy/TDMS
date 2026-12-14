@@ -152,11 +152,16 @@ export class JobWorkerService implements OnModuleDestroy {
    * row in the same statement (decision B).
    */
   private async reclaimExpired(): Promise<void> {
-    const moved = await this.repo.reclaimStale(this.timings.leaseSeconds, LEASE_EXPIRED, {
-      environment: this.environment,
-      code: JOB_FAILED,
-      errorClass: LEASE_EXPIRED,
-    });
+    const moved = await this.repo.reclaimStale(
+      this.timings.leaseSeconds,
+      LEASE_EXPIRED,
+      {
+        environment: this.environment,
+        code: JOB_FAILED,
+        errorClass: LEASE_EXPIRED,
+      },
+      this.registry.payloadClearingTypes(),
+    );
     for (const r of moved) {
       this.logger.warn(
         r.status === 'Failed'
@@ -212,7 +217,7 @@ export class JobWorkerService implements OnModuleDestroy {
       if (held.lost) return;
       let completed: boolean;
       try {
-        completed = await this.repo.complete(held.fence);
+        completed = await this.repo.complete(held.fence, this.registry.clearsPayload(job.type));
       } catch (e) {
         // The handler succeeded; this is not a failed attempt. Stop the heartbeat (finally) and
         // leave the job Running: the lease reclaim requeues it.
@@ -249,7 +254,8 @@ export class JobWorkerService implements OnModuleDestroy {
       thrown,
       environment: this.environment,
     });
-    if (!(await this.repo.fail(fence, lastError, log))) return;
+    if (!(await this.repo.fail(fence, lastError, log, this.registry.clearsPayload(job.type))))
+      return;
     this.logger.error(`Job ${job.id} failed after ${job.attempts} attempts.`);
   }
 }

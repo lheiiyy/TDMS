@@ -178,14 +178,16 @@ export class JobsRepository {
     return n === 1;
   }
 
-  /** Running to Done. */
-  async complete(f: JobFence): Promise<boolean> {
+  /** Running to Done. With `clearPayload` (FS-17) the payload is cleared in the same statement. */
+  async complete(f: JobFence, clearPayload = false): Promise<boolean> {
     const n = await this.prisma.$executeRawUnsafe(
       `update jobs set status = 'Done', last_error = null, updated_at = now(),
-         row_version = row_version + 1
+         row_version = row_version + 1,
+         payload = case when $3::boolean then null else payload end
        where ${FENCE}`,
       f.id,
       f.rowVersion,
+      clearPayload,
     );
     return n === 1;
   }
@@ -208,12 +210,19 @@ export class JobsRepository {
    * Running to Failed (the attempts are used up) and its error_log row, in ONE statement (decision B):
    * the row is written only when the fenced update matched, and a failed insert undoes the update, so
    * a job is never Failed without its row. `log` is built by buildJobErrorLogEntry (privacy rules).
+   * With `clearPayload` (FS-17) the payload is cleared in the same statement.
    */
-  async fail(f: JobFence, lastError: string, log: ErrorLogEntry): Promise<boolean> {
+  async fail(
+    f: JobFence,
+    lastError: string,
+    log: ErrorLogEntry,
+    clearPayload = false,
+  ): Promise<boolean> {
     const n = await this.prisma.$executeRawUnsafe(
       `with f as (
          update jobs set status = 'Failed', last_error = $16, updated_at = now(),
-           row_version = row_version + 1
+           row_version = row_version + 1,
+           payload = case when $17::boolean then null else payload end
          where ${FENCE}
          returning id
        )
@@ -234,6 +243,7 @@ export class JobsRepository {
       log.entityRef,
       log.payload,
       lastError.slice(0, LAST_ERROR_MAX_CHARS),
+      clearPayload,
     );
     return n === 1;
   }
@@ -260,12 +270,14 @@ export class JobsRepository {
    * (the update re-checks updated_at after any lock wait). Every job turned Failed gets its
    * error_log row in the same statement (decision B), one row each: all or nothing. The row's
    * payload is only the job type and attempts (the same keys buildJobErrorLogEntry passes through
-   * redact(), none of them sensitive); the job payload is never copied.
+   * redact(), none of them sensitive); the job payload is never copied. A job of a type in
+   * `clearPayloadTypes` (FS-17) that turns Failed has its payload cleared in the same statement.
    */
   async reclaimStale(
     leaseSeconds: number,
     lastError: string,
     failedLog: ReclaimFailedLog,
+    clearPayloadTypes: readonly string[] = [],
   ): Promise<ReclaimedJob[]> {
     const rows = await this.prisma.$queryRawUnsafe<
       { id: string; type: string; status: 'Pending' | 'Failed'; attempts: number }[]
@@ -276,7 +288,9 @@ export class JobsRepository {
              run_after = case when attempts >= max_attempts then run_after else now() end,
              last_error = $2,
              updated_at = now(),
-             row_version = row_version + 1
+             row_version = row_version + 1,
+             payload = case when attempts >= max_attempts and type = any($6::text[]) then null
+                            else payload end
          where status = 'Running' and updated_at < now() - make_interval(secs => $1::integer)
          returning id, type, status, attempts
        ),
@@ -293,6 +307,7 @@ export class JobsRepository {
       failedLog.environment,
       failedLog.code,
       failedLog.errorClass,
+      [...clearPayloadTypes],
     );
     return rows.map((r) => ({
       id: r.id,

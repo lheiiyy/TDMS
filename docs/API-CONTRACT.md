@@ -129,8 +129,8 @@ These are the only methods callable without a token (except `auth.me`/`auth.sign
 | `auth.signOut` | W | — | `{}` | Ends the session; `AUTH.SIGNOUT` |
 | `auth.me` | R | — | Same user/scope/capabilities block, plus `acting_as{delegation_id, role, until}` when delegated | Also the keep-alive; updates last activity at most once a minute |
 | `auth.changePassword` | W | `current`, `new` | `{}` | Rule FX-002; allowed while `must_change_password` is set; ends other sessions; `AUTH.PASSWORD_CHANGED` |
-| `auth.requestReset` | W | `employee_id` | `{}` always | Never reveals whether the ID exists; mail queued (J-07); link valid 30 min (FX-001) |
-| `auth.completeReset` | W | `token`, `new_password` | `{}` | Single use; `AUTH.RESET_COMPLETED` |
+| `auth.requestReset` | W | `identifier` (Employee ID digits, or email; FS-17) | `{}` always | Never reveals whether the identifier exists; mail queued (J-07); link valid 30 min (FX-001); at most 3 per user per hour |
+| `auth.completeReset` | W | `token`, `new_password` | `{}` | Single use; rule FX-002; ends every session of the user; does not sign in; `AUTH.RESET_COMPLETED` |
 
 While `must_change_password` is set, every other method returns `FORBIDDEN` (gate in pipeline step 4).
 
@@ -522,6 +522,8 @@ The envelope (section 2) and the error codes (section 4) are unchanged. Every bo
 | `POST /api/v1/auth/sign-out` | `auth.signOut` | CSRF header, session | none | `{signed_out: true}`; clears the cookie | `AUTH_REQUIRED`, `SESSION_EXPIRED` 401, `FORBIDDEN` 403 (CSRF) |
 | `GET /api/v1/auth/me` | `auth.me` | session | none | same user block | `AUTH_REQUIRED`, `SESSION_EXPIRED` 401 |
 | `POST /api/v1/auth/change-password` | `auth.changePassword` | CSRF header, session | `current_password`, `new_password` | `{changed: true, must_change_password: false}`; other sessions of the user end | `AUTH_FAILED` 401 (wrong current password, counted like a wrong sign-in), `AUTH_LOCKED` 429, `VALIDATION` 400 (rule FX-002), `FORBIDDEN` 403 (CSRF) |
+| `POST /api/v1/auth/password-reset/request` | `auth.requestReset` | CSRF header; no session (PUBLIC, FS-17) | `identifier` | `{}` for every well-formed body: known, unknown, invalid, deactivated and address-less identifiers and a 4th request in an hour look the same | `VALIDATION` 400 (body shape only), `AUTH_LOCKED` 429 with `retry_after` (address limit), `FORBIDDEN` 403 (CSRF) |
+| `POST /api/v1/auth/password-reset/complete` | `auth.completeReset` | CSRF header; no session (PUBLIC, FS-17) | `token`, `new_password` | `{}`; sets no cookie | `VALIDATION` 400 (`token` with `INVALID_OR_EXPIRED` for an unknown, used, expired or malformed token, always the same; `new_password` with the FX-002 codes, and the token stays usable), `AUTH_LOCKED` 429 with `retry_after` (address limit), `FORBIDDEN` 403 (CSRF) |
 
 HTTP status per code: `AUTH_FAILED`, `AUTH_REQUIRED`, `SESSION_EXPIRED` 401; `FORBIDDEN` 403; `VALIDATION` 400; `AUTH_LOCKED` 429; `CONFLICT` 409; `CONFIG_MISSING` 503 (a required setting such as CFG-001 to CFG-003 is not set yet; sign-in fails closed until the first-Admin bootstrap or an Admin sets it).
 
@@ -529,7 +531,9 @@ HTTP status per code: `AUTH_FAILED`, `AUTH_REQUIRED`, `SESSION_EXPIRED` 401; `FO
 
 **CSRF.** Every `POST`, `PUT`, `PATCH` and `DELETE`, sign-in included, must send `X-TDMS-CSRF: 1`; when an `Origin` header is present it must equal `WEB_ORIGIN`. Otherwise `FORBIDDEN` and nothing changes. CORS allows `WEB_ORIGIN` only, with credentials, and the headers `Content-Type`, `X-TDMS-CSRF` and `X-Request-Id`. The web client (FS-16) must send `credentials: 'include'` on every call and the CSRF header on every write.
 
-**Forced change.** While `must_change_password` is set, every endpoint except `me`, `change-password` and `sign-out` returns `FORBIDDEN`. Since FS-18 the session check and this gate are global (`AuthzGuard`): a route with no marker is refused, and a route opts out only by an explicit `@Public()` marker (the three public endpoints listed in CLAUDE.md).
+**Password reset (FS-17).** One `identifier` field: digits are an Employee ID, text with `@` is an email (compared without regard to case), so the answer never says which matched. A known, active user with an email gets a single-use token (32 random bytes, base64url; only its SHA-256 is stored in `password_resets`), valid 30 minutes (FX-001), and earlier unused tokens of that user end. The mail is queued as a `mail.send` job (J-07) and carries the link `APP_BASE_URL/reset-password#token=<token>`: the token is in the URL fragment, so it never reaches a server log or a referrer. The address is read from `users` when the mail is sent and is never copied. Audit: `AUTH.RESET_REQUESTED` and `AUTH.RESET_COMPLETED` (entity `password_resets`, no token, hash or address), each in the transaction of its change; nothing is audited for an unknown identifier. Limits (code constants, not settings): at most 3 requests per user in 60 minutes (the 4th answers `{}` and does nothing), and at most 10 calls of the two routes together per client address in 60 seconds, in process memory only (the address is never stored or logged); a refusal is `AUTH_LOCKED` 429 with `retry_after` and a `Retry-After` header. Completion does not sign the person in.
+
+**Forced change.** While `must_change_password` is set, every endpoint except `me`, `change-password` and `sign-out` returns `FORBIDDEN`. Since FS-18 the session check and this gate are global (`AuthzGuard`): a route with no marker is refused, and a route opts out only by an explicit `@Public()` marker (the three public endpoints listed in CLAUDE.md, and the two FS-17 password reset routes, Leo's OK on issue #164).
 
 **Expired session on sign-out (note for FS-16).** `sign-out` with an expired or ended session returns `SESSION_EXPIRED` or `AUTH_REQUIRED` 401 and does not clear the cookie; the web client treats any 401 as signed out and drops its own state.
 

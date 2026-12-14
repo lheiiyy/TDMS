@@ -7,7 +7,10 @@ import { AUTH_ENDPOINT_KEY, type AuthEndpointMeta } from '../auth/auth-endpoint-
  * with no marker is refused by the global AuthzGuard. They share the FS-14 metadata key.
  */
 
-/** PUBLIC: callable without a session. Only GET /health, GET /ready and POST /api/v1/auth/sign-in. */
+/**
+ * PUBLIC: callable without a session. Only GET /health, GET /ready, POST /api/v1/auth/sign-in and the two
+ * FS-17 password reset routes (POST /api/v1/auth/password-reset/request and .../complete; issue #164).
+ */
 export const Public = (): MethodDecorator & ClassDecorator =>
   SetMetadata<string, AuthEndpointMeta>(AUTH_ENDPOINT_KEY, {
     kind: 'public',

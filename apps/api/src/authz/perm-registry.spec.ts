@@ -8,8 +8,17 @@ import { AUTH_ENDPOINT_KEY, type AuthEndpointMeta } from '../auth/auth-endpoint-
 import { AppModule } from '../app.module.js';
 import { Perm, Public } from './perm.decorator.js';
 
-/** The only public endpoints (CLAUDE.md, Layers; no other public endpoint without Leo's OK). */
-const PUBLIC_ROUTES = ['GET /health', 'GET /ready', 'POST /api/v1/auth/sign-in'];
+/**
+ * The only public endpoints (CLAUDE.md, Layers; no other public endpoint without Leo's OK). FS-17: the
+ * two password reset routes, public by nature (Leo's OK, issue #164, decision 3).
+ */
+const PUBLIC_ROUTES = [
+  'GET /health',
+  'GET /ready',
+  'POST /api/v1/auth/sign-in',
+  'POST /api/v1/auth/password-reset/request',
+  'POST /api/v1/auth/password-reset/complete',
+];
 /**
  * Session required, any role, no PERM id: the pre-authorization methods of API-CONTRACT section 5 (FS-18
  * plan L3), and the two master data reads of brands, which API-CONTRACT section 8.4 gives to every
@@ -118,6 +127,13 @@ describe('PERM registry (FS-18 request item 3)', () => {
     const routes = routesOf(controllers);
     expect(routes.length).toBeGreaterThanOrEqual(12);
     expect(violations(routes)).toEqual([]);
+    // FS-17: the public routes are exactly the five listed; the reset routes carry @Public().
+    expect(
+      routes
+        .filter((r) => r.meta?.kind === 'public')
+        .map((r) => r.key)
+        .sort(),
+    ).toEqual([...PUBLIC_ROUTES].sort());
     // FS-28: the brands routes are exactly the two session-only reads and the four PERM-061 writes.
     const brands = routes.filter((r) => r.key.includes('/api/v1/brands'));
     expect(brands.map((r) => r.key).sort()).toEqual(
