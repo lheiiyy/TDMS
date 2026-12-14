@@ -46,13 +46,18 @@ const INSERT_GUARDS: Record<string, string> = {
  * (FS-28 migration 0009: brand code is permanent, ENT-010). They are not append-only.
  */
 const GUARDED_TABLES: Record<string, string> = { brands: 'brands_code_permanent' };
-/** User-reference columns that have their foreign key to users (FS-14 migration 0007, FS-18 0008, FS-28 0009, FS-29 0011 to 0015). */
+/**
+ * User-reference columns that have their foreign key to users (FS-14 migration 0007, FS-18 0008, FS-28 0009,
+ * FS-29 0011 to 0015, FS-17 0016). email_log.to_user_id (FS-17 0017) also has its key; its name is not a
+ * user_id or *_by column, so the scan below does not list it.
+ */
 const RESOLVED_FK = [
   'audit_log.user_id',
   'brands.created_by',
   'brands.updated_by',
   'locations.created_by',
   'locations.updated_by',
+  'password_resets.user_id',
   'positions.created_by',
   'positions.updated_by',
   'regions.created_by',
