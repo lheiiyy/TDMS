@@ -8,12 +8,13 @@ import { FakeMail } from './fake.mail.js';
 import { MailSendHandler } from './mail-send.handler.js';
 import { MAIL_CONFIG, mailConfigFromEnv } from './mail.config.js';
 import { Mail, OffMail } from './mail.port.js';
+import { SmtpMail } from './smtp.mail.js';
 
-/** The provider for MAIL_PROVIDER: off (default) or fake. smtp is refused at startup until FS-17 PR 2. */
+/** The provider for MAIL_PROVIDER: off (default), fake or smtp (which sends only while MAIL_SEND_ENABLED is on). */
 export function mailProviderFor(config: configRules.MailConfig): Mail {
   if (config.provider === 'fake') return new FakeMail();
-  if (config.provider === 'off') return new OffMail();
-  throw new Error('MAIL_PROVIDER smtp is not available in this build.');
+  if (config.provider === 'smtp') return new SmtpMail(config);
+  return new OffMail();
 }
 
 /**

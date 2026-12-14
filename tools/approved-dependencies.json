@@ -1,5 +1,5 @@
 {
-  "_note": "Dependencies approved by Leo for slice FS-02 (2026-11-07), FS-03 (2026-11-07), FS-14 (2026-11-20, @node-rs/argon2 for argon2id password hashing) and FS-15 (2026-11-18, @playwright/test for the web shell checks), FS-15-FIX (2026-12-04, @fontsource-variable/figtree and @fontsource-variable/jetbrains-mono, OFL-1.1, self-hosted fonts for the web theme), exact pins. @tdms/shared is the internal workspace link, not a third-party package. Any change is a scope change and needs Leo's OK.",
+  "_note": "Dependencies approved by Leo for slice FS-02 (2026-11-07), FS-03 (2026-11-07), FS-14 (2026-11-20, @node-rs/argon2 for argon2id password hashing) and FS-15 (2026-11-18, @playwright/test for the web shell checks), FS-15-FIX (2026-12-04, @fontsource-variable/figtree and @fontsource-variable/jetbrains-mono, OFL-1.1, self-hosted fonts for the web theme), FS-17 (2026-12-14, nodemailer 10.6.1 for the SMTP mail adapter; released 2026-11-20, over two weeks old), exact pins. @tdms/shared is the internal workspace link, not a third-party package. Any change is a scope change and needs Leo's OK.",
   "node": ">=22.12",
   "overrides": {
     "effect": {
@@ -33,6 +33,7 @@
         "@prisma/adapter-pg": "7.10.1",
         "@prisma/client": "7.10.1",
         "@tdms/shared": "0.0.0",
+        "nodemailer": "10.6.1",
         "pg": "8.23.1",
         "reflect-metadata": "0.2.2",
         "rxjs": "7.8.2"

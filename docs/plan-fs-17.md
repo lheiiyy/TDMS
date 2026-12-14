@@ -124,3 +124,11 @@ PR 1 built on `claude/fs-17` (tasks 1 to 6), with decisions 1 to 3 as recommende
 Deviations: with `MAIL_PROVIDER=off` the job writes no `email_log` row (no provider is tried; the `provider` check allows only `fake` and `smtp`); a recipient who is gone, deactivated or without an address gets one `Failed` row (`MAIL_NO_RECIPIENT`) and the job ends Done (a retry cannot help). The limit refusal is `AUTH_LOCKED` 429 with `retry_after` and a `Retry-After` header.
 
 Open items: `tools/migrate.int.test.mjs` must list `0016` and `0017` and the two tables (outside the file list; `npm run test:db` fails on that one test until then); `db/migrations/README.md` and the public endpoint list in `CLAUDE.md` do not name the FS-17 additions yet; the per-address limit and Express `trust proxy` behind Render (STAGING, known risks); the root example environment file change could not be staged by the build session (a local hook refused it).
+
+### PR 2 status (2026-12-14, branch `claude/fs-17-pr2`)
+
+Decision 4 answered by Leo: `nodemailer`, exact pin 10.6.1 (released 2026-11-20), added to `tools/approved-dependencies.json`. Task 7 done: `SmtpMail`, `nodemailer.d.ts` (minimal local types), the `smtp` provider in `MailModule`, the `smtp` checks in `readMailConfig` (`MAIL_SMTP_*`), and `smtp.mail.spec.ts` against an in-process server on 127.0.0.1.
+
+Extra, from the Lead's MINOR notes 2 and 3 on PR #165 and Leo's CONTINUE of 2026-12-14, all inside Files in scope: the new optional setting `TRUSTED_PROXY_HOPS` (`config-rules.ts`, `reset-rate-limiter.ts`, the controller and `auth.module.ts`) instead of editing `main.ts` (outside scope); `PasswordResetsRepository.isLive` and `endEarlierUnusedIds`; `JobsRepository.dropPending`; the handler liveness check; the `Sent` log write no longer fails the job.
+
+Note for the merge gate: `apps/api/package.json`, `package-lock.json` and `tools/approved-dependencies.json` are named in task 7 but are not in the `Files in scope:` line, which is Leo's to accept (he taps Merge, Risk: high). Not covered by a test: the `TRUSTED_PROXY_HOPS` wiring through the HTTP layer (the address function and the setting are unit tested; hops 0 is covered by the existing HTTP spec).

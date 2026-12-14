@@ -52,12 +52,14 @@ test('a valid staging and a valid development configuration are accepted', () =>
       webOrigin: 'https://tdms-staging.example.dev',
       port: 10000,
       jobsWorkerEnabled: false,
+      trustedProxyHops: 0,
       mail: {
         provider: 'off',
         sendEnabled: false,
         fromAddress: null,
         fromName: null,
         appBaseUrl: null,
+        smtp: null,
       },
     });
   assert.equal(validateConfig(DEV).ok, true);
@@ -281,6 +283,7 @@ const OFF = {
   fromAddress: null,
   fromName: null,
   appBaseUrl: null,
+  smtp: null,
 };
 
 test('mail settings are named once; only the SMTP password is secret; every one is optional', () => {
@@ -305,7 +308,7 @@ test('mail settings are named once; only the SMTP password is secret; every one 
   );
   assert.deepEqual(
     OPTIONAL_API_SETTINGS.map((s) => s.name),
-    ['JOBS_WORKER_ENABLED', ...MAIL_SETTINGS.map((s) => s.name)],
+    ['JOBS_WORKER_ENABLED', 'TRUSTED_PROXY_HOPS', ...MAIL_SETTINGS.map((s) => s.name)],
   );
 });
 
@@ -335,6 +338,7 @@ test('MAIL_PROVIDER=fake needs APP_BASE_URL (a bare origin); it opens no connect
       fromAddress: 'sender@example.test',
       fromName: 'TDMS',
       appBaseUrl: 'http://localhost:5173',
+      smtp: null,
     });
 });
 
@@ -357,8 +361,70 @@ test('APP_BASE_URL: a bare origin; https and not localhost outside development a
   assert.deepEqual(codes({ ...STAGING, APP_BASE_URL: 'not a url' }), ['APP_BASE_URL:FORMAT']);
 });
 
-test('MAIL_PROVIDER=smtp is refused in this build, and always when APP_ENV is test', () => {
-  assert.deepEqual(codes({ ...STAGING, MAIL_PROVIDER: 'smtp' }), ['MAIL_PROVIDER:NOT_AVAILABLE']);
+const SMTP_OK = {
+  ...STAGING,
+  MAIL_PROVIDER: 'smtp',
+  APP_BASE_URL: 'https://tdms-staging.example.dev',
+  MAIL_FROM_ADDRESS: 'sender@example.test',
+  MAIL_SMTP_HOST: 'smtp.example.test',
+  MAIL_SMTP_PORT: '587',
+};
+
+test('MAIL_PROVIDER=smtp needs the sender, host and port; sign-in values come as a pair; send stays off', () => {
+  const r = validateConfig(SMTP_OK);
+  assert.equal(r.ok, true);
+  if (r.ok) {
+    assert.equal(r.config.mail.sendEnabled, false);
+    assert.deepEqual(r.config.mail.smtp, {
+      host: 'smtp.example.test',
+      port: 587,
+      secure: false,
+      user: null,
+      password: null,
+    });
+  }
+  assert.deepEqual(
+    codes({ ...STAGING, APP_BASE_URL: SMTP_OK.APP_BASE_URL, MAIL_PROVIDER: 'smtp' }),
+    ['MAIL_FROM_ADDRESS:MISSING', 'MAIL_SMTP_HOST:MISSING', 'MAIL_SMTP_PORT:MISSING'],
+  );
+  assert.deepEqual(codes({ ...SMTP_OK, MAIL_SMTP_PORT: '70000' }), ['MAIL_SMTP_PORT:NOT_ALLOWED']);
+  assert.deepEqual(codes({ ...SMTP_OK, MAIL_SMTP_HOST: 'smtp://x:25' }), ['MAIL_SMTP_HOST:FORMAT']);
+  assert.deepEqual(codes({ ...SMTP_OK, MAIL_SMTP_SECURE: 'yes' }), [
+    'MAIL_SMTP_SECURE:NOT_ALLOWED',
+  ]);
+  assert.deepEqual(codes({ ...SMTP_OK, MAIL_SMTP_USER: 'someone' }), [
+    'MAIL_SMTP_PASSWORD:MISSING',
+  ]);
+  const both = validateConfig({
+    ...SMTP_OK,
+    MAIL_SMTP_USER: 'someone',
+    MAIL_SMTP_PASSWORD: 'placeholder-value',
+    MAIL_SMTP_SECURE: 'on',
+    MAIL_SEND_ENABLED: 'on',
+  });
+  assert.equal(both.ok, true);
+  if (both.ok) {
+    assert.equal(both.config.mail.sendEnabled, true);
+    assert.equal(both.config.mail.smtp?.secure, true);
+  }
+  // the SMTP names are not checked for the other providers
+  assert.equal(validateConfig({ ...STAGING, MAIL_SMTP_PORT: 'junk' }).ok, true);
+});
+
+test('TRUSTED_PROXY_HOPS is 0 to 2, default 0, and a bad value names the setting only', () => {
+  const hops = (v: string | undefined) => {
+    const r = validateConfig(v === undefined ? STAGING : { ...STAGING, TRUSTED_PROXY_HOPS: v });
+    return r.ok ? r.config.trustedProxyHops : r.problems.map((p) => p.name + ':' + p.code);
+  };
+  assert.equal(hops(undefined), 0);
+  assert.equal(hops(' '), 0);
+  assert.equal(hops('1'), 1);
+  assert.equal(hops('2'), 2);
+  for (const bad of ['3', '-1', 'one', '1.5'])
+    assert.deepEqual(hops(bad), ['TRUSTED_PROXY_HOPS:NOT_ALLOWED']);
+});
+
+test('MAIL_PROVIDER=smtp is always refused when APP_ENV is test', () => {
   assert.deepEqual(codes({ ...DEV, APP_ENV: 'test', MAIL_PROVIDER: 'smtp' }), [
     'MAIL_PROVIDER:NOT_IN_TEST',
   ]);

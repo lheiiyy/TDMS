@@ -3,6 +3,7 @@ import { FakeMail } from './fake.mail.js';
 import { mailConfigFromEnv } from './mail.config.js';
 import { mailProviderFor } from './mail.module.js';
 import { Mail, MailError, OffMail } from './mail.port.js';
+import { SmtpMail } from './smtp.mail.js';
 
 // FS-17 PR 1, task 3: the Mail port, the off and fake providers, the startup choice. Placeholders only.
 const MSG = { to: 'someone@example.test', subject: 'Subject', text: 'Body' };
@@ -61,6 +62,23 @@ describe('Mail port (FS-17)', () => {
     expect(() => mailConfigFromEnv({ APP_ENV: 'test', MAIL_PROVIDER: 'smtp' })).toThrow(
       /NOT_IN_TEST/,
     );
-    expect(() => mailConfigFromEnv({ MAIL_PROVIDER: 'smtp' })).toThrow(/NOT_AVAILABLE/);
+    expect(() => mailConfigFromEnv({ MAIL_PROVIDER: 'smtp' })).toThrow(/MAIL_SMTP_HOST MISSING/);
+  });
+
+  it('smtp builds the SmtpMail provider, which sends only while MAIL_SEND_ENABLED is on', async () => {
+    const config = mailConfigFromEnv({
+      APP_ENV: 'development',
+      MAIL_PROVIDER: 'smtp',
+      APP_BASE_URL: 'http://localhost:5173',
+      MAIL_FROM_ADDRESS: 'sender@example.test',
+      MAIL_SMTP_HOST: '127.0.0.1',
+      MAIL_SMTP_PORT: '2525',
+    });
+    const mail = mailProviderFor(config);
+    expect(mail).toBeInstanceOf(SmtpMail);
+    expect(mail.provider).toBe('smtp');
+    expect(config.sendEnabled).toBe(false);
+    const e = await mail.send(MSG).catch((x: unknown) => x);
+    expect((e as MailError).mailCode).toBe('MAIL_DISABLED');
   });
 });

@@ -47,6 +47,23 @@ export class PasswordResetsRepository {
       update password_resets set used_at = now() where user_id = ${userId} and used_at is null`;
   }
 
+  /** Like endEarlierUnused, but returns the ids that were ended (their queued mails are then dropped). */
+  async endEarlierUnusedIds(tx: Transaction, userId: string): Promise<string[]> {
+    assertTransaction(tx, 'PasswordResetsRepository.endEarlierUnusedIds');
+    const rows = await tx.$queryRaw<{ id: string }[]>`
+      update password_resets set used_at = now()
+      where user_id = ${userId} and used_at is null returning id`;
+    return rows.map((x) => x.id);
+  }
+
+  /** True while the reset is unused and unexpired (the mail handler checks this before it sends). */
+  async isLive(tx: Transaction, id: string): Promise<boolean> {
+    assertTransaction(tx, 'PasswordResetsRepository.isLive');
+    const rows = await tx.$queryRaw<{ live: boolean }[]>`
+      select (used_at is null and expires_at > now()) as live from password_resets where id = ${id}`;
+    return rows[0]?.live === true;
+  }
+
   /** The reset of a token hash, locked until the transaction ends (parallel completions queue here). */
   async lockByTokenHash(tx: Transaction, tokenHash: Buffer): Promise<ResetRow | null> {
     assertTransaction(tx, 'PasswordResetsRepository.lockByTokenHash');

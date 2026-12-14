@@ -125,6 +125,7 @@ describe('password reset over HTTP (integration, real PostgreSQL; FS-17)', () =>
         fromAddress: null,
         fromName: null,
         appBaseUrl: WEB,
+        smtp: null,
       })
       .compile();
     app = moduleRef.createNestApplication();

@@ -8,7 +8,7 @@ import { Argon2idHasher, PasswordHasher } from './password-hasher.js';
 import { PasswordResetController } from './password-reset.controller.js';
 import { PasswordResetService } from './password-reset.service.js';
 import { PasswordResetsRepository } from './password-resets.repository.js';
-import { ResetRateLimiter } from './reset-rate-limiter.js';
+import { proxyHopsFromEnv, ResetRateLimiter, TRUSTED_PROXY_HOPS } from './reset-rate-limiter.js';
 import { SessionGuard } from './session.guard.js';
 import { SessionsRepository } from './sessions.repository.js';
 import { UsersRepository } from './users.repository.js';
@@ -26,7 +26,8 @@ import { UsersRepository } from './users.repository.js';
     PasswordResetsRepository,
     PasswordResetService,
     ResetRateLimiter,
+    { provide: TRUSTED_PROXY_HOPS, useFactory: () => proxyHopsFromEnv() },
   ],
-  exports: [AuthService, SessionGuard, PasswordHasher, UsersRepository],
+  exports: [AuthService, SessionGuard, PasswordHasher, UsersRepository, PasswordResetsRepository],
 })
 export class AuthModule {}

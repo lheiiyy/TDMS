@@ -178,6 +178,21 @@ export class JobsRepository {
     return n === 1;
   }
 
+  /**
+   * FS-17: ends a still Pending job that is no longer needed (Done, payload cleared) in the caller's
+   * transaction, so a raw reset token does not stay in `jobs.payload` after its reset was used or
+   * replaced. A Running job is left to its worker, which clears the payload when it finishes.
+   */
+  async dropPending(tx: Transaction, type: string, dedupeKey: string): Promise<number> {
+    return tx.$executeRawUnsafe(
+      `update jobs set status = 'Done', payload = null, last_error = null, updated_at = now(),
+         row_version = row_version + 1
+       where type = $1 and dedupe_key = $2 and status = 'Pending'`,
+      type,
+      dedupeKey,
+    );
+  }
+
   /** Running to Done. With `clearPayload` (FS-17) the payload is cleared in the same statement. */
   async complete(f: JobFence, clearPayload = false): Promise<boolean> {
     const n = await this.prisma.$executeRawUnsafe(

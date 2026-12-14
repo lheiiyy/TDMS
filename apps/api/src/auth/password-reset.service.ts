@@ -68,7 +68,8 @@ export class PasswordResetService {
         return;
       }
       if (!authRules.userResetAllowed(await this.resets.countRecent(tx, user.id))) return;
-      await this.resets.endEarlierUnused(tx, user.id);
+      for (const earlier of await this.resets.endEarlierUnusedIds(tx, user.id))
+        await this.jobs.dropPending(tx, MAIL_SEND_JOB, `reset:${earlier}`);
       const resetId = await this.ids.allocate('RST', undefined, tx);
       await this.resets.create(tx, { id: resetId, userId: user.id, tokenHash });
       const payload: PasswordResetMailPayload = {
@@ -113,6 +114,7 @@ export class PasswordResetService {
       const problems = authRules.checkPassword(replacement, same);
       if (problems.length > 0) return { kind: 'weak' as const, problems };
       if (!(await this.resets.consume(tx, row.id))) return { kind: 'invalid' as const };
+      await this.jobs.dropPending(tx, MAIL_SEND_JOB, `reset:${row.id}`);
       const now = this.clock.now();
       await this.users.setPassword(tx, user.id, await this.hasher.hash(replacement), now);
       await this.sessions.endAllForUser(tx, user.id, 'password_changed', now);
