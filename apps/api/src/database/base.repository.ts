@@ -133,6 +133,10 @@ export abstract class BaseRepository {
     return rows[0] ?? null;
   }
 
+  /**
+   * `options.stampUpdatedAt` (FS-29 S9) also sets `updated_at = now()` in the same UPDATE, so a table
+   * with that column needs no second statement; the database clock stamps it, never the application one.
+   */
   protected async updateVersioned(
     tx: Transaction,
     table: string,
@@ -140,6 +144,7 @@ export abstract class BaseRepository {
     expectedVersion: number,
     changes: Record<string, unknown>,
     readableColumns: readonly string[],
+    options: { stampUpdatedAt?: boolean } = {},
   ): Promise<Record<string, unknown>> {
     assertTransaction(tx, 'BaseRepository.updateVersioned');
     if (!Number.isInteger(expectedVersion) || expectedVersion < 1)
@@ -153,8 +158,12 @@ export abstract class BaseRepository {
     if (columns.length === 0) throw new Error('updateVersioned needs at least one change.');
     if (columns.some((c) => c === 'id' || c === 'row_version'))
       throw new Error('id and row_version cannot be changed by the caller.');
+    if (options.stampUpdatedAt && columns.includes('updated_at'))
+      throw new Error('updated_at is stamped by the database; do not send it as well.');
     const t = ident(table, 'table');
-    const sets = columns.map((c, i) => `${ident(c, 'column')} = $${i + 1}`).join(', ');
+    const sets =
+      columns.map((c, i) => `${ident(c, 'column')} = $${i + 1}`).join(', ') +
+      (options.stampUpdatedAt ? ', "updated_at" = now()' : '');
     const idAt = columns.length + 1;
     const verAt = columns.length + 2;
     const updated = await tx.$queryRawUnsafe<Record<string, unknown>[]>(

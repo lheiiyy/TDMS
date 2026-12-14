@@ -20,8 +20,10 @@ const log = new JsonLogger();
  */
 const ENVELOPE_STATUS: Readonly<Record<string, number>> = {
   CONFLICT: 409,
-  // FS-28 (Leo, 2026-12-13): an unknown id (API-CONTRACT section 4). Only this code is added; NOT_IN_SCOPE is a follow-up.
+  // FS-28 (Leo, 2026-12-13): an unknown id (API-CONTRACT section 4).
   NOT_FOUND: 404,
+  // FS-29 S8 (Leo, issue #160): a filter outside the caller's scope (API-CONTRACT section 4), never a 500.
+  NOT_IN_SCOPE: 403,
   AUTH_FAILED: 401,
   AUTH_REQUIRED: 401,
   SESSION_EXPIRED: 401,

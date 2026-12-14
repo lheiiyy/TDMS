@@ -125,11 +125,11 @@ export class BrandsRepository extends BaseRepository {
     return rows.length > 0;
   }
 
-  /** Is the name used by another active brand? */
+  /** Is the name used by another active brand, without regard to case (FS-29 S9, migration 0010)? */
   async activeNameTaken(tx: Transaction, name: string, exceptId: string | null): Promise<boolean> {
     assertTransaction(tx, 'BrandsRepository.activeNameTaken');
     const rows = await tx.$queryRawUnsafe<unknown[]>(
-      `select 1 from brands where name = $1 and status = 'active' and ($2::text is null or id <> $2) limit 1`,
+      `select 1 from brands where lower(name) = lower($1) and status = 'active' and ($2::text is null or id <> $2) limit 1`,
       name,
       exceptId,
     );
@@ -178,12 +178,12 @@ export class BrandsRepository extends BaseRepository {
         expectedVersion,
         { ...changes, updated_by: userId },
         BRAND_COLUMNS,
+        // One UPDATE (FS-29 S9): the database clock stamps updated_at; a repository never reads the application clock.
+        { stampUpdatedAt: true },
       );
     } catch (e) {
       duplicate(e);
     }
-    // The database clock stamps the change; a repository never reads the application clock.
-    await tx.$executeRawUnsafe(`update brands set updated_at = now() where id = $1`, id);
     return (await this.getForUpdate(tx, id))!;
   }
 

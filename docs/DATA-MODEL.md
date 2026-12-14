@@ -222,10 +222,13 @@ to/user, template, record ref, sent_at, result (CAPAR PDF send date lives here a
 code (permanent), name, colour. History F. Owner MasterDataService. D; B if unreferenced. Optimistic.
 
 - **Schema note (FS-28 T1, migration `0009`; schema OK: Leo, issue #158, plan L1 and L5):** columns `id` (`BRD-nnnn`), `code`, `name`, `colour`, `status` (`active`, `inactive`; the active flag, as on `users`), `row_version`, `created_at`, `created_by`, `updated_at`, `updated_by` (keys to `users`); no `is_active` and no `legacy_ref` column. `code` is 2 to 10 capital letters or digits, unique without regard to case and permanent (a trigger refuses a change). `name` is 1 to 80 characters, unique among active brands. `colour` is `#RRGGBB` or empty (stored as null). Delete is not built in FS-28 (Leo, L3): brands are deactivated only; delete through the Recycle bin arrives with FS-24.
+- **Schema note (FS-29 T1, migration `0010`; schema OK: Leo, issue #160, plan S1 and S9):** the active-name uniqueness ignores case (unique index on `lower(name)` among active brands); the name is trimmed (leading and trailing spaces) before validation and storage. No column change.
 
 ### ENT-011 regions — `REG-` — MUT
 
 name. Filter only, not an assignment (D005). F. D; B if unreferenced.
+
+- **Schema note (FS-29 T2, migration `0011`; schema OK: Leo, issue #160, plan S1):** columns `id` (`REG-nnnn`), `name`, `status` (`active`, `inactive`), `row_version`, `created_at`, `created_by`, `updated_at`, `updated_by` (keys to `users`); no code, `is_active` or `legacy_ref` column. `name` is 1 to 80 characters after trimming, not blank, unique among active regions without regard to case. API `/api/v1/regions` (reads any signed-in role, writes PERM-061; audit `MASTER.REGION.*`); no delete (FS-24).
 
 ### ENT-012 locations — `LOC-` — MUT (this is also **Store**)
 
@@ -240,9 +243,13 @@ name. Filter only, not an assignment (D005). F. D; B if unreferenced.
 
 name, level (staff / manager), requires_ho_techval, brand scope. F. D; B if unreferenced.
 
+- **Schema note (FS-29 T3, migration `0012`; schema OK: Leo, issue #160, plan S1 and S3):** columns `id` (`POS-nnnn`), `name` (as regions), `level` (`staff` or `manager`), `requires_ho_techval` (boolean, not null, no default; a create must send it), `status`, `row_version` and the audit columns. Brand scope is not built: DATA-MODEL defines no column or table for it (plan S3, follow-up). API `/api/v1/positions` (writes PERM-061; audit `MASTER.POSITION.*`); no delete (FS-24).
+
 ### ENT-014 stations — `STN-` — MUT
 
 name, certification_required, validity_months (configurable per station), brand scope. F. D; B if unreferenced.
+
+- **Schema note (FS-29 T4, migration `0013`; schema OK: Leo, issue #160, plan S1 to S3):** columns `id` (`STN-nnnn`), `name` (as regions), `certification_required` (boolean, not null, no default), `validity_months` (integer 1 to 120; required when `certification_required` is true, null otherwise; CHECK `stations_validity_months_rule`), `status`, `row_version` and the audit columns. Brand scope is not built (plan S3, follow-up). API `/api/v1/stations` (writes PERM-061; audit `MASTER.STATION.*`); no delete (FS-24).
 
 ### ENT-015 station_plans / station_plan_blocks — `SPL-`† / `SPB-`† — VER
 
@@ -263,6 +270,8 @@ track (Corporate / Franchise-Agency) × brand (blank = default) → length and m
 ### ENT-019 training_programs — `PRG-` — MUT
 
 name, training_type, duration, has_post_test. F. D; B if unreferenced.
+
+- **Schema note (FS-29 T5, migration `0014_programs`; schema OK: Leo, issue #160, plan S1 and S2):** table `training_programs`; columns `id` (`PRG-nnnn`), `name` (as regions), `training_type` (text, the `value` of a lookup of the category `training_type`; the service checks it against an active lookup; no foreign key because lookups are keyed on `id`), `duration_days` (the duration, in days: integer 1 to 3650, not null; plan S2), `has_post_test` (boolean, not null, no default), `status`, `row_version` and the audit columns. API `/api/v1/programs` (writes PERM-061; audit `PROGRAM.*`); no delete (FS-24). No `training_type` lookup values are seeded; Admin adds them before real use (FS-33 gate).
 
 ## 7. Training and trainees
 

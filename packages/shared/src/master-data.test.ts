@@ -4,13 +4,28 @@ import assert from 'node:assert/strict';
 import {
   BRAND_LIST_MAX_PAGE_SIZE,
   BRAND_NAME_MAX,
+  PROGRAM_ID_PATTERN,
+  REGION_ID_PATTERN,
   brandTransition,
   checkBrandCreate,
   checkBrandListQuery,
   checkBrandTransition,
   checkBrandUpdate,
+  checkListQuery,
+  checkPositionCreate,
+  checkPositionUpdate,
+  checkProgramCreate,
+  checkProgramUpdate,
+  checkRegionCreate,
+  checkRegionUpdate,
+  checkStationCreate,
+  checkStationUpdate,
+  checkTransition,
   isBrandCode,
   isBrandColour,
+  masterTransition,
+  stationValidityProblem,
+  trimName,
 } from './master-data.js';
 
 const paths = (r: { ok: boolean; fields?: { path: string; code: string }[] }) =>
@@ -46,7 +61,8 @@ test('create: missing, wrong type, bad format, length and unknown fields', () =>
   assert.deepEqual(paths(checkBrandCreate({ code: 'fig', name: 'X' })), ['code:FORMAT']);
   assert.deepEqual(paths(checkBrandCreate({ code: 'FIG', name: 5 })), ['name:TYPE']);
   assert.deepEqual(paths(checkBrandCreate({ code: 'FIG', name: '' })), ['name:LENGTH']);
-  assert.deepEqual(paths(checkBrandCreate({ code: 'FIG', name: '   ' })), ['name:FORMAT']);
+  // FS-29 S9: the name is trimmed first, so a blank name is an empty one.
+  assert.deepEqual(paths(checkBrandCreate({ code: 'FIG', name: '   ' })), ['name:LENGTH']);
   assert.deepEqual(paths(checkBrandCreate({ code: 'FIG', name: 'a\u0007b' })), ['name:FORMAT']);
   assert.deepEqual(paths(checkBrandCreate({ code: 'FIG', name: 'x'.repeat(BRAND_NAME_MAX) })), []);
   assert.deepEqual(paths(checkBrandCreate({ code: 'FIG', name: 'x'.repeat(BRAND_NAME_MAX + 1) })), [
@@ -134,4 +150,155 @@ test('list query: defaults, status filter, page size 1 to 50, cursor is a brand 
   assert.deepEqual(paths(checkBrandListQuery({ cursor: 'LKP-0001' })), ['cursor:FORMAT']);
   assert.deepEqual(paths(checkBrandListQuery({ sort: 'name' })), ['sort:UNKNOWN_FIELD']);
   assert.deepEqual(paths(checkBrandListQuery({ status: ['a', 'b'] })), ['status:TYPE']);
+});
+
+// FS-29 T1: the shared name rule (S9) and the region, position, station and program rules (S1, S2).
+
+test('trimName: trims a text name only, returns a new object and leaves anything else alone', () => {
+  const body = { name: '  Figaro  ', code: ' FIG ' };
+  assert.deepEqual(trimName(body), { name: 'Figaro', code: ' FIG ' });
+  assert.deepEqual(body, { name: '  Figaro  ', code: ' FIG ' });
+  for (const other of [null, 5, 'x', [1], { name: 5 }, { colour: '#000000' }])
+    assert.equal(trimName(other), other);
+});
+
+test('brands: the name is trimmed before validation and storage (S9)', () => {
+  assert.deepEqual(checkBrandCreate({ code: 'FIG', name: '  Figaro \t' }), {
+    ok: true,
+    value: { code: 'FIG', name: 'Figaro', colour: null },
+  });
+  assert.deepEqual(checkBrandUpdate({ row_version: 1, name: ' New ' }), {
+    ok: true,
+    value: { rowVersion: 1, name: 'New' },
+  });
+  // 80 characters after trimming pass; the spaces around them do not count
+  assert.deepEqual(
+    paths(checkBrandCreate({ code: 'FIG', name: ` ${'x'.repeat(BRAND_NAME_MAX)} ` })),
+    [],
+  );
+});
+
+test('regions: name only, trimmed, 1 to 80; update needs row_version and the name', () => {
+  assert.deepEqual(checkRegionCreate({ name: ' North ' }), { ok: true, value: { name: 'North' } });
+  assert.deepEqual(paths(checkRegionCreate({})), ['name:REQUIRED']);
+  assert.deepEqual(paths(checkRegionCreate({ name: ' ' })), ['name:LENGTH']);
+  assert.deepEqual(paths(checkRegionCreate({ name: 'x'.repeat(81) })), ['name:LENGTH']);
+  assert.deepEqual(paths(checkRegionCreate({ name: 'N', code: 'N1' })), ['code:UNKNOWN_FIELD']);
+  assert.deepEqual(checkRegionUpdate({ row_version: 2, name: 'South' }), {
+    ok: true,
+    value: { rowVersion: 2, name: 'South' },
+  });
+  assert.deepEqual(paths(checkRegionUpdate({ row_version: 2 })), ['$:REQUIRED']);
+  assert.deepEqual(paths(checkRegionUpdate({ name: 'S' })), ['row_version:REQUIRED']);
+});
+
+test('positions: level staff or manager, requires_ho_techval required on create (no default)', () => {
+  assert.deepEqual(
+    checkPositionCreate({ name: 'Cook', level: 'staff', requires_ho_techval: false }),
+    { ok: true, value: { name: 'Cook', level: 'staff', requires_ho_techval: false } },
+  );
+  assert.deepEqual(paths(checkPositionCreate({ name: 'Cook' })), [
+    'level:REQUIRED',
+    'requires_ho_techval:REQUIRED',
+  ]);
+  assert.deepEqual(
+    paths(checkPositionCreate({ name: 'Cook', level: 'chef', requires_ho_techval: 'yes' })),
+    ['level:ENUM', 'requires_ho_techval:TYPE'],
+  );
+  assert.deepEqual(checkPositionUpdate({ row_version: 1, level: 'manager' }), {
+    ok: true,
+    value: { rowVersion: 1, level: 'manager' },
+  });
+  assert.deepEqual(paths(checkPositionUpdate({ row_version: 1, level: null })), ['level:TYPE']);
+});
+
+test('stations: validity_months 1 to 120, required when certification is required, empty otherwise', () => {
+  assert.deepEqual(
+    checkStationCreate({ name: 'Grill', certification_required: true, validity_months: 12 }),
+    { ok: true, value: { name: 'Grill', certification_required: true, validity_months: 12 } },
+  );
+  assert.deepEqual(checkStationCreate({ name: 'Bar', certification_required: false }), {
+    ok: true,
+    value: { name: 'Bar', certification_required: false, validity_months: null },
+  });
+  assert.deepEqual(paths(checkStationCreate({ name: 'G', certification_required: true })), [
+    'validity_months:REQUIRED',
+  ]);
+  assert.deepEqual(
+    paths(checkStationCreate({ name: 'G', certification_required: false, validity_months: 6 })),
+    ['validity_months:VALUE'],
+  );
+  for (const bad of [0, 121])
+    assert.deepEqual(
+      paths(checkStationCreate({ name: 'G', certification_required: true, validity_months: bad })),
+      ['validity_months:RANGE'],
+    );
+  assert.deepEqual(
+    paths(checkStationCreate({ name: 'G', certification_required: true, validity_months: 1.5 })),
+    ['validity_months:TYPE'],
+  );
+  assert.deepEqual(paths(checkStationCreate({ name: 'G' })), ['certification_required:REQUIRED']);
+  assert.equal(stationValidityProblem(true, 120), null);
+  assert.equal(stationValidityProblem(false, null), null);
+  assert.equal(stationValidityProblem(true, null)?.code, 'REQUIRED');
+  assert.equal(stationValidityProblem(false, 1)?.code, 'VALUE');
+  // update checks only the shape; the service applies the rule to the merged record
+  assert.deepEqual(checkStationUpdate({ row_version: 1, validity_months: null }), {
+    ok: true,
+    value: { rowVersion: 1, validity_months: null },
+  });
+});
+
+test('programs: training_type text, duration_days 1 to 3650, has_post_test required', () => {
+  const good = {
+    name: 'Barista',
+    training_type: 'onboarding',
+    duration_days: 5,
+    has_post_test: true,
+  };
+  assert.deepEqual(checkProgramCreate(good), { ok: true, value: good });
+  assert.deepEqual(paths(checkProgramCreate({ name: 'B' })), [
+    'training_type:REQUIRED',
+    'duration_days:REQUIRED',
+    'has_post_test:REQUIRED',
+  ]);
+  for (const d of [0, 3651])
+    assert.deepEqual(paths(checkProgramCreate({ ...good, duration_days: d })), [
+      'duration_days:RANGE',
+    ]);
+  assert.deepEqual(paths(checkProgramCreate({ ...good, duration_days: 3650 })), []);
+  assert.deepEqual(paths(checkProgramCreate({ ...good, training_type: '' })), [
+    'training_type:LENGTH',
+  ]);
+  assert.deepEqual(paths(checkProgramCreate({ ...good, training_type: '  ' })), [
+    'training_type:FORMAT',
+  ]);
+  assert.deepEqual(paths(checkProgramCreate({ ...good, duration: 5 })), ['duration:UNKNOWN_FIELD']);
+  assert.deepEqual(checkProgramUpdate({ row_version: 3, duration_days: 10 }), {
+    ok: true,
+    value: { rowVersion: 3, duration_days: 10 },
+  });
+});
+
+test('shared transition body and status rule serve every entity', () => {
+  assert.equal(checkBrandTransition, checkTransition);
+  assert.deepEqual(masterTransition('active', 'deactivate'), { next: 'inactive', changed: true });
+  assert.throws(
+    () => masterTransition('closed' as never, 'deactivate', 'region'),
+    /Unknown region status/,
+  );
+  assert.throws(() => masterTransition('active', 'delete' as never), /Unknown record action/);
+});
+
+test('list query: the cursor must be an id of the entity listed', () => {
+  assert.deepEqual(checkListQuery({ cursor: 'REG-0002' }, REGION_ID_PATTERN), {
+    ok: true,
+    value: { status: 'active', pageSize: 50, after: 'REG-0002' },
+  });
+  assert.deepEqual(paths(checkListQuery({ cursor: 'BRD-0002' }, REGION_ID_PATTERN)), [
+    'cursor:FORMAT',
+  ]);
+  assert.deepEqual(paths(checkListQuery({ cursor: 'PRG-12' }, PROGRAM_ID_PATTERN)), [
+    'cursor:FORMAT',
+  ]);
 });

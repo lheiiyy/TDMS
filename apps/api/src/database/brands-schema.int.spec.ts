@@ -62,6 +62,10 @@ describe('migration 0009_brands (integration, real PostgreSQL)', () => {
     await expect(
       exec(`insert into brands (id, code, name) values ('BRD-0005', 'N1', 'Other')`),
     ).rejects.toThrow(/brands_name_active_unique/);
+    // FS-29 T1 (migration 0010): the active-name uniqueness ignores case.
+    await expect(
+      exec(`insert into brands (id, code, name) values ('BRD-0005', 'N1', 'OTHER')`),
+    ).rejects.toThrow(/brands_name_active_unique/);
     await exec(`update brands set status = 'inactive' where id = 'BRD-0003'`);
     await expect(
       exec(`insert into brands (id, code, name) values ('BRD-0005', 'N1', 'Other')`),

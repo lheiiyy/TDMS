@@ -21,6 +21,15 @@ const SESSION_ONLY_ROUTES = [
   'POST /api/v1/auth/change-password',
   'GET /api/v1/brands',
   'GET /api/v1/brands/:id',
+  // FS-29 (plan S5): the same two session-only reads for each new master data entity.
+  'GET /api/v1/regions',
+  'GET /api/v1/regions/:id',
+  'GET /api/v1/positions',
+  'GET /api/v1/positions/:id',
+  'GET /api/v1/stations',
+  'GET /api/v1/stations/:id',
+  'GET /api/v1/programs',
+  'GET /api/v1/programs/:id',
 ];
 /** FS-28: every brands write carries PERM-061 (API-CONTRACT section 8.4; plan L2). No delete route (plan L3). */
 const BRAND_WRITE_ROUTES = [
@@ -28,6 +37,15 @@ const BRAND_WRITE_ROUTES = [
   'PATCH /api/v1/brands/:id',
   'POST /api/v1/brands/:id/deactivate',
   'POST /api/v1/brands/:id/reactivate',
+];
+
+/** FS-29 (plan S5): the master data entities whose writes carry PERM-061 and whose reads are session-only. */
+const MASTER_ENTITIES = ['regions', 'positions', 'stations', 'programs'];
+const writeRoutes = (e: string): string[] => [
+  `POST /api/v1/${e}`,
+  `PATCH /api/v1/${e}/:id`,
+  `POST /api/v1/${e}/:id/deactivate`,
+  `POST /api/v1/${e}/:id/reactivate`,
 ];
 
 interface Route {
@@ -108,6 +126,19 @@ describe('PERM registry (FS-18 request item 3)', () => {
         kind: 'perm',
         perm: 'PERM-061',
       });
+    // FS-29: each new entity has exactly the two session-only reads and the four PERM-061 writes.
+    for (const e of MASTER_ENTITIES) {
+      const mine = routes.filter((r) => r.key.split(' ')[1]!.split('/')[3] === e);
+      expect(mine.map((r) => r.key).sort()).toEqual(
+        [`GET /api/v1/${e}`, `GET /api/v1/${e}/:id`, ...writeRoutes(e)].sort(),
+      );
+      for (const r of mine.filter((x) => writeRoutes(e).includes(x.key)))
+        expect({ route: r.key, kind: r.meta?.kind, perm: r.meta?.perm }).toEqual({
+          route: r.key,
+          kind: 'perm',
+          perm: 'PERM-061',
+        });
+    }
     await moduleRef.close();
   });
 

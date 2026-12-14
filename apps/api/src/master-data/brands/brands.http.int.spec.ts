@@ -214,6 +214,22 @@ describe('Brands HTTP API (integration, real PostgreSQL)', () => {
       });
       expect(dupName.status).toBe(400);
       expect(dupName.body.error.fields[0]).toMatchObject({ path: 'name', code: 'VALUE' });
+      // FS-29 S9: the name is trimmed and compared without regard to case
+      const dupCase = await call('POST', '/api/v1/brands', {
+        role: 'admin',
+        body: { code: 'FG3', name: '  fIGARO ' },
+      });
+      expect(dupCase.status).toBe(400);
+      expect(dupCase.body.error.fields[0]).toMatchObject({ path: 'name', code: 'VALUE' });
+    });
+
+    it('stores the trimmed name (FS-29 S9)', async () => {
+      const r = await call('POST', '/api/v1/brands', {
+        role: 'admin',
+        body: { code: 'TRM', name: '  Trimmed Brand  ' },
+      });
+      expect(r.status).toBe(201);
+      expect(r.body.data.name).toBe('Trimmed Brand');
     });
   });
 
