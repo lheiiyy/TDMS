@@ -12,10 +12,12 @@ export interface AuthUserRow {
   failed_attempts: number;
   cooldown_until: Date | null;
   status: string;
+  /** FS-17: the reset request needs to know whether the user can receive a link. */
+  email: string | null;
 }
 
 const COLUMNS = `id, hr_employee_no, short_name, role_code, password_hash, must_change_password,
-  failed_attempts, cooldown_until, status`;
+  failed_attempts, cooldown_until, status, email`;
 
 /** The only place with SQL on `users` for authentication (layers). */
 @Injectable()
@@ -36,6 +38,33 @@ export class UsersRepository {
       `select ${COLUMNS} from users where id = $1 for update`,
       id,
     );
+    return rows[0] ?? null;
+  }
+
+  /**
+   * FS-17: the active user with this email, compared without regard to case (the caller passes it in
+   * lower case), locked like the employee-number lookup. Null when none, or when more than one active
+   * user matches (the unique index is case sensitive), so a reset is never sent to the wrong account.
+   */
+  async findActiveByEmail(tx: Transaction, email: string): Promise<AuthUserRow | null> {
+    assertTransaction(tx, 'UsersRepository.findActiveByEmail');
+    const rows = await tx.$queryRawUnsafe<AuthUserRow[]>(
+      `select ${COLUMNS} from users
+       where status = 'active' and email is not null and lower(email) = $1
+       limit 2 for update`,
+      email,
+    );
+    return rows.length === 1 ? rows[0]! : null;
+  }
+
+  /** FS-17: the address and status of a user at send time (the mail job copies neither). */
+  async findMailRecipient(
+    tx: Transaction,
+    id: string,
+  ): Promise<{ email: string | null; status: string } | null> {
+    assertTransaction(tx, 'UsersRepository.findMailRecipient');
+    const rows = await tx.$queryRaw<{ email: string | null; status: string }[]>`
+      select email, status from users where id = ${id}`;
     return rows[0] ?? null;
   }
 

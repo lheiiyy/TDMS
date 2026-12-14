@@ -64,4 +64,17 @@ export class SessionsRepository {
       update sessions set ended_at = ${now}, ended_reason = ${reason}
       where user_id = ${userId} and id <> ${keepSessionId} and ended_at is null`;
   }
+
+  /** FS-17: ends every open session of a user (a completed password reset). Returns how many. */
+  async endAllForUser(
+    tx: Transaction,
+    userId: string,
+    reason: EndedReason,
+    now: Date,
+  ): Promise<number> {
+    assertTransaction(tx, 'SessionsRepository.endAllForUser');
+    return tx.$executeRaw`
+      update sessions set ended_at = ${now}, ended_reason = ${reason}
+      where user_id = ${userId} and ended_at is null`;
+  }
 }
