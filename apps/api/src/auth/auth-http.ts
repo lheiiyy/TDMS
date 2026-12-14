@@ -1,4 +1,4 @@
-import { envelope } from '@tdms/shared';
+import { envelope, errors } from '@tdms/shared';
 import { currentRequestId } from '../observability/request-context.js';
 import type { Clock } from '../settings/clock.port.js';
 import type { CurrentSession } from './auth.service.js';
@@ -34,4 +34,28 @@ export function successEnvelope(data: unknown, clock: Clock): envelope.SuccessEn
     serverDate: clock.today(),
     build: process.env.BUILD_ID ?? 'dev',
   });
+}
+
+/** The body must be an object whose named fields are text; a problem names the field, never a value. */
+export function textFields(body: unknown, names: readonly string[]): Record<string, string> {
+  const fields: { path: string; code: string; message: string }[] = [];
+  const source =
+    body !== null && typeof body === 'object' && !Array.isArray(body)
+      ? (body as Record<string, unknown>)
+      : null;
+  if (source === null) fields.push({ path: '$', code: 'TYPE', message: 'Must be an object.' });
+  const out: Record<string, string> = {};
+  for (const name of names) {
+    const value = source?.[name];
+    if (value === undefined) fields.push({ path: name, code: 'REQUIRED', message: 'Required.' });
+    else if (typeof value !== 'string')
+      fields.push({ path: name, code: 'TYPE', message: 'Must be text.' });
+    else out[name] = value;
+  }
+  if (source !== null)
+    for (const key of Object.keys(source))
+      if (!names.includes(key))
+        fields.push({ path: 'unknown', code: 'UNKNOWN_FIELD', message: 'Unknown field.' });
+  if (fields.length > 0) throw errors.validation(fields, 'The request is not valid.');
+  return out;
 }

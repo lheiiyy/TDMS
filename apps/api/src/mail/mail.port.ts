@@ -13,7 +13,8 @@ export interface MailResult {
 }
 
 /** The safe codes a send can fail with. Never a provider message, host, user or address. */
-export type MailErrorCode = 'MAIL_DISABLED' | 'MAIL_SEND_FAILED' | 'MAIL_NO_RECIPIENT';
+export type MailErrorCode =
+  'MAIL_DISABLED' | 'MAIL_SEND_FAILED' | 'MAIL_NO_RECIPIENT' | 'MAIL_BAD_PAYLOAD';
 
 /**
  * A failed send (FS-17). An AppError with the code EXTERNAL (API-CONTRACT section 4), so the job's

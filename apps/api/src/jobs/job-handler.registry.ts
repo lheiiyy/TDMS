@@ -42,21 +42,42 @@ export class UnknownJobTypeError extends Error {
 
 const TYPE_RE = /^[a-z][a-z0-9_.-]{0,63}$/;
 
+export interface JobTypeOptions {
+  /**
+   * FS-17 (decision 2): the payload holds a value that must not outlive the job (the raw reset token
+   * of mail.send). The worker clears it in the statement that marks the job Done or Failed, and the
+   * stale-lease reclaim clears it when it turns the job Failed. A retry keeps it.
+   */
+  clearPayloadWhenFinished?: boolean;
+}
+
 /**
- * Job type to handler. FS-13 registers none in production code (J-01..J-12 arrive with their
- * slices); the tests register a test job type.
+ * Job type to handler. FS-17 registers the first production type (mail.send, J-07); the tests also
+ * register a test job type.
  */
 @Injectable()
 export class JobHandlerRegistry {
   private readonly handlers = new Map<string, JobHandler>();
+  private readonly clearing = new Set<string>();
 
-  register(type: string, handler: JobHandler): void {
+  register(type: string, handler: JobHandler, options: JobTypeOptions = {}): void {
     if (!TYPE_RE.test(type)) throw new Error('Invalid job type name.');
     if (this.handlers.has(type)) throw new Error(`Job type ${type} already has a handler.`);
     this.handlers.set(type, handler);
+    if (options.clearPayloadWhenFinished === true) this.clearing.add(type);
   }
 
   get(type: string): JobHandler | undefined {
     return this.handlers.get(type);
+  }
+
+  /** True when the type's payload is cleared once the job is Done or Failed. */
+  clearsPayload(type: string): boolean {
+    return this.clearing.has(type);
+  }
+
+  /** Every type whose payload is cleared when finished (for the stale-lease reclaim). */
+  payloadClearingTypes(): string[] {
+    return [...this.clearing].sort();
   }
 }

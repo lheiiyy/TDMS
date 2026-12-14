@@ -9,7 +9,7 @@ import { PermissionService } from './permission.service.js';
 /**
  * The global authorization gate (FS-18, API-CONTRACT section 12), after the CSRF guard. Fail closed:
  * - no marker on the route: refused, so an endpoint without a PERM id cannot ship;
- * - `@Public()`: let through (only /health, /ready and sign-in);
+ * - `@Public()`: let through (only /health, /ready, sign-in and the two FS-17 password reset routes);
  * - `@SessionOnly()`: the FS-14 session check and the forced-password-change gate;
  * - `@Perm('PERM-nnn')`: the session check, then the seeded matrix for the session user's role. The role is
  *   read from the session only, never from the body, a query value or a header (AR-02).
