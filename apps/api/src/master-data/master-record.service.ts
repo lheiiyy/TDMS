@@ -31,6 +31,13 @@ export interface MasterEvents {
   readonly reactivated: string;
 }
 
+/** A checked deactivate or reactivate body; `effectiveDate` only where the entity asks for it (WF-011). */
+export interface TransitionBody {
+  rowVersion: number;
+  reason: string | null;
+  effectiveDate?: string;
+}
+
 /** What makes one entity: its audit and history entity, id prefix, events and shared input rules. */
 export interface MasterRecordSpec<C, U> {
   /** The table name; the `entity` of audit and history rows. */
@@ -46,6 +53,8 @@ export interface MasterRecordSpec<C, U> {
   readonly checkUpdate: (body: unknown) => masterData.Checked<U>;
   /** The editable fields that get a field history row when they change (ENT "History F"). */
   readonly historyFields: readonly string[];
+  /** The column inside which the active name is unique (locations: `brand_id`); see MasterTable. */
+  readonly nameGroup?: string;
 }
 
 export function check<T>(r: masterData.Checked<T>): T {
@@ -70,12 +79,12 @@ export abstract class MasterRecordService<
   U extends { rowVersion: number; name?: string },
 > {
   protected constructor(
-    private readonly uow: UnitOfWork,
-    private readonly repo: MasterRecordRepository<Row>,
-    private readonly audit: AuditWriter,
-    private readonly history: HistoryWriter,
-    private readonly ids: IdService,
-    private readonly spec: MasterRecordSpec<C, U>,
+    protected readonly uow: UnitOfWork,
+    protected readonly repo: MasterRecordRepository<Row>,
+    protected readonly audit: AuditWriter,
+    protected readonly history: HistoryWriter,
+    protected readonly ids: IdService,
+    protected readonly spec: MasterRecordSpec<C, U>,
   ) {}
 
   /** Checks of the input against other modules, before the write transaction opens. None by default. */
@@ -86,6 +95,18 @@ export abstract class MasterRecordService<
   /** Checks of the record as it will be saved (old record with the changes), inside the transaction. */
   protected checkMerged(merged: Row): void {
     void merged;
+  }
+
+  /** Is the name of this record taken by another active one (inside its name group, if any)? */
+  protected nameTaken(
+    tx: Transaction,
+    record: { name: string },
+    exceptId: string | null,
+  ): Promise<boolean> {
+    const group = this.spec.nameGroup
+      ? (record as unknown as Record<string, unknown>)[this.spec.nameGroup]
+      : undefined;
+    return this.repo.activeNameTaken(tx, record.name, exceptId, group);
   }
 
   /** One page; `query` is the raw query string object. */
@@ -122,7 +143,7 @@ export abstract class MasterRecordService<
     const input = check(this.spec.checkCreate(body));
     await this.checkInput(input);
     return this.uow.run(async (tx) => {
-      if (await this.repo.activeNameTaken(tx, input.name, null)) throw taken();
+      if (await this.nameTaken(tx, input, null)) throw taken();
       const saved = await this.repo.insert(
         tx,
         { ...input, id: await this.ids.allocate(this.spec.prefix, undefined, tx) },
@@ -140,14 +161,13 @@ export abstract class MasterRecordService<
     await this.checkInput(changes);
     return this.uow.run(async (tx) => {
       const old = await this.lockedFor(tx, id, rowVersion);
-      this.checkMerged({ ...old, ...changes });
-      if (
-        changes.name !== undefined &&
-        changes.name !== old.name &&
-        old.status === 'active' &&
-        (await this.repo.activeNameTaken(tx, changes.name, id))
-      )
-        throw taken();
+      const merged = { ...old, ...changes } as Row;
+      this.checkMerged(merged);
+      const g = this.spec.nameGroup as keyof Row | undefined;
+      const moved =
+        (changes.name !== undefined && changes.name !== old.name) ||
+        (g !== undefined && merged[g] !== old[g]);
+      if (moved && old.status === 'active' && (await this.nameTaken(tx, merged, id))) throw taken();
       const saved = await this.repo.update(tx, id, rowVersion, changes, actor.userId);
       await this.writeHistory(tx, old, saved, this.spec.historyFields, actor);
       await this.writeAudit(tx, this.spec.events.updated, id, old, saved, actor, null);
@@ -156,30 +176,46 @@ export abstract class MasterRecordService<
   }
 
   async deactivate(id: string, body: unknown, actor: Actor): Promise<Row> {
-    return this.transition(id, body, actor, 'deactivate');
+    return this.transition(id, this.checkTransitionBody('deactivate', body), actor, 'deactivate');
   }
 
   async reactivate(id: string, body: unknown, actor: Actor): Promise<Row> {
-    return this.transition(id, body, actor, 'reactivate');
+    return this.transition(id, this.checkTransitionBody('reactivate', body), actor, 'reactivate');
+  }
+
+  /** The body of a deactivate or reactivate: `row_version` and an optional reason. An entity may be stricter. */
+  protected checkTransitionBody(action: masterData.MasterAction, body: unknown): TransitionBody {
+    void action;
+    return check(masterData.checkTransition(body));
+  }
+
+  /** Extra writes of an entity in the transaction of a status change (for example a status history row). */
+  protected async afterStatusChange(
+    tx: Transaction,
+    old: Row,
+    saved: Row,
+    action: masterData.MasterAction,
+    input: TransitionBody,
+    actor: Actor,
+  ): Promise<void> {
+    void [tx, old, saved, action, input, actor];
   }
 
   /**
    * Status change with history and audit. The same status again is no change: the current record is
    * returned and nothing is written. A reactivated record must not take a name another active one holds.
    */
-  private async transition(
+  protected async transition(
     id: string,
-    body: unknown,
+    input: TransitionBody,
     actor: Actor,
     action: masterData.MasterAction,
   ): Promise<Row> {
-    const input = check(masterData.checkTransition(body));
     return this.uow.run(async (tx) => {
       const old = await this.lockedFor(tx, id, input.rowVersion);
       const t = masterData.masterTransition(old.status, action, this.spec.label);
       if (!t.changed) return old;
-      if (action === 'reactivate' && (await this.repo.activeNameTaken(tx, old.name, id)))
-        throw taken();
+      if (action === 'reactivate' && (await this.nameTaken(tx, old, id))) throw taken();
       const saved = await this.repo.update(
         tx,
         id,
@@ -188,6 +224,7 @@ export abstract class MasterRecordService<
         actor.userId,
       );
       await this.writeHistory(tx, old, saved, ['status'], actor);
+      await this.afterStatusChange(tx, old, saved, action, input, actor);
       const event =
         action === 'deactivate' ? this.spec.events.deactivated : this.spec.events.reactivated;
       await this.writeAudit(tx, event, id, old, saved, actor, input.reason);
@@ -196,14 +233,14 @@ export abstract class MasterRecordService<
   }
 
   /** Locks the row; NOT_FOUND when missing, CONFLICT (with the current record) for a stale version. */
-  private async lockedFor(tx: Transaction, id: string, rowVersion: number): Promise<Row> {
+  protected async lockedFor(tx: Transaction, id: string, rowVersion: number): Promise<Row> {
     const row = await this.repo.getForUpdate(tx, id);
     if (!row) throw errors.notFound();
     if (row.row_version !== rowVersion) throw errors.conflict(row);
     return row;
   }
 
-  private async writeHistory(
+  protected async writeHistory(
     tx: Transaction,
     old: Row,
     now: Row,
@@ -228,7 +265,7 @@ export abstract class MasterRecordService<
     await this.history.writeFields(tx, changes);
   }
 
-  private async writeAudit(
+  protected async writeAudit(
     tx: Transaction,
     action: string,
     id: string,

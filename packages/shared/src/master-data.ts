@@ -34,6 +34,7 @@ export const REGION_ID_PATTERN = /^REG-[0-9]{4}$/;
 export const POSITION_ID_PATTERN = /^POS-[0-9]{4}$/;
 export const STATION_ID_PATTERN = /^STN-[0-9]{4}$/;
 export const PROGRAM_ID_PATTERN = /^PRG-[0-9]{4}$/;
+export const LOCATION_ID_PATTERN = /^LOC-[0-9]{4}$/;
 /** Position levels (ENT-013). */
 export const POSITION_LEVELS = ['staff', 'manager'] as const;
 export type PositionLevel = (typeof POSITION_LEVELS)[number];
@@ -45,6 +46,12 @@ export const DURATION_DAYS_MIN = 1;
 export const DURATION_DAYS_MAX = 3650;
 /** The lookup category (ENT-003) whose values a program's `training_type` must be (plan S1). */
 export const TRAINING_TYPE_CATEGORY = 'training_type';
+/** The lookup categories (ENT-003) whose values a location's type and visit frequency must be (plan S1). */
+export const LOCATION_TYPE_CATEGORY = 'location_type';
+export const VISIT_FREQUENCY_CATEGORY = 'visit_frequency';
+/** Plan S1: free text limits of a location (ENT-012). */
+export const OWNERSHIP_TYPE_MAX = 40;
+export const ADDRESS_MAX = 200;
 
 /** Not blank, and no control characters (one line of display text). */
 const NAME_PATTERN = /^(?=.*\S)[^\u0000-\u001f\u007f]+$/;
@@ -169,6 +176,49 @@ export const PROGRAM_UPDATE_SCHEMA: ObjectSchema = {
   },
 };
 
+const LOCATION_TYPE = { ...LOOKUP_VALUE };
+const VISIT_FREQUENCY = { ...LOOKUP_VALUE, nullable: true };
+const BRAND_REF = { type: 'text', max: 8, pattern: BRAND_ID_PATTERN };
+const REGION_REF = { type: 'text', nullable: true, max: 8, pattern: REGION_ID_PATTERN };
+const DATE_OR_NULL = { type: 'date', nullable: true };
+const OWNERSHIP = {
+  type: 'text',
+  nullable: true,
+  min: 1,
+  max: OWNERSHIP_TYPE_MAX,
+  pattern: NAME_PATTERN,
+};
+const ADDRESS = { type: 'text', nullable: true, min: 1, max: ADDRESS_MAX, pattern: NAME_PATTERN };
+export const LOCATION_CREATE_SCHEMA: ObjectSchema = {
+  type: 'object',
+  fields: {
+    location_type: { ...LOCATION_TYPE, required: true },
+    name: { ...NAME, required: true },
+    brand_id: { ...BRAND_REF, required: true },
+    region_id: REGION_REF,
+    date_opened: DATE_OR_NULL,
+    date_closed: DATE_OR_NULL,
+    visit_frequency: VISIT_FREQUENCY,
+    ownership_type: OWNERSHIP,
+    address: ADDRESS,
+  },
+};
+export const LOCATION_UPDATE_SCHEMA: ObjectSchema = {
+  type: 'object',
+  fields: {
+    row_version: ROW_VERSION,
+    location_type: LOCATION_TYPE,
+    name: NAME,
+    brand_id: BRAND_REF,
+    region_id: REGION_REF,
+    date_opened: DATE_OR_NULL,
+    date_closed: DATE_OR_NULL,
+    visit_frequency: VISIT_FREQUENCY,
+    ownership_type: OWNERSHIP,
+    address: ADDRESS,
+  },
+};
+
 export type Checked<T> = { ok: true; value: T } | { ok: false; fields: FieldProblem[] };
 
 export interface BrandCreateInput {
@@ -234,6 +284,22 @@ export interface ProgramUpdateInput {
   training_type?: string;
   duration_days?: number;
   has_post_test?: boolean;
+}
+
+export interface LocationFields {
+  location_type: string;
+  name: string;
+  brand_id: string;
+  region_id: string | null;
+  date_opened: string | null;
+  date_closed: string | null;
+  visit_frequency: string | null;
+  ownership_type: string | null;
+  address: string | null;
+}
+export type LocationCreateInput = LocationFields;
+export interface LocationUpdateInput extends Partial<LocationFields> {
+  rowVersion: number;
 }
 
 const colourValue = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
@@ -340,6 +406,54 @@ export function checkProgramCreate(body: unknown): Checked<ProgramCreateInput> {
 }
 export function checkProgramUpdate(body: unknown): Checked<ProgramUpdateInput> {
   return checkUpdate(body, PROGRAM_UPDATE_SCHEMA);
+}
+
+/**
+ * Plan S1: the closing date is never before the opening date (both yyyy-mm-dd, so text order is date
+ * order). The service applies it to the record as it will be saved (the old record with the changes).
+ */
+export function locationDatesProblem(
+  dateOpened: string | null,
+  dateClosed: string | null,
+): FieldProblem | null {
+  if (dateOpened !== null && dateClosed !== null && dateClosed < dateOpened)
+    return { path: 'date_closed', code: 'RANGE', message: 'Out of range.' };
+  return null;
+}
+
+/**
+ * Location (ENT-012): location_type and visit_frequency are lookup values (the service checks them against
+ * active lookups), brand_id is required, region_id is a filter only (D005). Absent optional fields are
+ * null. `date_closed` is never before `date_opened`.
+ */
+export function checkLocationCreate(body: unknown): Checked<LocationCreateInput> {
+  const r = checkCreate<Partial<LocationFields>>(body, LOCATION_CREATE_SCHEMA);
+  if (!r.ok) return r;
+  const v = r.value;
+  const value: LocationCreateInput = {
+    location_type: v.location_type as string,
+    name: v.name as string,
+    brand_id: v.brand_id as string,
+    region_id: v.region_id ?? null,
+    date_opened: v.date_opened ?? null,
+    date_closed: v.date_closed ?? null,
+    visit_frequency: v.visit_frequency ?? null,
+    ownership_type: v.ownership_type ?? null,
+    address: v.address ?? null,
+  };
+  const problem = locationDatesProblem(value.date_opened, value.date_closed);
+  if (problem) return { ok: false, fields: [problem] };
+  return { ok: true, value };
+}
+export function checkLocationUpdate(body: unknown): Checked<LocationUpdateInput> {
+  const r = checkUpdate<LocationUpdateInput>(body, LOCATION_UPDATE_SCHEMA);
+  if (!r.ok) return r;
+  const v = r.value;
+  if ('date_opened' in v && 'date_closed' in v) {
+    const problem = locationDatesProblem(v.date_opened ?? null, v.date_closed ?? null);
+    if (problem) return { ok: false, fields: [problem] };
+  }
+  return r;
 }
 
 /** Body of a deactivate or a reactivate: `row_version` and an optional `reason` (blank means none). */

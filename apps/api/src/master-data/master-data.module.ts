@@ -2,10 +2,21 @@ import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../database/database.module.js';
 import { LookupsModule } from '../lookups/lookups.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
-import { BrandReferenceCheck, NotReferencedCheck } from './brands/brand-reference-check.port.js';
+import { BrandReferenceCheck } from './brands/brand-reference-check.port.js';
 import { BrandsController } from './brands/brands.controller.js';
 import { BrandsRepository } from './brands/brands.repository.js';
 import { BrandsService } from './brands/brands.service.js';
+import {
+  BrandReferencedByLocations,
+  RegionReferencedByLocations,
+} from './locations/location-reference-checks.js';
+import {
+  LocationNotReferencedCheck,
+  LocationReferenceCheck,
+} from './locations/location-reference-check.port.js';
+import { LocationsController } from './locations/locations.controller.js';
+import { LocationsRepository } from './locations/locations.repository.js';
+import { LocationsService } from './locations/locations.service.js';
 import {
   PositionNotReferencedCheck,
   PositionReferenceCheck,
@@ -20,10 +31,7 @@ import {
 import { ProgramsController } from './programs/programs.controller.js';
 import { ProgramsRepository } from './programs/programs.repository.js';
 import { ProgramsService } from './programs/programs.service.js';
-import {
-  RegionNotReferencedCheck,
-  RegionReferenceCheck,
-} from './regions/region-reference-check.port.js';
+import { RegionReferenceCheck } from './regions/region-reference-check.port.js';
 import { RegionsController } from './regions/regions.controller.js';
 import { RegionsRepository } from './regions/regions.repository.js';
 import { RegionsService } from './regions/regions.service.js';
@@ -47,16 +55,17 @@ import { StationsService } from './stations/stations.service.js';
     PositionsController,
     StationsController,
     ProgramsController,
+    LocationsController,
   ],
   providers: [
     BrandsRepository,
     BrandsService,
-    // Temporary until the first module that references a brand (plan L4); FS-24 delete uses it.
-    { provide: BrandReferenceCheck, useClass: NotReferencedCheck },
+    // Locations are the first table that stores a brand id, so they supply the check (plan L4); FS-24 delete uses it.
+    { provide: BrandReferenceCheck, useClass: BrandReferencedByLocations },
     // FS-29: the same shape per entity, on the shared master record repository and service.
     RegionsRepository,
     RegionsService,
-    { provide: RegionReferenceCheck, useClass: RegionNotReferencedCheck },
+    { provide: RegionReferenceCheck, useClass: RegionReferencedByLocations },
     PositionsRepository,
     PositionsService,
     { provide: PositionReferenceCheck, useClass: PositionNotReferencedCheck },
@@ -67,6 +76,10 @@ import { StationsService } from './stations/stations.service.js';
     ProgramsRepository,
     ProgramsService,
     { provide: ProgramReferenceCheck, useClass: ProgramNotReferencedCheck },
+    // FS-29 PR 2: locations (ENT-012) and the WF-011 skeleton; they read brands, regions and lookups.
+    LocationsRepository,
+    LocationsService,
+    { provide: LocationReferenceCheck, useClass: LocationNotReferencedCheck },
   ],
   exports: [
     BrandsService,
@@ -79,6 +92,8 @@ import { StationsService } from './stations/stations.service.js';
     StationReferenceCheck,
     ProgramsService,
     ProgramReferenceCheck,
+    LocationsService,
+    LocationReferenceCheck,
   ],
 })
 export class MasterDataModule {}

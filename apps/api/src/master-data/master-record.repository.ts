@@ -21,6 +21,13 @@ export interface MasterRecordRow {
 export interface MasterTable {
   readonly table: string;
   readonly fields: readonly string[];
+  /** Fields that are SQL `date` columns: written with a `::date` cast, read as yyyy-mm-dd (locations). */
+  readonly dateFields?: readonly string[];
+  /**
+   * A column inside which the active name is unique (locations: `brand_id`). Without it the name is
+   * unique among all active records of the table.
+   */
+  readonly nameGroup?: string;
 }
 
 const IDENT = /^[a-z][a-z0-9_]*$/;
@@ -40,14 +47,18 @@ export abstract class MasterRecordRepository<Row extends MasterRecordRow> extend
   private readonly readable: readonly string[];
   private readonly select: string;
   private readonly from: string;
+  private readonly dateFields: readonly string[];
+  private readonly nameGroup: string | null;
 
   protected constructor(spec: MasterTable) {
     super();
-    for (const c of [spec.table, ...spec.fields])
+    for (const c of [spec.table, ...spec.fields, ...(spec.dateFields ?? []), spec.nameGroup ?? 'x'])
       if (!IDENT.test(c)) throw new Error('Invalid master data column or table name.');
     if (spec.fields[0] !== 'name') throw new Error('The first field of a master record is name.');
     this.table = spec.table;
     this.fields = spec.fields;
+    this.dateFields = spec.dateFields ?? [];
+    this.nameGroup = spec.nameGroup ?? null;
     this.readable = [
       'id',
       ...spec.fields,
@@ -71,7 +82,10 @@ export abstract class MasterRecordRepository<Row extends MasterRecordRow> extend
 
   private toRow(r: Record<string, unknown>): Row {
     const out: Record<string, unknown> = { id: r.id };
-    for (const f of this.fields) out[f] = r[f];
+    for (const f of this.fields) {
+      const v = r[f];
+      out[f] = this.dateFields.includes(f) && v instanceof Date ? v.toISOString().slice(0, 10) : v;
+    }
     out.status = r.status;
     out.row_version = r.row_version;
     out.created_at = iso(r.created_at);
@@ -145,14 +159,33 @@ export abstract class MasterRecordRepository<Row extends MasterRecordRow> extend
     return rows[0] ? this.toRow(rows[0]) : null;
   }
 
-  /** Is the name used by another active record, without regard to case (plan S9)? */
-  async activeNameTaken(tx: Transaction, name: string, exceptId: string | null): Promise<boolean> {
+  /**
+   * Is the name used by another active record, without regard to case (plan S9)? For a table with a
+   * `nameGroup` (locations: the brand) the name is compared only inside that group, so `group` is required.
+   */
+  async activeNameTaken(
+    tx: Transaction,
+    name: string,
+    exceptId: string | null,
+    group?: unknown,
+  ): Promise<boolean> {
     assertTransaction(tx, `${this.table}.activeNameTaken`);
+    if (this.nameGroup === null) {
+      const rows = await tx.$queryRawUnsafe<unknown[]>(
+        `select 1 from ${this.table} where lower(name) = lower($1) and status = 'active'
+         and ($2::text is null or id <> $2) limit 1`,
+        name,
+        exceptId,
+      );
+      return rows.length > 0;
+    }
+    if (typeof group !== 'string') throw new Error(`${this.table}: the name group is required.`);
     const rows = await tx.$queryRawUnsafe<unknown[]>(
       `select 1 from ${this.table} where lower(name) = lower($1) and status = 'active'
-       and ($2::text is null or id <> $2) limit 1`,
+       and ${this.nameGroup} = $3 and ($2::text is null or id <> $2) limit 1`,
       name,
       exceptId,
+      group,
     );
     return rows.length > 0;
   }
@@ -165,7 +198,9 @@ export abstract class MasterRecordRepository<Row extends MasterRecordRow> extend
   ): Promise<Row> {
     assertTransaction(tx, `${this.table}.insert`);
     const values = this.fields.map((f) => (row[f] === undefined ? null : row[f]));
-    const marks = this.fields.map((_, i) => `$${i + 2}`).join(', ');
+    const marks = this.fields
+      .map((f, i) => `$${i + 2}${this.dateFields.includes(f) ? '::date' : ''}`)
+      .join(', ');
     const by = this.fields.length + 2;
     try {
       await tx.$executeRawUnsafe(
