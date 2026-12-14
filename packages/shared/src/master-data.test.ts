@@ -302,3 +302,82 @@ test('list query: the cursor must be an id of the entity listed', () => {
     'cursor:FORMAT',
   ]);
 });
+
+// FS-29 T9: locations (DATA-MODEL ENT-012; plan S1).
+import {
+  LOCATION_ID_PATTERN,
+  checkLocationCreate,
+  checkLocationUpdate,
+  locationDatesProblem,
+} from './master-data.js';
+
+const LOC = { location_type: 'Store', name: ' Store One ', brand_id: 'BRD-0001' };
+
+test('location create: required fields, trimmed name, absent optional fields are null', () => {
+  const r = checkLocationCreate(LOC);
+  assert.deepEqual(r, {
+    ok: true,
+    value: {
+      location_type: 'Store',
+      name: 'Store One',
+      brand_id: 'BRD-0001',
+      region_id: null,
+      date_opened: null,
+      date_closed: null,
+      visit_frequency: null,
+      ownership_type: null,
+      address: null,
+    },
+  });
+  assert.deepEqual(paths(checkLocationCreate({})), [
+    'location_type:REQUIRED',
+    'name:REQUIRED',
+    'brand_id:REQUIRED',
+  ]);
+});
+
+test('location create: formats, lengths, dates and unknown fields', () => {
+  assert.deepEqual(paths(checkLocationCreate({ ...LOC, brand_id: 'brd-1' })), ['brand_id:FORMAT']);
+  assert.deepEqual(paths(checkLocationCreate({ ...LOC, region_id: 'REG-1' })), [
+    'region_id:FORMAT',
+  ]);
+  assert.deepEqual(paths(checkLocationCreate({ ...LOC, date_opened: '2026-02-30' })), [
+    'date_opened:FORMAT',
+  ]);
+  assert.deepEqual(paths(checkLocationCreate({ ...LOC, ownership_type: 'x'.repeat(41) })), [
+    'ownership_type:LENGTH',
+  ]);
+  assert.deepEqual(paths(checkLocationCreate({ ...LOC, address: 'a'.repeat(201) })), [
+    'address:LENGTH',
+  ]);
+  assert.deepEqual(paths(checkLocationCreate({ ...LOC, status: 'inactive' })), [
+    'status:UNKNOWN_FIELD',
+  ]);
+  assert.equal(checkLocationCreate({ ...LOC, region_id: null, address: null }).ok, true);
+});
+
+test('location dates: the closing date is never before the opening date', () => {
+  assert.equal(locationDatesProblem('2026-01-02', '2026-01-01')?.path, 'date_closed');
+  assert.equal(locationDatesProblem('2026-01-01', '2026-01-01'), null);
+  assert.equal(locationDatesProblem(null, '2026-01-01'), null);
+  assert.deepEqual(
+    paths(checkLocationCreate({ ...LOC, date_opened: '2026-05-01', date_closed: '2026-04-30' })),
+    ['date_closed:RANGE'],
+  );
+});
+
+test('location update: row_version and at least one field; both dates sent are compared', () => {
+  assert.deepEqual(paths(checkLocationUpdate({ row_version: 1 })), ['$:REQUIRED']);
+  assert.deepEqual(checkLocationUpdate({ row_version: 3, region_id: null, name: ' N ' }), {
+    ok: true,
+    value: { rowVersion: 3, region_id: null, name: 'N' },
+  });
+  assert.deepEqual(
+    paths(
+      checkLocationUpdate({ row_version: 1, date_opened: '2026-05-01', date_closed: '2026-01-01' }),
+    ),
+    ['date_closed:RANGE'],
+  );
+  assert.equal(LOCATION_ID_PATTERN.test('LOC-0001'), true);
+  assert.equal(LOCATION_ID_PATTERN.test('LOC-1'), false);
+});

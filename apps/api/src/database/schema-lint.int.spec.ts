@@ -19,6 +19,7 @@ const MUT_TABLES = [
   'holidays',
   'job_schedule',
   'jobs',
+  'locations',
   'lookups',
   'positions',
   'regions',
@@ -45,11 +46,13 @@ const INSERT_GUARDS: Record<string, string> = {
  * (FS-28 migration 0009: brand code is permanent, ENT-010). They are not append-only.
  */
 const GUARDED_TABLES: Record<string, string> = { brands: 'brands_code_permanent' };
-/** User-reference columns that have their foreign key to users (FS-14 migration 0007, FS-18 0008, FS-28 0009, FS-29 0011 to 0014). */
+/** User-reference columns that have their foreign key to users (FS-14 migration 0007, FS-18 0008, FS-28 0009, FS-29 0011 to 0015). */
 const RESOLVED_FK = [
   'audit_log.user_id',
   'brands.created_by',
   'brands.updated_by',
+  'locations.created_by',
+  'locations.updated_by',
   'positions.created_by',
   'positions.updated_by',
   'regions.created_by',

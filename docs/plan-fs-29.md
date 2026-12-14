@@ -108,6 +108,13 @@ PR 1 built on `claude/fs-29` (T1 to T7), with the recommended options S1 to S9:
 - T6: `apps/api/src/master-data/master-data.conformance.int.spec.ts` over brands, regions, positions, stations and programs.
 - T7: DATA-MODEL notes, `db/migrations/README.md`, the pattern doc, PROJECT-STATE, CHANGELOG and this Status.
 
-PR 2 (`claude/fs-29-locations`, after Leo merges PR 1): locations (`0015_locations`, ENT-012) and the WF-011 skeleton (T8 to T11), with the locations descriptor added to the conformance test.
+PR 1 was merged by Leo (PR #161, merge `95b2dc5`). PR 2 built on `claude/fs-29-locations` from updated `main` (T8 to T11), with the options S1 to S9 as approved:
+
+- T8: `packages/shared/src/wf-011.ts` and test: states Active and Deactivated, the one transition, the deactivation body (reason required, effective date default today), the status record.
+- T9: migration `0015_locations` (ENT-012); location rules in `master-data.ts`; `LocationsRepository` (name group `brand_id`, date columns), `LocationsService` (lookup, brand and region checks, `status_history` row, `LOCATION.*` audit), `LocationsController` (reads `@SessionOnly`, writes PERM-061; S5 and S6), reference checks that replace the temporary brand and region ones; the shared helpers gained `nameGroup`, `dateFields`, `checkTransitionBody` and `afterStatusChange`; the PERM registry and schema-lint lists include the new routes and table.
+- T10: the `locations` descriptor in the conformance test (six entities); its deactivate calls always send a reason.
+- T11: DATA-MODEL ENT-012 note, WORKFLOWS WF-011 note, `db/migrations/README.md`, the pattern doc, PROJECT-STATE, CHANGELOG and this Status.
+
+Tests: lint, typecheck, `lint:layers`, `check:deps`, build exit 0; `npm test` exit 0 (API 275, shared 173, web 213); `npm run test:db` exit 0 (API 759 passed, migrate 8 passed). No new dependency or PERM id.
 
 Follow-ups: brand scope of positions and stations (S3, Leo defines the table); `training_type` lookup values before real use (FS-33 gate).

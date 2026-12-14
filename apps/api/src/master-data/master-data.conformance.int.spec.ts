@@ -6,8 +6,8 @@ import {
 } from '../test-support/master-data-http.js';
 
 /**
- * One master data entity as the conformance test drives it (FS-29 request item 5). Locations are added in
- * FS-29 PR 2 (T10).
+ * One master data entity as the conformance test drives it (FS-29 request item 5): brands, the four PR 1
+ * entities and, from PR 2 (T10), locations.
  */
 interface Descriptor {
   /** Route segment under /api/v1. */
@@ -111,6 +111,41 @@ const DESCRIPTORS: Descriptor[] = [
       await h.db.prisma.$executeRawUnsafe(
         `insert into lookups (id, category, value, label)
          values ('LKP-0901', 'training_type', 'conformance', 'Conformance')`,
+      );
+    },
+  },
+  {
+    route: 'locations',
+    table: 'locations',
+    prefix: 'LOC',
+    audit: 'LOCATION',
+    valid: (n) => ({
+      location_type: 'conformance',
+      name: `Conformance location ${n}`,
+      brand_id: 'BRD-0901',
+    }),
+    invalid: [
+      [{ location_type: 'conformance', name: 'L' }, ['brand_id:REQUIRED']],
+      [
+        {
+          location_type: 'conformance',
+          name: 'L',
+          brand_id: 'BRD-0901',
+          date_opened: '2026-05-01',
+          date_closed: '2026-04-30',
+        },
+        ['date_closed:RANGE'],
+      ],
+      [{ location_type: 'unknown', name: 'L', brand_id: 'BRD-0901' }, ['location_type:VALUE']],
+    ],
+    change: { address: '2 Conformance Street' },
+    setup: async (h) => {
+      await h.db.prisma.$executeRawUnsafe(
+        `insert into lookups (id, category, value, label)
+         values ('LKP-0902', 'location_type', 'conformance', 'Conformance')`,
+      );
+      await h.db.prisma.$executeRawUnsafe(
+        `insert into brands (id, code, name) values ('BRD-0901', 'CONF', 'Conformance brand')`,
       );
     },
   },
@@ -266,6 +301,7 @@ describe('Master data conformance (integration, real PostgreSQL)', () => {
       const rows = await h.count(d.table);
       const audits = await h.count('audit_log');
       const history = await h.count('record_history');
+      const statusHistory = await h.count('status_history');
       const failedCreate = await h.call('POST', path, {
         role: 'admin',
         body: { ...d.valid(980), name: `${PROBE} ${d.route}` },
@@ -281,6 +317,7 @@ describe('Master data conformance (integration, real PostgreSQL)', () => {
       expect(await versionOf(id)).toBe(1);
       expect(await h.count('audit_log')).toBe(audits);
       expect(await h.count('record_history')).toBe(history);
+      expect(await h.count('status_history')).toBe(statusHistory);
     });
 
     it('a stale row_version gives CONFLICT 409 with current; the current version updates', async () => {
@@ -314,7 +351,7 @@ describe('Master data conformance (integration, real PostgreSQL)', () => {
       for (const [method, p, body] of [
         ['GET', `${path}/${id}`, undefined],
         ['PATCH', `${path}/${id}`, { row_version: 1, ...d.change }],
-        ['POST', `${path}/${id}/deactivate`, { row_version: 1 }],
+        ['POST', `${path}/${id}/deactivate`, { row_version: 1, reason: 'Conformance' }],
         ['POST', `${path}/${id}/reactivate`, { row_version: 1 }],
       ] as const) {
         const r = await h.call(method, p, { role: 'admin', body });
@@ -337,7 +374,7 @@ describe('Master data conformance (integration, real PostgreSQL)', () => {
       expect(off.body.data).toMatchObject({ id, status: 'inactive', row_version: 2 });
       const again = await h.call('POST', `${path}/${id}/deactivate`, {
         role: 'manager',
-        body: { row_version: 2 },
+        body: { row_version: 2, reason: 'Conformance' },
       });
       expect(again.body.data).toMatchObject({ status: 'inactive', row_version: 2 });
       const inactive = await h.call('GET', `${path}?status=inactive`, { role: 'officer' });
