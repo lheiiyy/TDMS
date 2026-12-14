@@ -108,4 +108,19 @@ Files in scope: docs/plan-fs-17.md, docs/PROJECT-STATE.md, docs/CHANGELOG.md, do
 
 Leo's checklist: (1) confirm or change decisions 1 to 4 (the recommended answer is stated for each); (2) reply `APPROVED`; (3) for each PR, after the Lead's verdict, the proxy `PASS` and green CI, tap Merge; (4) before any real send, set the mail settings by hand on the host (names in the example environment file, values never in git).
 
-AWAITING APPROVAL
+APPROVED by lheiiyy on 2026-12-14
+
+## Status
+
+PR 1 built on `claude/fs-17` (tasks 1 to 6), with decisions 1 to 3 as recommended (schema as written; the raw token in the job payload, cleared when the job is Done or Failed; the two public routes in the FS-18 PERM registry test; 3 requests per user per hour and 10 calls per address per minute):
+
+- Task 1: migrations `0016_password_resets` and `0017_email_log` with their `down` files; `password-reset-schema.int.spec.ts` (constraints, columns, down and up again); the schema lint lists `password_resets.user_id` as a resolved key. The `RST` and `EML` counter rows are created by the allocator on first use (the `id_counters` CHECK already lists both), so no seed row is inserted.
+- Task 2: `RESET_TOKEN_MINUTES`, `classifyIdentifier`, `resetExpiry`, `resetTokenState`, `userResetAllowed`, `slidingWindow` and the limit constants in `auth-rules.ts` (already exported through `authRules`, so `index.ts` is unchanged).
+- Task 3: `apps/api/src/mail/` (`Mail` port, `MailError`, `OffMail`, `FakeMail`, `mail.config.ts`, `MailModule`); `MAIL_SETTINGS` and `readMailConfig` in `config-rules.ts`; the startup config carries `mail`; `AppModule` imports `MailModule`. `load-config.ts` needed no change.
+- Task 4: `PasswordResetsRepository`, `EmailLogRepository`, `UsersRepository.findActiveByEmail` and `findMailRecipient`, `SessionsRepository.endAllForUser`. The reset completion reuses `UsersRepository.setPassword` (it already clears the forced change, the counter and the pause), so no separate `setPasswordFromReset` was added.
+- Task 5: `PasswordResetService`, `PasswordResetController`, `ResetRateLimiter`, `MailSendHandler` (job type `mail.send`), the jobs registry option `clearPayloadWhenFinished` (complete, fail and the stale-lease reclaim clear the payload of such a type); `textFields` moved from `auth.controller.ts` to `auth-http.ts` for both controllers; the PERM registry test lists the two public routes.
+- Task 6: DATA-MODEL ENT-007 and ENT-031 notes, API-CONTRACT sections 5 and 12, CONFIGURATION SY-012 and SY-013, STAGING settings and risks, PROJECT-STATE, CHANGELOG and this Status.
+
+Deviations: with `MAIL_PROVIDER=off` the job writes no `email_log` row (no provider is tried; the `provider` check allows only `fake` and `smtp`); a recipient who is gone, deactivated or without an address gets one `Failed` row (`MAIL_NO_RECIPIENT`) and the job ends Done (a retry cannot help). The limit refusal is `AUTH_LOCKED` 429 with `retry_after` and a `Retry-After` header.
+
+Open items: `tools/migrate.int.test.mjs` must list `0016` and `0017` and the two tables (outside the file list; `npm run test:db` fails on that one test until then); `db/migrations/README.md` and the public endpoint list in `CLAUDE.md` do not name the FS-17 additions yet; the per-address limit and Express `trust proxy` behind Render (STAGING, known risks); the root example environment file change could not be staged by the build session (a local hook refused it).

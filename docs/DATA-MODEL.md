@@ -167,6 +167,8 @@ Store Head/Area Manager scope (user ↔ location). Built in Phase 0; accounts li
 
 Sessions: token_hash, user_id, last_activity, ended_at (storage design in the Auth packet). FS-14 PR 1 (migration `0007`): `id` is a bigint identity (internal, a named exception like `jobs`), `token_hash` is the 32-byte SHA-256 of the opaque token (the token is never stored), plus `created_at` and `ended_reason` (`sign_out`, `idle`, `password_changed`, `deactivated`); no IP address or browser string; the purge trigger is deferred. Resets: user_id, token_hash, expires_at, used_at. History A. Owner AuthService. Delete X (expired rows purged by trigger, audited). Concurrency: none.
 
+**Schema note (FS-17 PR 1, migration `0016_password_resets`; schema OK: Leo, issue #164, decision 1):** `id` is `RST-nnnnnn` (allocated by `IdService`); `user_id` has its key to `users`; `token_hash` is the 32-byte SHA-256 of the single-use token (unique; the token is never stored); `created_at`, `expires_at` (30 minutes after creation, FX-001, a code constant `RESET_TOKEN_MINUTES`; the check `expires_at > created_at`) and `used_at`. No `row_version` and no `created_by` (concurrency: none). The owner in the code is `PasswordResetService` in the auth module. Every time is the database's `now()`. A new request marks the user's earlier unused rows as used, so one token per user is live. A row is used once: the update matches only `used_at is null and expires_at > now()`. The purge of expired rows is deferred.
+
 ## 5. Platform and configuration
 
 ### ENT-001 settings — `SET-`† — VER
@@ -206,6 +208,8 @@ Purpose: in-app tasks and alerts (§7.2). Fields: recipient_user_id, kind, recor
 ### ENT-007 email_log — `EML-`† and ENT-008 ai_call_log — `AIL-`† — APP
 
 to/user, template, record ref, sent_at, result (CAPAR PDF send date lives here and on the case, D030); AI: user, record, provider, model, time, result (§7.11, D065 conditional). **`ai_call_log` stays a placeholder until the AI decision (ISS-P0-18).** History A. Owner NotificationService / AiService. Delete X.
+
+**Schema note for `email_log` (FS-17 PR 1, migration `0017_email_log`; schema OK: Leo, issue #164, decision 1):** `id` is `EML-nnnnnn`; `to_user_id` (key to `users`); `template` (not empty; `PASSWORD_RESET` only); `record_type` and `record_id` (the record the mail is about, for example `password_resets` and its `RST-` id); `job_id` (the `mail.send` job, no foreign key: jobs are purged on their own schedule); `provider` (`fake` or `smtp`); `result` (`Sent` or `Failed`); `error_code` (a safe code such as `MAIL_SEND_FAILED`, at most 100 characters); `sent_at` (the attempt time). One row per send attempt of the `mail.send` job. There is no recipient address column: the address is read from `users` when the mail is sent and is never copied; no token, link or message body is stored. Append only: the repository has no update or delete path. With `MAIL_PROVIDER=off` no row is written, because no provider is tried.
 
 ### ENT-009 settings_bundles / settings_bundle_members — `SBV-`† / `SBM-`† — VER / APP
 
