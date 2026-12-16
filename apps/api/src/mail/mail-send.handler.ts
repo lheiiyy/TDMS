@@ -1,5 +1,6 @@
-import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type { configRules } from '@tdms/shared';
+import { errorClassOf } from '../observability/error-log-entry.js';
 import { IdService } from '../database/id.service.js';
 import { UnitOfWork } from '../database/unit-of-work.js';
 import { PasswordResetsRepository } from '../auth/password-resets.repository.js';
@@ -25,6 +26,8 @@ import { passwordResetMail } from './password-reset.template.js';
  */
 @Injectable()
 export class MailSendHandler implements OnModuleInit {
+  private readonly logger = new Logger('MailSend');
+
   constructor(
     private readonly registry: JobHandlerRegistry,
     private readonly uow: UnitOfWork,
@@ -79,6 +82,11 @@ export class MailSendHandler implements OnModuleInit {
       throw failure;
     }
     // The mail has gone out: a failed log write must not fail the job, or the retry would send it twice.
-    await log('Sent', null).catch(() => undefined);
+    // It is still logged, once, with ids and the error class only (never the address, token or provider text).
+    await log('Sent', null).catch((e: unknown) => {
+      this.logger.warn(
+        `Job ${ctx.id} sent ${payload.record_id} but the Sent log row failed: ${errorClassOf(e)}.`,
+      );
+    });
   }
 }
