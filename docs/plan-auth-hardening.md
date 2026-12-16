@@ -59,4 +59,8 @@ Files in scope: apps/api/src/auth/, docs/PROJECT-STATE.md, docs/CHANGELOG.md, do
 
 Leo's steps: reply `APPROVED`; after the opus review and the proxy audit, tap Merge yourself. No hand step after the merge.
 
-AWAITING APPROVAL
+APPROVED by Leo (delegate) on 2026-12-16
+
+## Status
+
+Built on `claude/auth-hardening` (one PR, #172). Tasks 2 to 6 done. Decisions: item 4 changed in code (token before password). Deviation: `lockByTokenHash` reads `clock_timestamp()` in an outer select over the `for update` subquery, because a plain `clock_timestamp()` beside `for update` is evaluated before the lock wait (found by the integration test). Tests: see the PR body.
