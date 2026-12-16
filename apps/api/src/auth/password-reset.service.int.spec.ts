@@ -504,4 +504,40 @@ describe('PasswordResetService and the mail.send job (integration, real PostgreS
     );
     for (const planted of [token, NEXT, GOOD, u.email!]) expect(dump.t).not.toContain(planted);
   });
+
+  it('AUTH-HARDENING: an invalid token with a weak password answers on token, not on the password', async () => {
+    expect(await fail(svc.completeReset('x'.repeat(43), 'weak'))).toMatchObject({
+      code: 'VALIDATION',
+      details: { fields: [{ path: 'token', code: 'INVALID_OR_EXPIRED' }] },
+    });
+    expect(await fail(svc.completeReset('short', 'weak'))).toMatchObject({
+      details: { fields: [{ path: 'token', code: 'INVALID_OR_EXPIRED' }] },
+    });
+  });
+
+  it('AUTH-HARDENING: a valid token with a weak password gives the password codes and stays usable', async () => {
+    const u = await addUser();
+    await svc.requestReset(u.no);
+    const token = await deliver();
+    expect(await fail(svc.completeReset(token, 'short1'))).toMatchObject({
+      details: { fields: [{ path: 'new_password', code: 'TOO_SHORT' }] },
+    });
+    expect(await svc.completeReset(token, NEXT)).toBeUndefined();
+  });
+
+  it('AUTH-HARDENING: a request and a completion for one user started together never deadlock', async () => {
+    for (let i = 0; i < 6; i += 1) {
+      const u = await addUser();
+      await svc.requestReset(u.no);
+      const token = await deliver();
+      const [a, b] = await Promise.allSettled([
+        svc.requestReset(u.no),
+        svc.completeReset(token, NEXT),
+      ]);
+      for (const r of [a, b])
+        if (r.status === 'rejected')
+          expect(String((r.reason as Error).message)).not.toMatch(/deadlock/i);
+      expect(a.status).toBe('fulfilled');
+    }
+  });
 });
