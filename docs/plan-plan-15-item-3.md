@@ -32,7 +32,7 @@ Commits (all start with `PLAN-15-ITEM-3`): the plan, then one each for tasks 1 t
 - Release policy: no deploy
 - Risk: high
 - CI required: yes
-- Files in scope: docs/PLAN.md, docs/PROJECT-STATE.md, docs/CHANGELOG.md, docs/plan-plan-15-item-3.md
+- Files in scope: docs/PLAN.md, docs/PROJECT-STATE.md, docs/CHANGELOG.md, docs/plan-plan-15-item-3.md, tools/roadmap-page/core.test.mjs
 
 ## Readiness
 
@@ -50,3 +50,5 @@ APPROVED by Leo (delegate) on 2026-12-16
 ## Status
 
 Built. PLAN §15 item 3 and §6 item 1 updated, CHANGELOG and PROJECT-STATE entries added. Tests: see PR.
+
+Deviation (approved by Leo's delegate on 2026-12-16): `tools/roadmap-page/core.test.mjs` line 70 threshold changed from `>= 5` to `>= 4`, because PLAN §15 now has 4 open items. Test threshold only.

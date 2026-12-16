@@ -67,7 +67,7 @@ test('parseStatusTable: a row that is not an FS id fails', () => {
 
 test('parseOpenItems: numbered §15 items, struck-through ones skipped, markdown stripped', () => {
   const items = parseOpenItems(PLAN);
-  assert.ok(items.length >= 5);
+  assert.ok(items.length >= 4);
   assert.ok(items.every((t) => !t.includes('~~') && !t.includes('**') && !t.includes('`')));
   assert.ok(!items.some((t) => t.startsWith('Hosting choice')));
   assert.ok(items.some((t) => t.startsWith('Email provider')));
