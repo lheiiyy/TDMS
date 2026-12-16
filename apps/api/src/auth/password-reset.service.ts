@@ -52,7 +52,8 @@ export class PasswordResetService {
   ) {}
 
   /**
-   * auth.requestReset. Always resolves with nothing for a well-formed call: a known, active user with an
+   * auth.requestReset. Lock order (shared with completeReset): the user row first, then the reset rows.
+   * Always resolves with nothing for a well-formed call: a known, active user with an
    * email gets a new single-use token (earlier unused ones end), a queued mail and AUTH.RESET_REQUESTED;
    * an unknown, invalid, deactivated or address-less identifier, and a 4th request in an hour
    * (RESET_USER_LIMIT), do the same amount of work and write nothing. No unverified identifier is stored.
@@ -98,20 +99,26 @@ export class PasswordResetService {
    * does not sign the person in.
    */
   async completeReset(token: unknown, newPassword: unknown): Promise<void> {
-    const early = authRules.checkPassword(newPassword, false);
-    if (early.length > 0) throw errors.validation(passwordProblems(early));
+    // Order: the token is judged first (shape, then known/unused/unexpired, then the user), and only then
+    // the password rule, so a caller without a valid token cannot probe the password rule.
     if (typeof token !== 'string' || !TOKEN_RE.test(token)) throw invalidToken();
-    const replacement = newPassword as string;
+    const replacement = typeof newPassword === 'string' ? newPassword : '';
     const tokenHash = hashToken(token);
 
     const outcome = await this.uow.run(async (tx) => {
-      const row = await this.resets.lockByTokenHash(tx, tokenHash);
-      if (!row || authRules.resetTokenState(row, row.now) !== 'valid')
-        return { kind: 'invalid' as const };
-      const user = await this.users.lockById(tx, row.userId);
+      // Lock order, the same as requestReset: the user row first, then the reset rows. The unlocked read
+      // only learns the user id; the locked read below re-validates the row.
+      const found = await this.resets.findByTokenHash(tx, tokenHash);
+      if (!found) return { kind: 'invalid' as const };
+      const user = await this.users.lockById(tx, found.userId);
       if (!user || user.status !== 'active') return { kind: 'invalid' as const };
-      const same = await this.hasher.verify(user.password_hash, replacement);
-      const problems = authRules.checkPassword(replacement, same);
+      const row = await this.resets.lockByTokenHash(tx, tokenHash);
+      if (!row || row.userId !== user.id || authRules.resetTokenState(row, row.now) !== 'valid')
+        return { kind: 'invalid' as const };
+      const same =
+        typeof newPassword === 'string' &&
+        (await this.hasher.verify(user.password_hash, replacement));
+      const problems = authRules.checkPassword(newPassword, same);
       if (problems.length > 0) return { kind: 'weak' as const, problems };
       if (!(await this.resets.consume(tx, row.id))) return { kind: 'invalid' as const };
       await this.jobs.dropPending(tx, MAIL_SEND_JOB, `reset:${row.id}`);

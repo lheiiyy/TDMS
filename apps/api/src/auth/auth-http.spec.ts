@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import type { ExecutionContext } from '@nestjs/common';
 import { AUTH_ENDPOINT_KEY, type AuthEndpointMeta } from './auth-endpoint-meta.js';
+import { textFields } from './auth-http.js';
 import { AuthController } from './auth.controller.js';
 import { CsrfGuard } from './csrf.guard.js';
 import { clearedCookie, cookieSettings, readCookie, sessionCookie } from './session-cookie.js';
@@ -93,5 +94,38 @@ describe('PERM placeholders on the four auth routes', () => {
   it('no other method of the controller is left without a placeholder', () => {
     const methods = Object.getOwnPropertyNames(proto).filter((n) => n !== 'constructor');
     expect(methods.sort()).toEqual(['changePassword', 'me', 'signIn', 'signOut']);
+  });
+});
+
+describe('textFields (AUTH-HARDENING, request item 3)', () => {
+  const fieldsOf = (body: unknown, names: string[] = ['a']): unknown => {
+    try {
+      textFields(body, names);
+    } catch (e) {
+      return (e as { details?: { fields?: unknown } }).details?.fields;
+    }
+    return undefined;
+  };
+  it('a body that is not an object gives exactly one error', () => {
+    for (const body of [[], null, 'text', 42, undefined])
+      expect(fieldsOf(body, ['a', 'b'])).toEqual([
+        { path: '$', code: 'TYPE', message: 'Must be an object.' },
+      ]);
+  });
+  it('an unknown key is named in the error path, never its value', () => {
+    expect(fieldsOf({ a: 'x', extra: 'secret-value' })).toEqual([
+      { path: 'extra', code: 'UNKNOWN_FIELD', message: 'Unknown field.' },
+    ]);
+  });
+  it('a long unknown key is capped at 100 characters', () => {
+    const fields = fieldsOf({ a: 'x', ['k'.repeat(300)]: 1 }) as { path: string }[];
+    expect(fields[0]!.path).toHaveLength(100);
+  });
+  it('a missing or non-text field still gives REQUIRED or TYPE', () => {
+    expect(fieldsOf({}, ['a'])).toEqual([{ path: 'a', code: 'REQUIRED', message: 'Required.' }]);
+    expect(fieldsOf({ a: 1 })).toEqual([{ path: 'a', code: 'TYPE', message: 'Must be text.' }]);
+  });
+  it('a valid body is returned as text fields', () => {
+    expect(textFields({ a: 'x' }, ['a'])).toEqual({ a: 'x' });
   });
 });

@@ -168,4 +168,46 @@ describe('PasswordResetsRepository, UsersRepository and SessionsRepository for r
     );
     expect(reasons).toEqual([{ ended_reason: 'password_changed' }]);
   });
+
+  it('AUTH-HARDENING: findByTokenHash reads without a lock; unknown hash gives null', async () => {
+    const u = await addUser();
+    const hash = hashToken(newSessionToken());
+    const id = nextId();
+    await uow.run((tx) => resets.create(tx, { id, userId: u, tokenHash: hash }));
+    expect(await uow.run((tx) => resets.findByTokenHash(tx, hash))).toEqual({ id, userId: u });
+    expect(await uow.run((tx) => resets.findByTokenHash(tx, hashToken('nope')))).toBeNull();
+  });
+
+  it('AUTH-HARDENING: a reset that expires while the row lock is waited for is refused', async () => {
+    const u = await addUser();
+    const hash = hashToken(newSessionToken());
+    const id = nextId();
+    await uow.run((tx) => resets.create(tx, { id, userId: u, tokenHash: hash }));
+    await db.prisma.$executeRawUnsafe(
+      `update password_resets set expires_at = now() + interval '1 second' where id = $1`,
+      id,
+    );
+    let release!: () => void;
+    const hold = new Promise<void>((r) => (release = r));
+    let locked!: () => void;
+    const lockedP = new Promise<void>((r) => (locked = r));
+    // Transaction A holds the row lock; B starts (its now() is fixed) and waits for the lock.
+    const a = db.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`select id from password_resets where id = ${id} for update`;
+      locked();
+      await hold;
+    });
+    await lockedP;
+    const b = uow.run(async (tx) => {
+      const row = await resets.lockByTokenHash(tx, hash);
+      return { row, consumed: row ? await resets.consume(tx, id) : null };
+    });
+    await new Promise((r) => setTimeout(r, 1500));
+    release();
+    await a;
+    const result = await b;
+    // The real time after the wait is past expires_at: the lock read shows it and consume refuses.
+    expect(result.row!.now.getTime()).toBeGreaterThanOrEqual(result.row!.expiresAt.getTime());
+    expect(result.consumed).toBe(false);
+  });
 });

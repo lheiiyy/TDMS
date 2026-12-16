@@ -8,7 +8,7 @@ export interface ResetRow {
   userId: string;
   expiresAt: Date;
   usedAt: Date | null;
-  /** The database's now() in this transaction: the one clock of the reset flow. */
+  /** The database's clock_timestamp() read after the row lock was granted: the real time, lock wait included. */
   now: Date;
 }
 
@@ -64,14 +64,32 @@ export class PasswordResetsRepository {
     return rows[0]?.live === true;
   }
 
-  /** The reset of a token hash, locked until the transaction ends (parallel completions queue here). */
+  /** The reset of a token hash, without a lock: only to learn which user to lock first (lock order). */
+  async findByTokenHash(
+    tx: Transaction,
+    tokenHash: Buffer,
+  ): Promise<{ id: string; userId: string } | null> {
+    assertTransaction(tx, 'PasswordResetsRepository.findByTokenHash');
+    const rows = await tx.$queryRaw<{ id: string; user_id: string }[]>`
+      select id, user_id from password_resets where token_hash = ${tokenHash}`;
+    const r = rows[0];
+    return r ? { id: r.id, userId: r.user_id } : null;
+  }
+
+  /**
+   * The reset of a token hash, locked until the transaction ends (parallel completions queue here). The
+   * time is read in the outer select, so it is taken after the lock was granted: a plain
+   * `clock_timestamp()` beside `for update` is computed before the lock wait.
+   */
   async lockByTokenHash(tx: Transaction, tokenHash: Buffer): Promise<ResetRow | null> {
     assertTransaction(tx, 'PasswordResetsRepository.lockByTokenHash');
     const rows = await tx.$queryRaw<
       { id: string; user_id: string; expires_at: Date; used_at: Date | null; db_now: Date }[]
     >`
-      select id, user_id, expires_at, used_at, now() as db_now from password_resets
-      where token_hash = ${tokenHash} for update`;
+      select id, user_id, expires_at, used_at, clock_timestamp() as db_now from (
+        select id, user_id, expires_at, used_at from password_resets
+        where token_hash = ${tokenHash} for update
+      ) locked`;
     const r = rows[0];
     if (!r) return null;
     return {
@@ -85,13 +103,14 @@ export class PasswordResetsRepository {
 
   /**
    * Uses a reset once: only while it is unused and unexpired, in one statement, so two completions can
-   * never both win. False when it was already used or has expired.
+   * never both win. False when it was already used or has expired. It reads clock_timestamp(), not now():
+   * now() is the transaction start, so time spent waiting for a lock would not count against the expiry.
    */
   async consume(tx: Transaction, id: string): Promise<boolean> {
     assertTransaction(tx, 'PasswordResetsRepository.consume');
     const n = await tx.$executeRaw`
-      update password_resets set used_at = now()
-      where id = ${id} and used_at is null and expires_at > now()`;
+      update password_resets set used_at = clock_timestamp()
+      where id = ${id} and used_at is null and expires_at > clock_timestamp()`;
     return n === 1;
   }
 }
