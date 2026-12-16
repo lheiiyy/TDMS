@@ -45,4 +45,8 @@ Commits (all start with `PLAN-15-ITEM-3`): the plan, then one each for tasks 1 t
 
 Checklist for Leo by hand: (1) reply `APPROVED`, or `REVISE:`; (2) at the end, tap Merge yourself (Risk: high).
 
-AWAITING APPROVAL
+APPROVED by Leo (delegate) on 2026-12-16
+
+## Status
+
+Built. PLAN §15 item 3 and §6 item 1 updated, CHANGELOG and PROJECT-STATE entries added. Tests: see PR.
