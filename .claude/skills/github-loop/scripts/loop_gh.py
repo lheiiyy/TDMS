@@ -34,7 +34,8 @@ relay-approval    posts `APPROVED by <owner> in chat on <date>: "<quote>"` for a
 ready-for-review  posts a type=result phase=2 reply naming pr and the PR's CURRENT head;
                   label to-review.
 verdict           posts the Lead's review verdict for the PR's CURRENT head; label reviewed.
-ci-wait           before a verdict: refuses (exit 1) when the PR's head is not --head, then reads the
+ci-wait           before a verdict (required checks are test, e2e and any other run except Graphify;
+                  Graphify is advisory advice only and is listed under "advisory", D083 unchanged): refuses (exit 1) when the PR's head is not --head, then reads the
                   check runs and the commit status on that head (checks_on) in a bounded loop, one
                   read every --interval seconds for at most --max-minutes (capped at 15). Prints one
                   JSON line with state ready (every check green), failed (any check or the commit
@@ -487,10 +488,25 @@ def check_names(runs, status):
     return names
 
 
+ADVISORY_CHECKS = ("graphify",)  # check names (compared case-insensitively) that are advice only (LOOP-GRAPHIFY-ADVISORY)
+
+
+def split_checks(runs):
+    """(required, advisory) check runs of one head. A run named Graphify is advisory: never waited for, never a
+    failure, never a reason for ci-pending. Every other run, including test and e2e, stays required (D083)."""
+    advisory = [r for r in runs if str(r.get("name") or "").strip().lower() in ADVISORY_CHECKS]
+    return [r for r in runs if r not in advisory], advisory
+
+
+def advisory_names(advisory):
+    return [f"{r.get('name')}={r.get('conclusion') or r.get('status')}" for r in advisory]
+
+
 def ci_state(runs, status, ci_required):
     """ready | failed | pending | none for one read of the checks on a head. A failure wins over a
     pending check (the Lead can request changes at once); no checks at all is `none` only when the
     plan says `CI required: no`, otherwise the checks have not started yet and it is `pending`."""
+    runs, _ = split_checks(runs)
     total, state = status.get("total_count", 0), status.get("state")
     if any(r.get("status") == "completed" and r.get("conclusion") not in GOOD for r in runs) or \
             (total and state in ("failure", "error")):
@@ -516,9 +532,10 @@ def cmd_ci_wait(a, plan):
         runs, status = checks_on(a, head)
         reads += 1
         state = ci_state(runs, status, ci_required)
+        required, advisory = split_checks(runs)
         out = {"ok": state != "pending", "state": state, "head": head, "pr": a.pr,
-               "checks": check_names(runs, status), "ci_required": ci_required, "reads": reads,
-               "max_minutes": minutes}
+               "checks": check_names(required, status), "advisory": advisory_names(advisory),
+               "ci_required": ci_required, "reads": reads, "max_minutes": minutes}
         if state != "pending":
             return 0, out
         if CLOCK() + a.interval > deadline:
@@ -574,7 +591,10 @@ def cmd_merge(a, plan):
 
     facts = plan_facts(issue, a.owner)
     require = a.require_checks or facts["ci_required"]
-    runs, status = checks_on(a, head.get("sha"))
+    all_runs, status = checks_on(a, head.get("sha"))
+    runs, advisory = split_checks(all_runs)
+    if advisory:
+        print("advisory (not required): " + ", ".join(advisory_names(advisory)), file=sys.stderr)
     bad = [f"{r.get('name')}={r.get('conclusion') or r.get('status')}" for r in runs
            if r.get("status") != "completed" or r.get("conclusion") not in GOOD]
     if status.get("total_count", 0) and status.get("state") != "success":

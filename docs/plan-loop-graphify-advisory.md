@@ -43,4 +43,8 @@ Commits: `LOOP-GRAPHIFY-ADVISORY: <what>`
 
 Repository access, loop labels, the skill on `main`, CI workflows and merge commits are READY (readiness.py). Rulesets are UNVERIFIED (free plan, 403); branch protection is NOT REQUIRED. Owner checklist: reply `APPROVED`; tap Merge yourself after the proxy audit.
 
-AWAITING APPROVAL
+APPROVED by Leo's delegate on 2026-12-16
+
+## Status
+
+Built. Tasks 1 and 2 are one commit (same file). `npm run test:loop`: 50 tests OK. Decision: advisory names live in code (`ADVISORY_CHECKS`).
