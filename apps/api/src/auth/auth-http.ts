@@ -43,19 +43,23 @@ export function textFields(body: unknown, names: readonly string[]): Record<stri
     body !== null && typeof body === 'object' && !Array.isArray(body)
       ? (body as Record<string, unknown>)
       : null;
-  if (source === null) fields.push({ path: '$', code: 'TYPE', message: 'Must be an object.' });
+  if (source === null)
+    throw errors.validation(
+      [{ path: '$', code: 'TYPE', message: 'Must be an object.' }],
+      'The request is not valid.',
+    );
   const out: Record<string, string> = {};
   for (const name of names) {
-    const value = source?.[name];
+    const value = source[name];
     if (value === undefined) fields.push({ path: name, code: 'REQUIRED', message: 'Required.' });
     else if (typeof value !== 'string')
       fields.push({ path: name, code: 'TYPE', message: 'Must be text.' });
     else out[name] = value;
   }
-  if (source !== null)
-    for (const key of Object.keys(source))
-      if (!names.includes(key))
-        fields.push({ path: 'unknown', code: 'UNKNOWN_FIELD', message: 'Unknown field.' });
+  // The offending key is named (the caller's own text, capped; never a value).
+  for (const key of Object.keys(source))
+    if (!names.includes(key))
+      fields.push({ path: key.slice(0, 100), code: 'UNKNOWN_FIELD', message: 'Unknown field.' });
   if (fields.length > 0) throw errors.validation(fields, 'The request is not valid.');
   return out;
 }

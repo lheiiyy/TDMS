@@ -345,6 +345,10 @@ describe('auth endpoints over HTTP (integration, real PostgreSQL)', () => {
       body: { hr_employee_no: '1', password: 'x', 'Planted-Name': 'Planted-Value-1' },
     });
     expect(r2.status).toBe(400);
-    expect(JSON.stringify(r2.body)).not.toContain('Planted');
+    // AUTH-HARDENING: the offending key is named, its value is never echoed.
+    expect(r2.body.error.fields).toEqual([
+      { path: 'Planted-Name', code: 'UNKNOWN_FIELD', message: 'Unknown field.' },
+    ]);
+    expect(JSON.stringify(r2.body)).not.toContain('Planted-Value');
   });
 });
