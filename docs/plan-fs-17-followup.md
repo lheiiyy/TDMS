@@ -56,4 +56,8 @@ Files in scope: apps/api/src/mail/, packages/shared/src/config-rules.ts, package
 
 Leo's steps: reply `APPROVED`. No hand step after the merge; the host steps for `TRUSTED_PROXY_HOPS` stay in `docs/STAGING.md`.
 
-AWAITING APPROVAL
+APPROVED by Leo (delegate) on 2026-12-16
+
+## Status
+
+Built on `claude/fs-17-followup` (PR #170). Tasks 2 to 4 done. Decisions: the spec swaps `Logger.prototype.warn` by hand (no `@jest/globals` import, which is not an approved dependency). Tests: `npm test` exit 0 (shared 193 pass, api 294 pass); lint, lint:layers, check:deps and build exit 0; `test:db` runs in CI only.
