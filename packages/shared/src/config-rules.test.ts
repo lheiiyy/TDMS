@@ -389,6 +389,11 @@ test('MAIL_PROVIDER=smtp needs the sender, host and port; sign-in values come as
   );
   assert.deepEqual(codes({ ...SMTP_OK, MAIL_SMTP_PORT: '70000' }), ['MAIL_SMTP_PORT:NOT_ALLOWED']);
   assert.deepEqual(codes({ ...SMTP_OK, MAIL_SMTP_HOST: 'smtp://x:25' }), ['MAIL_SMTP_HOST:FORMAT']);
+  assert.deepEqual(codes({ ...SMTP_OK, MAIL_SMTP_HOST: '[::1]' }), ['MAIL_SMTP_HOST:FORMAT']);
+  assert.equal(
+    problems({ ...SMTP_OK, MAIL_SMTP_HOST: 'smtp://x:25' })[0]?.message,
+    'MAIL_SMTP_HOST: must be a host name or an IPv4 address only (no scheme or port).',
+  );
   assert.deepEqual(codes({ ...SMTP_OK, MAIL_SMTP_SECURE: 'yes' }), [
     'MAIL_SMTP_SECURE:NOT_ALLOWED',
   ]);

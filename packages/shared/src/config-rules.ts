@@ -408,7 +408,11 @@ export function readMailConfig(
     const host = opt('MAIL_SMTP_HOST');
     if (host === null) add('MAIL_SMTP_HOST', 'MISSING', 'is required when MAIL_PROVIDER is smtp.');
     else if (!/^[A-Za-z0-9.-]{1,253}$/.test(host))
-      add('MAIL_SMTP_HOST', 'FORMAT', 'must be a host name or address only (no scheme or port).');
+      add(
+        'MAIL_SMTP_HOST',
+        'FORMAT',
+        'must be a host name or an IPv4 address only (no scheme or port).',
+      );
     const portRaw = opt('MAIL_SMTP_PORT');
     let port: number | null = null;
     if (portRaw === null)
