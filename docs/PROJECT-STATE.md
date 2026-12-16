@@ -141,3 +141,5 @@
 
 **TDMS-STATUS-LIVE (2026-12-11, issue #148, plan `docs/plan-tdms-status-live.md`, Risk: normal):** the live status dashboard (`tools/status-dashboard/`) reads the `## Slice status` table of this file instead of counting merged PR titles (16 Done, FS-17 Blocked), shows Notes, milestones and open Autopilot issues, and has Render static-site steps for Leo in its README (publishes only `index.html`, `app.js`, `core.js`). **Open for Leo:** create the Render site by hand after the merge (form values UNVERIFIED). Tooling only; no live setting changed.
 **TDMS-PLAN-OPEN-ITEMS (2026-12-14, Risk: high, Leo's Merge tap; plan approved by Leo in chat):** `docs/PLAN.md` §15 cleaned up. Item 2 (ORM) is struck through as decided in D081, and CD-38 is removed from the gates in item 7 (adopted 2026-10-08, FS-12 merged). The Slice status table is unchanged. Docs only.
+
+**PLAN-15-ITEM-3 (2026-12-16, Risk: high, Leo's Merge tap; plan approved by Leo's delegate on issue #167):** `docs/PLAN.md` §15 item 3 is struck through and §6 item 1 notes Leo's 2026-12-14 confirmation that nothing moves from the TDMS sheets. The Slice status table is unchanged. Docs only.

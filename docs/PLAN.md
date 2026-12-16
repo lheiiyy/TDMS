@@ -66,7 +66,7 @@ REST under `/api/v1`, JSON, with the envelope `{ ok, data | error { code, messag
 
 ## 6. Data migration from Sheets
 
-1. **TDMS dev, test and live sheets:** nothing to move (test data only; Leo to confirm). The database is rebuilt from DATA-MODEL, and roles, permissions and lookups are seeded from `config/`.
+1. **TDMS dev, test and live sheets:** nothing to move (Leo confirmed on 2026-12-14 that TDMS is built full stack and nothing moves from these sheets). The database is rebuilt from DATA-MODEL, and roles, permissions and lookups are seeded from `config/`.
 2. **Legacy one-time imports** (MIGRATION-PLAN, D025, D047): HR masterlist, TDD team, stores, brands, positions, stations, SVMI history, TL monitoring (needs the samples of ISS-P2-06). Imports run from exported copies (CSV or XLSX), never from a live legacy sheet. One import framework with a review step (D023): dry run, row-level report, idempotent through `legacy_ref`, count and checksum verification, then commit. A legacy sheet becomes read-only per phase (ROADMAP R-13).
 3. **Real employee data** enters only after the personal-data gate (§13), the import framework, authentication, authorization and the restore drill have passed. This replaces the old condition "slice 2-006 and gate G-09".
 
@@ -267,7 +267,7 @@ This is a working checklist for Leo, HR and whoever advises on the Philippine Da
 
 1. ~~Hosting choice, account owner, budget and region (§7), before FS-04.~~ Decided in D082 (2026-11-10/11).
 2. ~~ORM choice, before FS-03.~~ Decided in D081: Prisma 7.10.1 as the query client only, confirmed by Leo in FS-03. Migrations are plain SQL (`db/migrations`) run by `tools/migrate.mjs`.
-3. Confirm the TDMS sheets hold test data only (§6).
+3. ~~Confirm the TDMS sheets hold test data only (§6).~~ Closed by Leo 2026-12-14: TDMS is built full stack, nothing moves from the TDMS sheets.
 4. Email provider and sender address for reset mail (FS-17, CD-01). **Status 2026-12-12 (D093):** CD-01 stays on the D069 interim sender until FS-33, so FS-17 is not blocked by it for the build. The final sender and provider (candidate: a transactional email provider by API with a role address on figaro.ph, needing SPF and DKIM from company IT) are chosen by Leo before go-live.
 5. G-08 and G-09, restated for the new stack (2026-11-11, DECISION-GATE), stay open and must be resolved before FS-21 (the first slice that can store personal data) and re-confirmed in the FS-33 gate.
 6. Answers to the §13 checklist (FS-33).
