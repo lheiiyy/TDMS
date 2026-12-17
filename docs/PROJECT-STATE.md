@@ -30,28 +30,28 @@
 
 <!-- roadmap:status: one row per FS slice of docs/PLAN.md §11. Status is exactly one of Done, In progress, Next or Blocked; a slice not listed is shown as Not started. tools/roadmap-page builds the roadmap page from this table and fails on an unknown word, an unknown FS id or a duplicate row. Update the row in the slice that changes it. -->
 
-| ID    | Status  | Note                                                                                          |
-| ----- | ------- | --------------------------------------------------------------------------------------------- |
-| FS-01 | Done    | PR #34                                                                                        |
-| FS-02 | Done    | PR #35                                                                                        |
-| FS-03 | Done    | PR #37                                                                                        |
-| FS-04 | Done    | PRs #88, #89, #90, #98; staging on Render (D090)                                              |
-| FS-05 | Done    | PR #58                                                                                        |
-| FS-06 | Done    | PR #52                                                                                        |
-| FS-07 | Done    | PR #56; widths done in FS-08 PR 5                                                             |
-| FS-08 | Done    | PRs #61 to #65                                                                                |
-| FS-09 | Done    | PRs #67 to #70                                                                                |
-| FS-10 | Done    | PRs #73 to #75                                                                                |
-| FS-11 | Done    | PRs #77 to #80                                                                                |
-| FS-12 | Done    | PRs #83 to #85                                                                                |
-| FS-13 | Done    | PR #92                                                                                        |
-| FS-14 | Done    | PRs #105, #106, #108 and #110 (bootstrap, PR 4 of 4)                                          |
-| FS-15 | Done    | PR #94; CI e2e step (Chromium and WebKit) goes to CI-E2E; FS-15-FIX (theme) PR #125 in review |
-| FS-16 | Done    | PR #115 (merge 0afa102); FS-16-FIX PR #119 (merge 92dcbf0); M1 reached 2026-12-03             |
-| FS-17 | In progress | PR 1 merged (reset flow, fake mail, migrations 0016 and 0017); PR 2 built (SMTP adapter on nodemailer, `TRUSTED_PROXY_HOPS`, mail handler liveness check and token purge), in review, Leo taps Merge |
-| FS-18 | In progress | PR #157 (issue #156), built, in review, Risk: high, Leo taps Merge |
-| FS-28 | In progress | PR #159 (issue #158), built, in review, Risk: high, Leo taps Merge |
-| FS-29 | In progress | PR 1 merged (#161); PR 2 (issue #160): locations, WF-011 skeleton, conformance descriptor; in review, Risk: high |
+| ID    | Status | Note                                                                                                                |
+| ----- | ------ | ------------------------------------------------------------------------------------------------------------------- |
+| FS-01 | Done   | PR #34                                                                                                              |
+| FS-02 | Done   | PR #35                                                                                                              |
+| FS-03 | Done   | PR #37                                                                                                              |
+| FS-04 | Done   | PRs #88, #89, #90, #98; staging on Render (D090); later fixes #141 (SSL), #145, #151, #153 (Blueprint), #147 (BOOT) |
+| FS-05 | Done   | PR #58                                                                                                              |
+| FS-06 | Done   | PR #52                                                                                                              |
+| FS-07 | Done   | PR #56; widths done in FS-08 PR 5                                                                                   |
+| FS-08 | Done   | PRs #61 to #65                                                                                                      |
+| FS-09 | Done   | PRs #67 to #70                                                                                                      |
+| FS-10 | Done   | PRs #73 to #75                                                                                                      |
+| FS-11 | Done   | PRs #77 to #80                                                                                                      |
+| FS-12 | Done   | PRs #83 to #85                                                                                                      |
+| FS-13 | Done   | PR #92                                                                                                              |
+| FS-14 | Done   | PRs #105, #106, #108 and #110 (bootstrap, PR 4 of 4)                                                                |
+| FS-15 | Done   | PR #94; FS-15-E2E #124 (CI e2e, Chromium and WebKit); FS-15-FIX #125 (theme); #127, #129, #131, #139                |
+| FS-16 | Done   | PR #115 (merge 0afa102); FS-16-FIX PR #119 (merge 92dcbf0); M1 reached 2026-12-03                                   |
+| FS-17 | Done   | PRs #165 (reset flow, fake mail), #166 (SMTP adapter); follow-ups #170, #172                                        |
+| FS-18 | Done   | PR #157 (issue #156)                                                                                                |
+| FS-28 | Done   | PR #159 (issue #158)                                                                                                |
+| FS-29 | Done   | PRs #161 (PR 1), #162 (PR 2, locations and WF-011 skeleton)                                                         |
 
 **Phase:** PH-0 Repository and environments. TDMS-0-001, 0-002 (tooling) and 0-003 merged. TDMS-0-004 (live shell), email configurability (CFG-107, ARC-13), the Windows deploy fix and the G-08 spelling are merged. Slice 0-005 (spikes S-06 and S-08) is done: results recorded 2026-10-15 in [spikes/S-06-S-08](spikes/S-06-S-08.md) and the test web app deployment archived. Slice 0-011 (spike S-09): **done 2026-10-19, T1 to T14 recorded** ([spikes/S-09](spikes/S-09.md)). Slice 0-006 (spikes S-01 and S-05): **S-01 done, S-05 Android done, iOS open** (results recorded 2026-10-15 in [spikes/S-01-S-05](spikes/S-01-S-05.md); the iPhone could not be used). The Apps Script projects (dev, test, live) and their Script Properties exist ([runbook](../archive/apps-script/runbooks/dev-environment.md)). Roadmap: [ROADMAP](ROADMAP.md) v1.0.
 **Milestone:** Baseline documentation set v0.1 delivered 2026-10-07; awaiting Leo's review.
