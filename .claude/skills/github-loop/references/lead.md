@@ -54,7 +54,7 @@ You did not build this change. Judge it on evidence, not on Code's claims.
    - Only files the plan lists are changed.
    - Correctness and no regressions.
    - A test for each task, and the tests pass when you run them fresh. When a screen changed, run Playwright at 1280, 768 and 375 px and open the committed screenshots (`references/experts/frontend.md`); cite one per screen.
-   - CI state on the head (the `ci-wait` result of step 4).
+   - CI state on the head (the `ci-wait` result of step 4): the required checks are `test` and `e2e`. Graphify is advisory: its state is under `advisory` in the result and may be quoted as advice, never waited for, never a failure.
    - Security: no secrets, sheet or script IDs, PINs, tokens, e-mail addresses or real staff names, and no access made wider.
    - Database and integration risks.
    - The plan's Status section is updated.
@@ -64,7 +64,7 @@ You did not build this change. Judge it on evidence, not on Code's claims.
    - Exit 0 with `state: failed`: write the verdict as below; it is `CHANGES REQUESTED`, with a finding that names the failed check.
    - Exit 4 (`state: pending` when the bound is reached): post no verdict. Run `python scripts/loop_gh.py release-ci --repo <o>/<r> --issue <N> --pr <P> --head <head> --turn <next_turn> --from lead --session <this task's model>` and stop. It posts one `type=ci-pending` note naming that head, removes `code-working` and keeps `to-review`, so a later Lead run (an event or the backup run) reviews the same head. A repeat for the same head posts nothing new.
    - Exit 1: the PR's head moved (Code pushed again): review the new head.
-   - D083 is unchanged: never `VERDICT: APPROVED` while a check is pending or failing on the head.
+   - D083 is unchanged for the required checks: never `VERDICT: APPROVED` while `test` or `e2e` (or any other required check) is pending or failing on the head. A Graphify check, queued, failed or green, never causes `release-ci` or `CHANGES REQUESTED` (LOOP-GRAPHIFY-ADVISORY).
 5. **Write the verdict:**
    - First line: the entry's `reply_header`, with `verdict=approved` or `verdict=changes`.
    - One bullet per finding, tagged `[BLOCKER]`, `[MAJOR]`, `[MINOR]` or `[NIT]`, with file:line, the failure scenario and the fix.

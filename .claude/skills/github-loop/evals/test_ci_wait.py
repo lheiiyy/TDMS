@@ -194,6 +194,79 @@ class CiWait(Fixtures):
         self.assertEqual(out["dry_run_calls"], [])
 
 
+class GraphifyAdvisory(Fixtures):
+    """LOOP-GRAPHIFY-ADVISORY (issue #173): Graphify is advice only; test and e2e still decide (D083)."""
+
+    def wait(self):
+        return run(self.dir, "ci-wait", "--issue", "142", "--pr", "7", "--head", HEAD, "--max-minutes", "0")
+
+    def test_graphify_queued_does_not_block(self):
+        self.checks([check_run("test"), check_run("e2e"), check_run("Graphify", status="queued")])
+        code, out = self.wait()
+        self.assertEqual((code, out["state"]), (0, "ready"))
+        self.assertEqual(out["advisory"], ["Graphify=queued"])
+        self.assertNotIn("Graphify=queued", out["checks"])
+
+    def test_graphify_failed_is_not_a_failure(self):
+        self.checks([check_run("test"), check_run("e2e"), check_run("graphify", conclusion="failure")])
+        code, out = self.wait()
+        self.assertEqual((code, out["state"]), (0, "ready"))
+        self.assertEqual(out["advisory"], ["graphify=failure"])
+
+    def test_test_pending_is_pending_even_when_graphify_is_green(self):
+        self.checks([check_run("test", status="in_progress"), check_run("e2e"), check_run("Graphify")])
+        code, out = self.wait()
+        self.assertEqual((code, out["state"]), (4, "pending"))
+
+    def test_e2e_failed_is_failed_even_when_graphify_is_green(self):
+        self.checks([check_run("test"), check_run("e2e", conclusion="failure"), check_run("Graphify")])
+        code, out = self.wait()
+        self.assertEqual((code, out["state"]), (0, "failed"))
+
+    def test_only_graphify_reported_with_ci_required_is_pending(self):
+        self.checks([check_run("Graphify")])
+        code, out = self.wait()
+        self.assertEqual((code, out["state"]), (4, "pending"))
+
+    def test_split_checks_selection(self):
+        runs = [check_run("test"), check_run("e2e"), check_run(" GRAPHIFY "), check_run("Graphify-extra")]
+        required, advisory = loop_gh.split_checks(runs)
+        self.assertEqual([r["name"] for r in required], ["test", "e2e", "Graphify-extra"])
+        self.assertEqual([r["name"] for r in advisory], [" GRAPHIFY "])
+
+
+class GraphifyMergeGate(Fixtures):
+    def setUp(self):
+        super().setUp()
+        self.write("comments.json", [plan_reply(), comment("APPROVED", 2), result_reply(),
+                                     verdict_reply(verdict="approved")])
+        self.write("pr.json", {"number": 7, "state": "open", "draft": False, "mergeable": True,
+                               "mergeable_state": "clean", "base": {"ref": "main"},
+                               "head": {"sha": HEAD, "ref": "claude/x", "repo": {"full_name": REPO}}})
+        self.write("files.json", [{"filename": ".claude/skills/github-loop/scripts/loop_gh.py"}])
+
+    def merge(self):
+        return run(self.dir, "merge", "--issue", "142", "--pr", "7", "--dry-run")
+
+    def test_graphify_queued_or_failed_does_not_block_the_merge_gate(self):
+        for run_ in (check_run("Graphify", status="queued"), check_run("Graphify", conclusion="failure")):
+            with self.subTest(run_):
+                self.checks([check_run("test"), check_run("e2e"), run_], "success", 1)
+                code, out = self.merge()
+                self.assertNotEqual(code, 6, out)  # reaches the risk gate (exit 8), not the checks gate
+
+    def test_test_pending_still_blocks_the_merge_gate(self):
+        self.checks([check_run("test", status="in_progress"), check_run("e2e"), check_run("Graphify")], "success", 1)
+        code, out = self.merge()
+        self.assertEqual(code, 6)
+        self.assertIn("test=in_progress", out["problem"])
+
+    def test_only_graphify_reported_blocks_when_ci_is_required(self):
+        self.checks([check_run("Graphify")])
+        code, out = self.merge()
+        self.assertEqual(code, 6)
+
+
 def ci_pending_note(head=HEAD, n=4, turn=5):
     return comment("<!-- loop:v1 from=lead type=ci-pending phase=2 pr=7 head=%s turn=%d -->\nCI was still "
                    "pending.\n" % (head, turn), n)
