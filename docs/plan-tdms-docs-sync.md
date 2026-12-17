@@ -73,4 +73,8 @@ Commits: `TDMS-DOCS-SYNC: <what>`
 
 Repository access, labels and CI are READY (readiness.py, run below). Rulesets UNVERIFIED (free plan). No secrets, hosting or database needed. Owner checklist: check the corrected rows above; reply `APPROVED`; tap Merge yourself after the audit.
 
-AWAITING APPROVAL
+APPROVED by Leo's delegate on 2026-12-17
+
+## Status
+
+Built on 2026-12-17, PR #176, awaiting review. Every PR in the corrected rows was checked with `gh api repos/lheiiyy/tdms/pulls/<n>` and is merged. `docs/PLAN.md` §15 was checked: item 4 already carries the D093 status, items 5 to 7 are still open, so it is unchanged. `docs/CHANGELOG.md` has an entry for every merged slice from FS-14 onward, so only the TDMS-DOCS-SYNC entry was added. Older history paragraphs in PROJECT-STATE that say "in review" are kept as written. Tests: `npm test`, `npm run lint`, `npm run test:roadmap`, `npm run test:status`; see the PR result.
