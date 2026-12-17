@@ -35,4 +35,8 @@ Commits: every commit starts with `TDMS-VITE-PATCH`.
 
 READY: repository access, labels, skill, CI workflows (3), merge commits allowed. NOT REQUIRED: branch protection (free plan; `loop_gh.py merge` is the gate), hosting (deploy off). UNVERIFIED: rulesets (not readable on this plan). Owner checklist: tap Merge after the Opus review and the proxy audit `PASS`.
 
-AWAITING APPROVAL
+APPROVED by Leo's delegate on 2026-12-17.
+
+## Status
+
+Built on branch `claude/tdms-vite-patch`. Decision: the first `npm install` kept a second `vite` 8.3.5 at the root for the peers (`@tailwindcss/vite`, `@vitejs/plugin-react`, `vitest`), so the audit still failed; the root `vite`, `rolldown` and `@rolldown/*` lock entries were dropped and re-resolved, giving one vite 8.3.7. Results: `npm ci`, lint, `check:deps`, build, `npm test`, `node tools/audit-exceptions.mjs` exit 0; e2e and `test:db` in CI.
