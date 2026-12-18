@@ -131,6 +131,7 @@ test('the real db/migrations: up from empty, a second up is a no-op, down return
         '0015',
         '0016',
         '0017',
+        '0018',
       ],
     );
 
