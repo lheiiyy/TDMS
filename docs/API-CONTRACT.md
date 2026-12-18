@@ -389,7 +389,7 @@ Conventions: **K** = kind (R/W/J/F). **Conc** = `rv` (row_version), `sup` (super
 | `expiry.schedule` | W | PERM-053 | rv | `EXPIRY_TASK.SCHEDULED` (creates a plan linked to the task) |
 | `expiry.complete` | W | assignee, S M Sr | rv | `EXPIRY_TASK.COMPLETED` |
 | `queue.list` | R | PERM-116 | — | Reassignment queue (WF-013) |
-| `queue.reassign` / `close` | W | PERM-116 | rv | `QUEUE.REASSIGNED` / `.CLOSED`; close requires a reason |
+| `queue.reassign` / `close` | W | PERM-116 | rv | `QUEUE.REASSIGNED` / `.CLOSED`; close requires a reason. FS-24: `GET /api/v1/queue` (cursor, limit 1..50, `status`), `POST /api/v1/queue/:id/reassign {row_version, new_assignee, remark?}`, `POST /api/v1/queue/:id/close {row_version, reason}` |
 
 ### 8.11 Training sessions, library, LMS
 
@@ -448,11 +448,11 @@ Conventions: **K** = kind (R/W/J/F). **Conc** = `rv` (row_version), `sup` (super
 | --- | --- | --- | --- | --- |
 | `audit.list` | R | PERM-113 (Admin; Senior view incl. Admin actions) | — | Cursor paging; current + archive; `AUDIT.VIEWED`. FS-23: `GET /api/v1/audit?cursor&limit(1..50, default 50)&user_id&entity&record_id&action&from&to`, newest first, unknown filter `VALIDATION`; live table only (archive read is open, PLAN §15) |
 | `history.get` | R | the record's PERM | — | Status/field history of a record the caller can read |
-| `recycle.list` / `get` | R | PERM-114 | — | none |
+| `recycle.list` / `get` | R | PERM-114 | — | none. FS-24: `GET /api/v1/recycle` (cursor, limit 1..50) and `GET /api/v1/recycle/:id` |
 | `admin.edit` | W | PERM-114 | rv | `ADMIN.EDITED` (old/new), reason required, row_version +1. FS-23: `POST /api/v1/admin/edit {entity, id, row_version, changes, reason}`; stale version `CONFLICT`; a closed month (AMB-16, RULE-145) is recorded in the next open month |
-| `admin.delete` | W | PERM-114 | rv | `ADMIN.DELETED` (to Recycle bin), reason required; only if unreferenced |
-| `admin.restore` | W | PERM-114 | — | `ADMIN.RESTORED`, reason required |
-| `admin.purge` | W | PERM-114 ⛔ (policy CD-25) | — | `ADMIN.PURGED`, reason required |
+| `admin.delete` | W | PERM-114 | rv | `ADMIN.DELETED` (to Recycle bin), reason required; only if unreferenced. FS-24: `POST /api/v1/admin/delete {entity, id, row_version, reason}`; a referenced record `409 BLOCKED_BY_RULE`; an unregistered entity `VALIDATION` |
+| `admin.restore` | W | PERM-114 | — | `ADMIN.RESTORED`, reason required. FS-24: `POST /api/v1/admin/restore {recycle_id, reason}`; a unique-key or missing-parent conflict `CONFLICT` |
+| `admin.purge` | W | PERM-114 ⛔ (policy CD-25) | — | `ADMIN.PURGED`, reason required. Not built (CD-25 deferred 2026-12-18) |
 | `files.upload` / `open` | F | PERM-130 per category and record scope | — | `FILE.UPLOADED`; `FILE.OPENED` for restricted categories |
 | `files.info` | R | PERM-130 | — | Metadata only |
 

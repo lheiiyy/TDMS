@@ -317,7 +317,7 @@ Everything here is open, except the row marked ANSWERED. "Recommended" is a sugg
 | CD-22 | CFG-093 | Backup retention count | §11, ISS-P1-14 | Hardening | **Count = 14 (Leo, 2026-10-08)**; file-backup scope still open (AO-05) |
 | CD-23 | CFG-104 | **ANSWERED (G-03):** the organisational time zone is Asia/Manila, for "today", working days and month close. It is a SYSTEM item (SY-011), set in the manifest | ISS-P0-17 | — | — |
 | CD-24 | CFG-105 (new) | Maximum length of a delegation. WF-007 requires an end date but states no limit | WF-007, D015 | Delegation | Leo confirms whether a limit exists |
-| CD-25 | CFG-106 (new) | Recycle-bin purge policy (who, when, retention). DATA-MODEL says "Admin, audited" | D021, ENT-116 | Admin | — |
+| CD-25 | CFG-106 (new) | **Deferred 2026-12-18 (Leo): `admin.purge` is not built in FS-24.** Recycle-bin purge policy (who, when, retention). DATA-MODEL says "Admin, audited" | D021, ENT-116 | Admin | — |
 | CD-26 | CFG-044 | Confirm TL certification formula 30/40/30 | D053, ISS-P1-03 | TL | — |
 | CD-27 | CFG-030, CFG-034 | Starting training duration per brand and starting component list by position | ISS-P1-20 | Training | Leo supplies |
 | CD-28 | CFG-081 | Band labels and the label for scores below the lowest band; sources reviewed do not state them | §5.9, prototype (P) | KPI | Leo confirms |

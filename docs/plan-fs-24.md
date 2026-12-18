@@ -84,4 +84,8 @@ Commits: `FS-24 T1: ...` to `FS-24 T6: ...`; the plan commit is `FS-24 Plan: fs-
 
 Owner checklist: reply `APPROVED` (recommended options L1 to L5 apply) or name a different option, mainly L1; at the end read the proxy audit and tap Merge.
 
-AWAITING APPROVAL
+APPROVED by Leo on 2026-12-18
+
+## Status
+
+Built T1 to T6 on `claude/fs-24`. Decisions: L1 option A; L2 to L5 as recommended; scope change approved by Leo (CONTINUE: A, 2026-12-18): `BLOCKED_BY_RULE: 409` in `apps/api/src/observability/all-exceptions.filter.ts` and its spec in `conflict-envelope.spec.ts`. Local tests (Postgres 16): `npm test` pass, `npm run test:db` 55 suites and 886 tests pass; lint and typecheck clean.

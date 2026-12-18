@@ -118,7 +118,7 @@ PH-0 ─ PH-1 ─ PH-2 ─ PH-3 ─ PH-4 ─ PH-5 ─ PH-6 ─ PH-7 ─ PH-8
 | 4-005 | CD-01 | Company email address that sends reset links. Status 2026-12-12 (D093): interim D069 sender confirmed until FS-33; final sender and provider chosen before go-live; not a build blocker |
 | 5-004 | AMB-14, CD-24 | Delegation details and any maximum length |
 | 5-007 | **G-06** (AMB-01, AMB-02) | Who edits the permission matrix; does Admin count as "higher" |
-| 6-004 | ISS-P1-16 | Reassignment queue: table or view |
+| 6-004 | ISS-P1-16 | Reassignment queue: table (decided by Leo 2026-12-18; FS-24) |
 | 6-005 | CD-17 | File size limits; upload mechanism. Spike S-03 (slice 0-009) runs before 6-005 (D074) |
 | 6-006 | **G-02** | Nightly backup retention count |
 | 6-010 | AMB-07 | Who may view/configure Settings (S, M, Sr) |
@@ -346,7 +346,7 @@ Each phase has: objective, prerequisites, modules, database work, backend work, 
 | **Objective** | Make the audit trail visible and the Admin powers safe, and add the services every module relies on: files, backup, queue, integrity, health |
 | **Prerequisites** | PH-5; G-05 (history design, approved 2026-10-17); G-02 for backup; CD-25 for purge |
 | **Modules** | AuditService (viewer), AdminService, RecycleService, FileService, BackupService, IntegrityService, configuration screens |
-| **Database work** | `recycle_bin`, `reassignment_queue` (table or view, ISS-P1-16), `files`, `backup_log`; audit archive structure |
+| **Database work** | `recycle_bin`, `reassignment_queue` (a table, ISS-P1-16 decided 2026-12-18), `files`, `backup_log`; audit archive structure |
 | **Backend work** | Audit viewer with cursor paging; Admin edit with reason; Recycle bin delete/restore with unreferenced check; reassignment queue; FileService (private Drive, validation, `sha256`, role-checked open, no sharing); nightly backup and extra backups; integrity job; health API; restore tool |
 | **Frontend work** | Audit viewer, Recycle bin, reassignment queue, health screen, Settings/Lookups/Holidays/permission-matrix screens |
 | **Tests** | AUDIT, ADMIN, FILE, PLAT, API-013, 017 |

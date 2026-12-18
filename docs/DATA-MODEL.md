@@ -474,7 +474,7 @@ kind (DELEGATION, EMPLOYEE_DEACTIVATION or CAPAR_CLOSURE; a further kind only by
 
 ### ENT-115 reassignment_queue — `RAQ-`† — MUT (or a view)
 
-open items from a deactivation: source_type/id, previous_owner, reason (D042), status, resolved_by, resolution (reassigned / closed with reason), remark. History S. Owner AdminService. Delete X. Whether table or view: ISS-P1-16.
+open items from a deactivation: source_type/id, previous_owner, reason (D042), status, resolved_by, resolution (reassigned / closed with reason), remark. History S. Owner AdminService. Delete X. Decided 2026-12-18 (ISS-P1-16): a table, id prefix `RAQ-`, also holding `new_assignee`, `row_version` and `created_at` (FS-24, migration 0018).
 
 ### ENT-116 recycle_bin — `RCB-` (**Recycle Bin**) — APP
 
@@ -553,7 +553,7 @@ brands/regions/positions/stations/lookups → ENT-010/011/013/014/003 · stores 
 | M4  | **RESOLVED 2026-10-17 (D072):** one corrective action per numbered finding in v1; the separate table stays so 1..n needs no migration      | ENT-092/094                          | nothing           |
 | M5  | Expiry task status names and grouping rule (§5.4)                                                                                          | ENT-072                              | PH-13 tables only |
 | M6  | Visit purpose for an expiry visit (ISS-P1-08)                                                                                              | ENT-081 link only                    | no schema change  |
-| M7  | Reassignment queue: table or view (ISS-P1-16)                                                                                              | ENT-115                              | PH-6 only         |
+| M7  | Reassignment queue: table (ISS-P1-16, decided 2026-12-18)                                                                                              | ENT-115                              | PH-6 only         |
 | M8  | Who edits `role_permissions` (G-06)                                                                                                        | ENT-026 write rules, not structure   | no schema change  |
 
 Resolved here (not blockers): snapshot storage = rows (P10); Store = location subtype (D045), with location types in a lookup Admin can extend (D072); TL history = view; audit fields via profiles. Resolved 2026-10-17 (D072): M1, M4.
