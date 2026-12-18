@@ -7,11 +7,12 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
  * default. 16 MB carries `UPLOAD_CEILING_MB` (11 MB of file) with its JSON overhead.
  */
 export const UPLOAD_ROUTE = '/api/v1/files';
+const UPLOAD_PATH = /^\/api\/v1\/files\/?$/;
 export const UPLOAD_BODY_LIMIT = '16mb';
 
-type JsonParser = (options: {
-  limit: string;
-}) => (req: unknown, res: unknown, next: unknown) => void;
+type Next = (err?: unknown) => void;
+type Handler = (req: unknown, res: unknown, next: Next) => void;
+type JsonParser = (options: { limit: string }) => Handler;
 
 /**
  * Installs the body parsers. Create the app with `bodyParser: false`, then call this once, before `listen`:
@@ -24,7 +25,14 @@ export function configureBodyParsers(app: NestExpressApplication): void {
     createRequire(import.meta.url).resolve('@nestjs/platform-express'),
   );
   const express = fromAdapter('express') as { json: JsonParser };
-  app.use(UPLOAD_ROUTE, express.json({ limit: UPLOAD_BODY_LIMIT }));
+  const large = express.json({ limit: UPLOAD_BODY_LIMIT });
+  // Only POST on the exact upload path: `/api/v1/files/:id` and every other route keep the default parser.
+  app.use(UPLOAD_ROUTE, (req: unknown, res: unknown, next: Next) => {
+    const r = req as { method?: string; baseUrl?: string; path?: string };
+    if (r.method === 'POST' && UPLOAD_PATH.test(`${r.baseUrl ?? ''}${r.path ?? ''}`))
+      return large(req, res, next);
+    return next();
+  });
   app.useBodyParser('json');
   app.useBodyParser('urlencoded', { extended: true });
 }

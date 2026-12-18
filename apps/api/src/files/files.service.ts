@@ -110,6 +110,10 @@ export class FilesService {
     if (problems.length > 0) throw errors.validation(problems);
     const sha256 = createHash('sha256').update(bytes).digest('hex');
 
+    // The FIL id comes from its own short transaction that commits at once. If the main transaction later
+    // fails after the object was written, the id is not reused (a gap is fine), so a stray object can never
+    // collide with the next upload, and the FIL counter row is not locked while the object is written.
+    const id = await this.uow.run((tx) => this.ids.allocate('FIL', undefined, tx));
     return this.uow.run(async (tx) => {
       await this.repo.lockOwner(tx, req.ownerType, req.ownerId);
       if (!(await rule.exists(tx, req.ownerId))) throw errors.notFound();
@@ -119,7 +123,6 @@ export class FilesService {
       const count = fileRules.checkPhotoCount(req.kind, existing, photos);
       if (count.length > 0) throw errors.validation(count);
 
-      const id = await this.ids.allocate('FIL', undefined, tx);
       const key = storageKeyOf(id);
       await this.repo.insert(tx, {
         id,
@@ -132,6 +135,10 @@ export class FilesService {
         sha256,
         userId: actor.userId,
       });
+      // The object is written before the audit id is taken, so the AUD counter lock is held only briefly. If a
+      // later step or the commit fails, the object has no row (its id is never reused) and the orphan report
+      // lists it; it is never deleted from here.
+      await this.store.put(key, bytes);
       await this.audit.write(tx, {
         id: await this.ids.allocate('AUD', undefined, tx),
         action: 'FILE.UPLOADED',
@@ -150,10 +157,6 @@ export class FilesService {
         userId: actor.userId,
         hrEmployeeNo: actor.hrEmployeeNo,
       });
-      // Last step: if anything above failed, no object was written. If the commit itself fails after this,
-      // the object has no row and the orphan report lists it; it is never deleted from here (the id could
-      // already belong to the next upload).
-      await this.store.put(key, bytes);
       return { file_id: id, name: req.name, size: bytes.length, sha256 };
     });
   }
@@ -190,8 +193,7 @@ export class FilesService {
     if (!row) throw errors.notFound();
     const rule = this.owners.get(row.owner_record_type);
     if (!rule) {
-      if (actor.roleCode !== 'admin')
-        throw errors.forbidden('You do not have permission to do this.');
+      if (actor.roleCode !== 'admin') throw errors.notFound();
       return row;
     }
     if (!(await rule.canView(tx, actor, row.owner_record_id))) throw errors.notFound();

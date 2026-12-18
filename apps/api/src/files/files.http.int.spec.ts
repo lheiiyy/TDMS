@@ -7,6 +7,7 @@ import { Test } from '@nestjs/testing';
 import { AppModule } from '../app.module.js';
 import { Argon2idHasher } from '../auth/password-hasher.js';
 import { permissionMatrixSeed } from '../authz/permission-matrix.seed.js';
+import { AuditWriter } from '../database/audit.writer.js';
 import { IdCounterRepository } from '../database/id-counter.repository.js';
 import { IdService } from '../database/id.service.js';
 import { PrismaService } from '../database/prisma.service.js';
@@ -48,6 +49,7 @@ describe('file service over HTTP (FS-25; PERM-130, PERM-114)', () => {
   let app: NestExpressApplication;
   let base: string;
   let store: FileStore;
+  let auditWriter: AuditWriter;
   const cookies = {} as Record<Role, string>;
   const saved = {
     env: process.env.APP_ENV,
@@ -163,6 +165,7 @@ describe('file service over HTTP (FS-25; PERM-130, PERM-114)', () => {
         ),
     });
     store = moduleRef.get(FileStore, { strict: false });
+    auditWriter = moduleRef.get(AuditWriter, { strict: false });
     app = moduleRef.createNestApplication<NestExpressApplication>({ bodyParser: false });
     configureBodyParsers(app);
     configureApp(app);
@@ -311,6 +314,23 @@ describe('file service over HTTP (FS-25; PERM-130, PERM-114)', () => {
       expect((await store.list()).length).toBe(objects);
     });
 
+    it('a failure after the object was written leaves a stray object but the next upload still succeeds', async () => {
+      const spy = jest
+        .spyOn(auditWriter, 'write')
+        .mockRejectedValueOnce(new Error('commit failed'));
+      const before = await store.list();
+      const objects = before.length;
+      const failed = await upload('manager');
+      spy.mockRestore();
+      expect(failed.status).toBe(500);
+      const stray = (await store.list()).find((k) => !before.includes(k))!;
+      expect((await store.list()).length).toBe(objects + 1);
+      const again = await upload('manager');
+      expect(again.status).toBe(201);
+      expect((await store.list()).length).toBe(objects + 2);
+      await store.remove(stray); // the orphan report test below counts stray objects
+    });
+
     it('photo limit: 5 per record are stored, the 6th is refused; a deactivated photo frees a place', async () => {
       const ok: string[] = [];
       for (let i = 0; i < 5; i++) {
@@ -424,7 +444,7 @@ describe('file service over HTTP (FS-25; PERM-130, PERM-114)', () => {
         values ('FIL-000777', ${k}, 'unregistered_type', 'X-1', 'document', 'application/pdf', 64)`;
       expect(
         (await call('GET', '/api/v1/files/FIL-000777/content', { role: 'manager' })).status,
-      ).toBe(403);
+      ).toBe(404);
       expect(
         (await call('GET', '/api/v1/files/FIL-000777/content', { role: 'admin' })).status,
       ).toBe(200);
