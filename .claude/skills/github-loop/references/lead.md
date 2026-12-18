@@ -58,6 +58,7 @@ You did not build this change. Judge it on evidence, not on Code's claims.
    - Security: no secrets, sheet or script IDs, PINs, tokens, e-mail addresses or real staff names, and no access made wider.
    - Database and integration risks.
    - The plan's Status section is updated.
+   - **Status documents (TDMS):** list each status document and say whether the PR updated it: the slice's row in the Slice status table of `docs/PROJECT-STATE.md`, its PROJECT-STATE paragraph, the "Recently merged" and "Next slices" paragraphs at the top of `docs/PROJECT-STATE.md`, `docs/CHANGELOG.md`, and `docs/PLAN.md` §15 when the PR closes or opens an open item. A missing update is a `[MAJOR]` finding (CHANGES REQUESTED), except when the PR changes no status at all (for example a pure test fix). A slice split into several PRs must update its row in each PR. The `Request check` line stays as it is.
    - The repository's rules are followed.
 4. **Wait for CI on the exact head before the verdict.** Run `python scripts/loop_gh.py ci-wait --repo <o>/<r> --issue <N> --pr <P> --head <head> --session <this task's model>`. It reads the check runs and the commit status on that head once a minute (`--interval 60`) for at most 15 minutes (`--max-minutes`, capped at 15), and it only reads.
    - Exit 0 with `state: ready` (every check green) or `state: none` (no checks, and the plan says `CI required: no`): write the verdict as below.
