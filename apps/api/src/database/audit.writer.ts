@@ -16,6 +16,8 @@ export const SENSITIVE_ACTIONS: ReadonlySet<string> = new Set([
   'DELEGATION.APPROVED', // delegation approval (WORKFLOWS delegation)
   'EMPLOYEE.DEACTIVATED', // deactivation approval by Admin (WORKFLOWS E-03)
   'ADMIN.EDITED', // Admin correction of a record (API-CONTRACT 8.15 admin.edit; FS-23)
+  'ADMIN.DELETED', // Admin delete to the Recycle bin (admin.delete; D021; FS-24)
+  'ADMIN.RESTORED', // Admin restore from the Recycle bin (admin.restore; D021; FS-24)
 ]);
 
 export function isSensitiveAction(action: string): boolean {

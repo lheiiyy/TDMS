@@ -7,6 +7,7 @@ import { AuthzModule } from './authz/authz.module.js';
 import { CsrfGuard } from './auth/csrf.guard.js';
 import { AuthModule } from './auth/auth.module.js';
 import { DatabaseModule } from './database/database.module.js';
+import { RecycleModule } from './recycle/recycle.module.js';
 import { ReadinessRepository } from './database/readiness.repository.js';
 import { HealthController } from './health.controller.js';
 import { AllExceptionsFilter } from './observability/all-exceptions.filter.js';
@@ -37,6 +38,8 @@ import { WorkingDaysModule } from './working-days/working-days.module.js';
     AuditModule,
     // FS-23: Admin correction (PERM-114).
     AdminModule,
+    // FS-24: the Recycle bin (PERM-114).
+    RecycleModule,
   ],
   controllers: [HealthController, ReadyController],
   providers: [
