@@ -34,7 +34,8 @@ test('checkEditRequest accepts a good body and trims the reason', () => {
 });
 
 test('checkEditRequest needs a reason: missing, null, blank and non-text are refused', () => {
-  const { reason: _r, ...noReason } = good;
+  const noReason: Record<string, unknown> = { ...good };
+  delete noReason.reason;
   assert.deepEqual(paths(checkEditRequest(noReason)), ['reason:REQUIRED']);
   assert.deepEqual(paths(checkEditRequest({ ...good, reason: null })), ['reason:REQUIRED']);
   assert.deepEqual(paths(checkEditRequest({ ...good, reason: '   ' })), ['reason:REQUIRED']);
