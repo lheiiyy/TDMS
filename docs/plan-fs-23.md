@@ -76,6 +76,6 @@ APPROVED by Leo on 2026-12-18 (recommended options L1 to L5; relayed by his dele
 
 ## Status
 
-- T1 to T5 done on branch `claude/fs-23`. Tests: `packages/shared` 201 pass; `apps/api` `npm run test:db` 53 suites, 848 tests pass against a local PostgreSQL 16; CI on the exact head is the evidence for the rest.
+- T1 to T5 done on branch `claude/fs-23`. Tests: `packages/shared` 213 pass; `apps/api` `npm run test:db` 53 suites, 848 tests pass against a local PostgreSQL 16; CI on the exact head is the evidence for the rest.
 - Decisions: L1 note in `new_value._recorded_in_month`; L2 no production entity registered; L3 request and filter shape as planned; L4 live table only; L5 no new PERM id, public route or dependency.
 - Known limitation: BLOCKED_BY_RULE has no HTTP status mapping in `all-exceptions.filter.ts` (outside scope), noted in PROJECT-STATE.

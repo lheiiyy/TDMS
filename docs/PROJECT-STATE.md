@@ -55,7 +55,7 @@
 | FS-18 | Done   | PR #157 (issue #156)                                                                                                |
 | FS-28 | Done   | PR #159 (issue #158)                                                                                                |
 | FS-29 | Done   | PRs #161 (PR 1), #162 (PR 2, locations and WF-011 skeleton)                                                         |
-| FS-23 | In progress | PR #180 (issue #179); in review, Leo taps Merge |
+| FS-23 | Done | PR #180 (issue #179) |
 
 **Phase:** PH-0 Repository and environments. TDMS-0-001, 0-002 (tooling) and 0-003 merged. TDMS-0-004 (live shell), email configurability (CFG-107, ARC-13), the Windows deploy fix and the G-08 spelling are merged. Slice 0-005 (spikes S-06 and S-08) is done: results recorded 2026-10-15 in [spikes/S-06-S-08](spikes/S-06-S-08.md) and the test web app deployment archived. Slice 0-011 (spike S-09): **done 2026-10-19, T1 to T14 recorded** ([spikes/S-09](spikes/S-09.md)). Slice 0-006 (spikes S-01 and S-05): **S-01 done, S-05 Android done, iOS open** (results recorded 2026-10-15 in [spikes/S-01-S-05](spikes/S-01-S-05.md); the iPhone could not be used). The Apps Script projects (dev, test, live) and their Script Properties exist ([runbook](../archive/apps-script/runbooks/dev-environment.md)). Roadmap: [ROADMAP](ROADMAP.md) v1.0.
 **Milestone:** Baseline documentation set v0.1 delivered 2026-10-07; awaiting Leo's review.
