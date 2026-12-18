@@ -21,6 +21,11 @@ class ConflictProbeController {
       updated_by_name: 'Juan',
     });
   }
+
+  @Get('blocked')
+  blocked(): never {
+    throw new errors.AppError('BLOCKED_BY_RULE', 'Blocked.', { rule_id: 'RULE-145' });
+  }
 }
 
 // FS-09 PR 2: a stale write (CONFLICT AppError) answers 409 with the failure envelope and the current record.
@@ -62,6 +67,30 @@ describe('CONFLICT AppError becomes a 409 envelope (unit, fake writer)', () => {
     const end = Date.now() + 3000;
     while (seen.length === 0 && Date.now() < end) await new Promise((r) => setTimeout(r, 10));
     expect(seen[0]).toMatchObject({ httpStatus: 409, code: 'CONFLICT' });
+    await app.close();
+    cap.stop();
+  });
+});
+
+// FS-24: BLOCKED_BY_RULE answers 409 with the failure envelope, never a 500.
+describe('BLOCKED_BY_RULE AppError becomes a 409 envelope (unit, fake writer)', () => {
+  it('returns 409 and the code', async () => {
+    const cap = captureStdout();
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule],
+      controllers: [ConflictProbeController],
+    })
+      .overrideProvider(ErrorLogWriter)
+      .useValue({ write: async () => undefined })
+      .compile();
+    const app = moduleRef.createNestApplication();
+    configureApp(app);
+    await app.listen(0);
+    const res = await fetch(`${await app.getUrl()}/probe/blocked`);
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as { ok: boolean; error: { code: string } };
+    expect(body.ok).toBe(false);
+    expect(body.error.code).toBe('BLOCKED_BY_RULE');
     await app.close();
     cap.stop();
   });

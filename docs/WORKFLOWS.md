@@ -240,7 +240,7 @@ Required data on the case: location, audit type (shared list), audit failed date
 | 1 | (deactivation) → Queued | system | source record, previous owner, deactivation cause | item flagged on the supervisor queue and digest | A |
 | 2 | Queued → Reassigned | S, M, Sr (Admin **TBD**) | new assignee | the item is updated through its owning service; history row | A |
 | 3 | Queued → Closed | S, M, Sr | **reason** | the item is closed through its owning workflow (e.g. TL → Quit/Failed per its rules); history row | A |
-**Prohibited:** leaving an item unowned and unflagged · closing without a reason. Whether the queue is a table or a view: ISS-P1-16.
+**Prohibited:** leaving an item unowned and unflagged · closing without a reason. The queue is its own table, `reassignment_queue` (ISS-P1-16 decided 2026-12-18, FS-24).
 
 ## WF-009 Import with review (D022, D023, §7.7)
 **States:** Uploaded → Validated → Previewed → (fix/skip rows) → Submitted → **Verified by a FLAG-001 holder** (trainee imports) → Recorded; or Rejected with reason. Nothing is saved until every row is valid or skipped. Load order: stores → employees (one-time, D025) → trainees → TLs → certifications → CAPAR history → SVMI visit history → past sessions. Records are written through the owning services; `legacy_ref` on every row. Prohibited: saving before review; verifying without the flag; duplicate rows by name only (IDs first, name proposes a match). Audit: IMPORT.UPLOADED/.VALIDATED/.SUBMITTED/.VERIFIED/.REJECTED/.RECORDED.

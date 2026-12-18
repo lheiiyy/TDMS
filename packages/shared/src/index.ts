@@ -27,3 +27,5 @@ export * as permissionRules from './permission-rules.js';
 export * as masterData from './master-data.js';
 export * as wf011 from './wf-011.js';
 export * as adminEditRules from './admin-edit-rules.js';
+export * as recycleRules from './recycle-rules.js';
+export * as queueRules from './queue-rules.js';
