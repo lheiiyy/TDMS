@@ -349,7 +349,7 @@ describe('Recycle bin HTTP API (integration, real PostgreSQL)', () => {
       const r = await restore({ recycle_id: rcb, reason: 'Back.' });
       expect(r.status).toBe(409);
       expect(r.body.error.code).toBe('CONFLICT');
-      expect(r.body.error.current).toMatchObject({ recycle_id: rcb, cause: 'DUPLICATE' });
+      expect(r.body.error.message).toBe('A record with the same unique key already exists.');
       expect(await thing('R-3')).toBeUndefined();
       expect(
         (
@@ -368,7 +368,7 @@ describe('Recycle bin HTTP API (integration, real PostgreSQL)', () => {
       await db.prisma.$executeRawUnsafe(`delete from fs24_parents where id = 'P-2'`);
       const r = await restore({ recycle_id: rcb, reason: 'Back.' });
       expect(r.status).toBe(409);
-      expect(r.body.error.current).toMatchObject({ cause: 'MISSING_PARENT' });
+      expect(r.body.error.message).toBe('A parent record of this row no longer exists.');
       expect(await thing('R-4')).toBeUndefined();
       expect(await count(`recycle_bin where id = '${rcb}' and restored_at is null`)).toBe(1);
       await db.prisma.$executeRawUnsafe(`insert into fs24_parents values ('P-2')`);

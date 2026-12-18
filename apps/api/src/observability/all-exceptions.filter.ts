@@ -20,6 +20,8 @@ const log = new JsonLogger();
  */
 const ENVELOPE_STATUS: Readonly<Record<string, number>> = {
   CONFLICT: 409,
+  // FS-24 (Leo, issue #181, option A): a rule refusal such as a referenced delete or the RULE-145 closed-month refusal.
+  BLOCKED_BY_RULE: 409,
   // FS-28 (Leo, 2026-12-13): an unknown id (API-CONTRACT section 4).
   NOT_FOUND: 404,
   // FS-29 S8 (Leo, issue #160): a filter outside the caller's scope (API-CONTRACT section 4), never a 500.
