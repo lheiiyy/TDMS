@@ -35,12 +35,13 @@ export class QueueRepository {
       sourceId: string;
       previousOwner: string;
       reason: string;
+      createdBy?: string | null;
     },
   ): Promise<boolean> {
     assertTransaction(tx, 'QueueRepository.insert');
     const n = await tx.$executeRaw`
-      insert into reassignment_queue (id, source_type, source_id, previous_owner, reason)
-      values (${row.id}, ${row.sourceType}, ${row.sourceId}, ${row.previousOwner}, ${row.reason})
+      insert into reassignment_queue (id, source_type, source_id, previous_owner, reason, created_by, updated_by)
+      values (${row.id}, ${row.sourceType}, ${row.sourceId}, ${row.previousOwner}, ${row.reason}, ${row.createdBy ?? null}, ${row.createdBy ?? null})
       on conflict (source_type, source_id) where status = 'Queued' do nothing`;
     return n === 1;
   }
@@ -80,7 +81,7 @@ export class QueueRepository {
       update reassignment_queue
       set status = ${r.status}, resolution = ${r.resolution}, resolved_by = ${r.resolvedBy},
           resolved_at = now(), new_assignee = ${r.newAssignee}, remark = ${r.remark},
-          row_version = row_version + 1
+          updated_at = now(), updated_by = ${r.resolvedBy}, row_version = row_version + 1
       where id = ${r.id} and row_version = ${r.rowVersion} and status = 'Queued'
       returning row_version`;
     return rows[0]?.row_version ?? null;

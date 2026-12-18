@@ -61,6 +61,10 @@ create table reassignment_queue (
   remark text,
   row_version integer not null default 1 constraint reassignment_queue_row_version_positive check (row_version >= 1),
   created_at timestamptz not null default now(),
+  created_by text constraint reassignment_queue_created_by_fk references users (id),
+  updated_at timestamptz not null default now(),
+  updated_by text constraint reassignment_queue_updated_by_fk references users (id),
+  is_active boolean not null default true,
   constraint reassignment_queue_resolved_consistent check (
     (status = 'Queued' and resolved_by is null and resolved_at is null and resolution is null and new_assignee is null)
     or (status = 'Reassigned' and resolved_by is not null and resolved_at is not null and resolution = 'reassigned' and new_assignee is not null)

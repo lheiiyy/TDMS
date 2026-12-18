@@ -474,7 +474,7 @@ kind (DELEGATION, EMPLOYEE_DEACTIVATION or CAPAR_CLOSURE; a further kind only by
 
 ### ENT-115 reassignment_queue — `RAQ-`† — MUT (or a view)
 
-open items from a deactivation: source_type/id, previous_owner, reason (D042), status, resolved_by, resolution (reassigned / closed with reason), remark. History S. Owner AdminService. Delete X. Decided 2026-12-18 (ISS-P1-16): a table, id prefix `RAQ-`, also holding `new_assignee`, `row_version` and `created_at` (FS-24, migration 0018). Reduced MUT profile (no `created_by`, `updated_at`, `updated_by`, `is_active`: every change is already in `status_history` and `audit_log`); pending Leo's OK on issue #181.
+open items from a deactivation: source_type/id, previous_owner, reason (D042), status, resolved_by, resolution (reassigned / closed with reason), remark. History S. Owner AdminService. Delete X. Decided 2026-12-18 (ISS-P1-16): a table, id prefix `RAQ-`, also holding `new_assignee`, `row_version` and `created_at` (FS-24, migration 0018). Full MUT profile (`created_by`, `updated_at`, `updated_by`, `is_active` added); `new_assignee` approved by Leo on issue #181 (2026-12-18).
 
 ### ENT-116 recycle_bin — `RCB-` (**Recycle Bin**) — APP
 

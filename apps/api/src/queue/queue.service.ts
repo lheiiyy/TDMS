@@ -53,6 +53,7 @@ export class QueueService {
     tx: Transaction,
     person: { id: string },
     cause: string,
+    actorId?: string,
   ): Promise<string[]> {
     const created: string[] = [];
     for (const hook of this.hooks.all()) {
@@ -73,6 +74,7 @@ export class QueueService {
             sourceId: item.sourceId,
             previousOwner: item.previousOwner,
             reason: item.reason,
+            createdBy: actorId ?? null,
           })
         )
           created.push(id);
