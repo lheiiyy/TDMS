@@ -86,6 +86,22 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
     defaultValue: '15',
     rule: settingsRules.positiveIntegerRule,
   },
+  // FS-25: file limits (CONFIGURATION CFG-062; Leo's decision CD-17, 2026-12-18: 5 photos per finding, 10 MB per
+  // file). The defaults are seed data only; a missing row gives CONFIG_MISSING and uploads fail closed.
+  {
+    key: 'CFG-062.photos_per_finding',
+    valueType: 'integer',
+    group: 'files',
+    defaultValue: '5',
+    rule: settingsRules.positiveIntegerRule,
+  },
+  {
+    key: 'CFG-062.max_file_size_mb',
+    valueType: 'integer',
+    group: 'files',
+    defaultValue: '10',
+    rule: settingsRules.positiveIntegerRule,
+  },
 ];
 
 /** The groups declared "must total 100": empty until Leo approves the list (FS-10 decision 1). */
