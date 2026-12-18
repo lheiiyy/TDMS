@@ -7,6 +7,7 @@ import { AuthzModule } from './authz/authz.module.js';
 import { CsrfGuard } from './auth/csrf.guard.js';
 import { AuthModule } from './auth/auth.module.js';
 import { DatabaseModule } from './database/database.module.js';
+import { QueueModule } from './queue/queue.module.js';
 import { RecycleModule } from './recycle/recycle.module.js';
 import { ReadinessRepository } from './database/readiness.repository.js';
 import { HealthController } from './health.controller.js';
@@ -40,6 +41,8 @@ import { WorkingDaysModule } from './working-days/working-days.module.js';
     AdminModule,
     // FS-24: the Recycle bin (PERM-114).
     RecycleModule,
+    // FS-24: the reassignment queue and the deactivation hook registry (PERM-116).
+    QueueModule,
   ],
   controllers: [HealthController, ReadyController],
   providers: [
