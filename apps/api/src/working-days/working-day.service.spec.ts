@@ -53,12 +53,14 @@ function build(versions: Version[], holidays: Holiday[] = []): WorkingDayService
 }
 
 describe('CFG-108 registration (FS-11 acceptance 5)', () => {
-  it('CFG-108 is registered with its documented default and its rule (FS-14 adds CFG-001 to CFG-003)', () => {
+  it('CFG-108 is registered with its documented default and its rule (FS-14 adds CFG-001 to CFG-003, FS-25 the two CFG-062 values)', () => {
     expect(SETTING_DEFINITIONS.map((d) => d.key)).toEqual([
       'CFG-108',
       'CFG-001',
       'CFG-002',
       'CFG-003',
+      'CFG-062.photos_per_finding',
+      'CFG-062.max_file_size_mb',
     ]);
     const def = new SettingRegistry(SETTING_DEFINITIONS, TOTAL_100_GROUPS).get('CFG-108')!;
     expect(def.valueType).toBe('json');

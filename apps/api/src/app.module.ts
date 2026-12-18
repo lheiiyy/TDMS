@@ -10,6 +10,7 @@ import { DatabaseModule } from './database/database.module.js';
 import { QueueModule } from './queue/queue.module.js';
 import { RecycleModule } from './recycle/recycle.module.js';
 import { ReadinessRepository } from './database/readiness.repository.js';
+import { FilesModule } from './files/files.module.js';
 import { HealthController } from './health.controller.js';
 import { AllExceptionsFilter } from './observability/all-exceptions.filter.js';
 import { ReadinessService } from './readiness.service.js';
@@ -43,6 +44,8 @@ import { WorkingDaysModule } from './working-days/working-days.module.js';
     RecycleModule,
     // FS-24: the reassignment queue and the deactivation hook registry (PERM-116).
     QueueModule,
+    // FS-25: the file service (PERM-130; orphan report PERM-114).
+    FilesModule,
   ],
   controllers: [HealthController, ReadyController],
   providers: [

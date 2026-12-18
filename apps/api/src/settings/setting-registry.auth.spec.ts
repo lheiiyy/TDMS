@@ -15,4 +15,17 @@ describe('CFG-001 to CFG-003 registration (FS-14)', () => {
     expect(def.rule!('0')).toHaveLength(1);
     expect(def.rule!('2.5')).toHaveLength(1);
   });
+
+  it.each([
+    ['CFG-062.photos_per_finding', '5'],
+    ['CFG-062.max_file_size_mb', '10'],
+  ])('%s has the CD-17 value %s (Leo, 2026-12-18) and the whole-number rule', (key, dflt) => {
+    const def = registry.get(key)!;
+    expect(def.valueType).toBe('integer');
+    expect(def.group).toBe('files');
+    expect(def.defaultValue).toBe(dflt);
+    expect(def.rule!('1')).toEqual([]);
+    expect(def.rule!('0')).toHaveLength(1);
+    expect(def.rule!('2.5')).toHaveLength(1);
+  });
 });
