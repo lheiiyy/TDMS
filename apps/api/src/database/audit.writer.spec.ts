@@ -18,6 +18,7 @@ describe('AuditWriter (unit)', () => {
 
   it('lists the sensitive actions that need a reason', () => {
     expect([...SENSITIVE_ACTIONS].sort()).toEqual([
+      'ADMIN.EDITED',
       'DELEGATION.APPROVED',
       'EMPLOYEE.DEACTIVATED',
       'MONTH.REOPENED',
@@ -37,6 +38,14 @@ describe('AuditWriter (unit)', () => {
       expect(calls).toHaveLength(0);
     },
   );
+
+  it('FS-23: ADMIN.EDITED without a reason is refused at the writer too', async () => {
+    const { tx, calls } = fakeTx();
+    await expect(
+      writer.write(tx, { id: 'AUD-000001', action: 'ADMIN.EDITED', reason: '  ' }),
+    ).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(calls).toHaveLength(0);
+  });
 
   it('writes a sensitive action that carries a reason, and an ordinary action without one', async () => {
     const { tx, calls } = fakeTx();

@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { AdminModule } from './admin/admin.module.js';
+import { AuditModule } from './audit/audit.module.js';
 import { AuthzGuard } from './authz/authz.guard.js';
 import { AuthzModule } from './authz/authz.module.js';
 import { CsrfGuard } from './auth/csrf.guard.js';
@@ -31,6 +33,10 @@ import { WorkingDaysModule } from './working-days/working-days.module.js';
     // FS-17: the Mail port (provider chosen by MAIL_PROVIDER; off by default).
     MailModule,
     MasterDataModule,
+    // FS-23: the audit viewer (PERM-113).
+    AuditModule,
+    // FS-23: Admin correction (PERM-114).
+    AdminModule,
   ],
   controllers: [HealthController, ReadyController],
   providers: [

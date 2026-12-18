@@ -446,10 +446,10 @@ Conventions: **K** = kind (R/W/J/F). **Conc** = `rv` (row_version), `sup` (super
 
 | Method | K | Perm | Conc | Audit / note |
 | --- | --- | --- | --- | --- |
-| `audit.list` | R | PERM-113 (Admin; Senior view incl. Admin actions) | — | Cursor paging; current + archive; `AUDIT.VIEWED` |
+| `audit.list` | R | PERM-113 (Admin; Senior view incl. Admin actions) | — | Cursor paging; current + archive; `AUDIT.VIEWED`. FS-23: `GET /api/v1/audit?cursor&limit(1..50, default 50)&user_id&entity&record_id&action&from&to`, newest first, unknown filter `VALIDATION`; live table only (archive read is open, PLAN §15) |
 | `history.get` | R | the record's PERM | — | Status/field history of a record the caller can read |
 | `recycle.list` / `get` | R | PERM-114 | — | none |
-| `admin.edit` | W | PERM-114 | rv | `ADMIN.EDITED` (old/new), reason required, row_version +1 |
+| `admin.edit` | W | PERM-114 | rv | `ADMIN.EDITED` (old/new), reason required, row_version +1. FS-23: `POST /api/v1/admin/edit {entity, id, row_version, changes, reason}`; stale version `CONFLICT`; a closed month (AMB-16, RULE-145) is recorded in the next open month |
 | `admin.delete` | W | PERM-114 | rv | `ADMIN.DELETED` (to Recycle bin), reason required; only if unreferenced |
 | `admin.restore` | W | PERM-114 | — | `ADMIN.RESTORED`, reason required |
 | `admin.purge` | W | PERM-114 ⛔ (policy CD-25) | — | `ADMIN.PURGED`, reason required |

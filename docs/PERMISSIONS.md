@@ -173,14 +173,14 @@ One shared authorization service (not per-module copies) must provide:
 | AMB-13 | LMS: who may ask a question | Any signed-in TDD user | LMS slice |
 | AMB-14 | Delegation: re-delegation and delegating FLAG-001 | Deny both | Delegation slice |
 | AMB-15 | Who may request a deactivation (Admin approves, E-03) | S M Sr request; A approves | Deactivation workflow (1E) |
-| AMB-16 | Admin corrections inside a closed month (D021 vs D007) | Allowed with reason, recorded in the next open month (RULE-145) | Month-close slice |
+| AMB-16 | Admin corrections inside a closed month (D021 vs D007) | **Decided by Leo (2026-12-17/18):** allowed only with a written reason, recorded in the next open month (RULE-145); the closed month's stored results stay unchanged. The reason rule and the guard are built in FS-23 (`admin.edit`); the month-close slice supplies the closed-month answer | FS-23 (rule); month-close slice (guard) |
 
 ## 12. Remaining blockers
 
 - **Before Phase 0 (repo bootstrap):** none from authorization.
 - **Before the authorization slice (1D):** none. **AMB-01** and **AMB-02** (gate item G-06) were answered by D094 on 2026-12-12. All other `?` cells are DENY until a later decision (D094 b).
 - **Before the named module slice:** AMB-15 (1E deactivation), AMB-04 (1F single-employee edit), AMB-05 (CAPAR), AMB-06 and AMB-12 (Trainee/Import), AMB-08, 09 (KPI), AMB-10 (Month close), AMB-13 (LMS), AMB-14 (Delegation).
-- **Not blockers:** AMB-03, AMB-07, AMB-11, AMB-16.
+- **Not blockers:** AMB-03, AMB-07, AMB-11, AMB-16 (decided 2026-12-17/18, built in FS-23).
 
 **AUTHORIZATION BLOCKERS FOR PHASE 0: NO. FOR THE AUTHORIZATION SLICE: NO (AMB-01, AMB-02 resolved by D094).**
 
