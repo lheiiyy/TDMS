@@ -79,4 +79,8 @@ Files in scope: apps/api/src/files/, apps/api/src/app.module.ts, apps/api/src/au
 
 Owner checklist: reply `APPROVED` to take the recommended option on L1 to L5, or `REVISE:` with your choice.
 
-AWAITING APPROVAL
+APPROVED by Leo on 2026-12-18 (options L1 to L5 as recommended)
+
+## Status
+
+Built on `claude/fs-25`, tasks T1 to T7; see the FS-25 paragraph of `docs/PROJECT-STATE.md` for the findings. Test results: see the PR.
