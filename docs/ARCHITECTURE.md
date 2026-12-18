@@ -647,6 +647,8 @@ Approved: a nightly time-trigger copy of the database to a backup Drive folder (
 | CacheService | In-process or Redis cache with the same epoch idea | Setting definitions, bundles and stamps |
 | Time triggers + job table | Cron/worker with the same job table | IDs, audit/history model, workflows |
 | DriveApp FileStore | Object storage behind the same FileStore interface (files stay private; role-checked) | UI views and controllers |
+
+**FileStore in the new stack (FS-25).** `apps/api/src/files/file-store.port.ts` is the port: `put` (never overwrites), `get`, `exists`, `remove`, `list`. Keys have one form, `files/FIL-nnnnnn`, made from the file id only (never from a client name or path); a key of any other form is refused before a path is built. Adapters: `off` (default; every call is refused), `fake` (memory), `local` (one file per object under `FILE_STORE_ROOT`; development and test only, refused when `APP_ENV` is staging or production) and `ObjectFileStore`, the planned production adapter, written against a four-method `ObjectClient` interface (`putIfAbsent`, `get`, `delete`, `listKeys`) with no SDK, account, bucket or key; it is not selectable in this build. The provider, the bucket, the credentials and file backup (AO-05) are decided by Leo in a later slice. Objects are private: no response carries a key, a path or a URL, and the bytes are served only by `GET /api/v1/files/:id/content` after PERM-130 and the owning record's rule.
 | MailApp / Pdf adapters | SMTP/service and a PDF renderer fed by the same HTML templates | Business documentation |
 
 ### 18.2 Constraints observed from day one (so the boundary stays cheap)
