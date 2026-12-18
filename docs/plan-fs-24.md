@@ -89,3 +89,5 @@ APPROVED by Leo on 2026-12-18
 ## Status
 
 Built T1 to T6 on `claude/fs-24`. Decisions: L1 option A; L2 to L5 as recommended; scope change approved by Leo (CONTINUE: A, 2026-12-18): `BLOCKED_BY_RULE: 409` in `apps/api/src/observability/all-exceptions.filter.ts` and its spec in `conflict-envelope.spec.ts`. Local tests (Postgres 16): `npm test` pass, `npm run test:db` 55 suites and 886 tests pass; lint and typecheck clean.
+
+Round 2 deviations (listed after the Lead's verdict on head 6534d69): (1) `tools/migrate.int.test.mjs` (4 lines, lists 0018) is outside `Files in scope`. (2) Schema beyond ENT-115, waiting for Leo's OK: `reassignment_queue` holds `new_assignee` and carries a reduced MUT profile (`row_version`, `created_at`; no `created_by`, `updated_at`, `updated_by`, `is_active`). (3) `recycle_bin` gets a database trigger (`recycle_bin_guard`): no DELETE, no TRUNCATE, UPDATE only for the one-time `restored_by` and `restored_at`; the 50,000 character CHECK is dropped so the service is the single measure (compact JSON), with a boundary test.

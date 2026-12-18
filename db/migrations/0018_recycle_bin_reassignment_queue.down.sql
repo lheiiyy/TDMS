@@ -2,3 +2,4 @@
 -- tests only). The RAQ and RCB counter rows in id_counters stay (counter rows cannot be deleted, 0005).
 drop table reassignment_queue;
 drop table recycle_bin;
+drop function recycle_bin_guard();

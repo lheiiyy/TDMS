@@ -312,6 +312,31 @@ describe('Reassignment queue HTTP API (integration, real PostgreSQL)', () => {
     it.each(RESOLVERS)('%s may list', async (role) => {
       expect((await call('GET', '/api/v1/queue', undefined, role)).status).toBe(200);
     });
+    it.each(RESOLVERS)('%s may reassign and close', async (role) => {
+      await enqueue('PERSON-9', ['A-' + role, 'C-' + role]);
+      const row = async (src: string) =>
+        (
+          await q<{ id: string; row_version: number }>(
+            `select id, row_version from reassignment_queue where source_id = '${src}'`,
+          )
+        )[0]!;
+      const a = await row('A-' + role);
+      const re = await call(
+        'POST',
+        `/api/v1/queue/${a.id}/reassign`,
+        { row_version: a.row_version, new_assignee: users.officer!.id },
+        role,
+      );
+      expect(re.status).toBe(200);
+      const c = await row('C-' + role);
+      const cl = await call(
+        'POST',
+        `/api/v1/queue/${c.id}/close`,
+        { row_version: c.row_version, reason: 'No longer needed.' },
+        role,
+      );
+      expect(cl.status).toBe(200);
+    });
     it.each(DENIED)('%s gets FORBIDDEN on every route and no row changes', async (role) => {
       await enqueue('PERSON-8', ['D-' + role]);
       const it = (

@@ -2,11 +2,11 @@
 
 **Current state (2026-12-03):** TDMS is a full-stack system: NestJS API (`apps/api`), PostgreSQL 16 (`db/migrations`), React + Vite web (`apps/web`) and pure rules in `packages/shared`. Staging runs on Render (API and static web, same-origin through the `/api/*` rewrite, D092) and Neon (database), with synthetic data only; the runbook is [STAGING](STAGING.md). **Milestone M1 was reached on 2026-12-03:** FS-14 (authentication) and FS-16 (web sign-in) are merged, so a person can sign in, change the temporary password and sign out on staging. Apps Script is archived (D079, D080); the paragraphs after the slice table are the older history and are kept as written.
 
-**In review:** FS-24 (issue #181, Risk: high; Leo taps Merge).
+**In review:** FS-24 (issue #181, PR #182, Risk: high; Leo taps Merge).
 
 **Recently merged:** FS-23 (PR #180); FS-17 (PRs #165, #166; follow-ups #170, #172); FS-18 (PR #157); FS-28 (PR #159); FS-29 (PRs #161, #162); LOOP-GRAPHIFY-ADVISORY (PR #174); FS-04 follow-ups SSL, BP, BOOT, BP2, BP3 (PRs #141, #145, #147, #151, #153); FS-15 follow-ups (PRs #124, #125, #127, #129, #131, #139).
 
-**Next slices:** FS-24 (recycle bin and reassignment queue) is in review (issue #181). Otherwise the next slice is chosen by Leo from [PLAN](PLAN.md) §11 and [ROADMAP](ROADMAP.md); each needs its own plan and Leo's OK. Open decision items for Leo are in [PLAN](PLAN.md) §15. FS-04 (SSL, Blueprint, BOOT, BP2, BP3) is complete: Leo's Manual sync of the Render Blueprint on 2026-12-12 passed, both services are Deployed, and Leo verified the health check and the web page.
+**Next slices:** FS-24 (recycle bin and reassignment queue) is in review (issue #181, PR #182). Otherwise the next slice is chosen by Leo from [PLAN](PLAN.md) §11 and [ROADMAP](ROADMAP.md); each needs its own plan and Leo's OK. Open decision items for Leo are in [PLAN](PLAN.md) §15. FS-04 (SSL, Blueprint, BOOT, BP2, BP3) is complete: Leo's Manual sync of the Render Blueprint on 2026-12-12 passed, both services are Deployed, and Leo verified the health check and the web page.
 
 **Open follow-ups (one line each, with the owner):**
 
@@ -56,7 +56,7 @@
 | FS-28 | Done   | PR #159 (issue #158)                                                                                                |
 | FS-29 | Done   | PRs #161 (PR 1), #162 (PR 2, locations and WF-011 skeleton)                                                         |
 | FS-23 | Done | PR #180 (issue #179) |
-| FS-24 | In progress | Issue #181, branch `claude/fs-24` |
+| FS-24 | In progress | Issue #181, PR #182 (round 2: schema OK from Leo pending) |
 
 **Phase:** PH-0 Repository and environments. TDMS-0-001, 0-002 (tooling) and 0-003 merged. TDMS-0-004 (live shell), email configurability (CFG-107, ARC-13), the Windows deploy fix and the G-08 spelling are merged. Slice 0-005 (spikes S-06 and S-08) is done: results recorded 2026-10-15 in [spikes/S-06-S-08](spikes/S-06-S-08.md) and the test web app deployment archived. Slice 0-011 (spike S-09): **done 2026-10-19, T1 to T14 recorded** ([spikes/S-09](spikes/S-09.md)). Slice 0-006 (spikes S-01 and S-05): **S-01 done, S-05 Android done, iOS open** (results recorded 2026-10-15 in [spikes/S-01-S-05](spikes/S-01-S-05.md); the iPhone could not be used). The Apps Script projects (dev, test, live) and their Script Properties exist ([runbook](../archive/apps-script/runbooks/dev-environment.md)). Roadmap: [ROADMAP](ROADMAP.md) v1.0.
 **Milestone:** Baseline documentation set v0.1 delivered 2026-10-07; awaiting Leo's review.

@@ -47,6 +47,10 @@ const INSERT_GUARDS: Record<string, string> = {
  * (FS-28 migration 0009: brand code is permanent, ENT-010). They are not append-only.
  */
 const GUARDED_TABLES: Record<string, string> = { brands: 'brands_code_permanent' };
+// FS-24: recycle_bin allows only the one-time restore update; a row guard and a truncate guard, nothing else.
+const BIN_GUARDED: Record<string, string[]> = {
+  recycle_bin: ['recycle_bin_guard_row', 'recycle_bin_guard_truncate'],
+};
 /**
  * User-reference columns that have their foreign key to users (FS-14 migration 0007, FS-18 0008, FS-28 0009,
  * FS-29 0011 to 0015, FS-17 0016). email_log.to_user_id (FS-17 0017) also has its key; its name is not a
@@ -255,8 +259,25 @@ describe('schema lint (integration, real PostgreSQL)', () => {
        where not tgisinternal and tgrelid::regclass::text in (${(await tables()).map((x) => `'${x}'`).join(',')}) order by 1`,
     );
     expect(locked.map((r) => r.t)).toEqual(
-      [...APPEND_ONLY_TABLES, ...COUNTER_TABLES, ...Object.keys(GUARDED_TABLES)].sort(),
+      [
+        ...APPEND_ONLY_TABLES,
+        ...COUNTER_TABLES,
+        ...Object.keys(GUARDED_TABLES),
+        ...Object.keys(BIN_GUARDED),
+      ].sort(),
     );
+  });
+
+  it('every restore-guarded table has exactly its row guard and its truncate guard', async () => {
+    for (const [t, names] of Object.entries(BIN_GUARDED)) {
+      const trg = await q<{ tgname: string }>(
+        `select tgname from pg_trigger where tgrelid = 'public.${t}'::regclass and not tgisinternal`,
+      );
+      expect({ t, names: trg.map((r) => r.tgname).sort() }).toEqual({
+        t,
+        names: [...names].sort(),
+      });
+    }
   });
 
   it('every guarded table has exactly its BEFORE UPDATE row guard and nothing else', async () => {

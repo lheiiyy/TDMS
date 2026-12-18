@@ -388,6 +388,19 @@ describe('Recycle bin HTTP API (integration, real PostgreSQL)', () => {
     });
   });
 
+  describe('database guard on recycle_bin', () => {
+    it('rejects DELETE, TRUNCATE and any UPDATE other than the one-time restored columns', async () => {
+      const deleted = (await q<{ id: string }>('select id from recycle_bin limit 1'))[0];
+      expect(deleted).toBeDefined();
+      const id = deleted!.id;
+      await expect(q(`delete from recycle_bin where id = '${id}'`)).rejects.toThrow(/append-only/);
+      await expect(q('truncate recycle_bin')).rejects.toThrow(/append-only/);
+      await expect(
+        q(`update recycle_bin set reason = 'edited' where id = '${id}'`),
+      ).rejects.toThrow(/append-only/);
+    });
+  });
+
   describe('reads', () => {
     it('list pages newest first with no gap or duplicate, and get returns the snapshot', async () => {
       for (const n of [1, 2, 3, 4, 5]) {

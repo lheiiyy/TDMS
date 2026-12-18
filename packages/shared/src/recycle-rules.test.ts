@@ -63,6 +63,14 @@ test('serializeSnapshot keeps the full row and refuses a snapshot over 50,000 ch
     ok: false,
     reason: 'TOO_LARGE',
   });
+  // boundary: compact JSON of exactly SNAPSHOT_MAX characters is accepted, one more is refused
+  const pad = SNAPSHOT_MAX - JSON.stringify({ b: '' }).length;
+  const atLimit = serializeSnapshot({ b: 'x'.repeat(pad) });
+  assert.equal(atLimit.ok && atLimit.json.length, SNAPSHOT_MAX);
+  assert.deepEqual(serializeSnapshot({ b: 'x'.repeat(pad + 1) }), {
+    ok: false,
+    reason: 'TOO_LARGE',
+  });
   assert.deepEqual(serializeSnapshot([1]), { ok: false, reason: 'NOT_AN_OBJECT' });
   assert.deepEqual(serializeSnapshot(null), { ok: false, reason: 'NOT_AN_OBJECT' });
 });
