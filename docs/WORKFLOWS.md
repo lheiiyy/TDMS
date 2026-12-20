@@ -185,7 +185,7 @@ Required data on the case: location, audit type (shared list), audit failed date
 | 1 | (request) → Pending | S, M, Sr | delegate, role, start date ≥ today, end date, reason; delegate holds lower access; no overlapping pending/approved delegation | creates the `approval_requests` row (kind DELEGATION, pending) | approver; shows in "awaiting approval" digest | RS, D015 |
 | 2 | Pending → Approved (decision recorded in `approval_requests`) | next-higher role: **M** for S, **Sr** for S and M, **A** for Sr; never the requester, **including through a delegated role** (†) | — | becomes Scheduled, then Active on the start date | requester | RS; † for delegated-role case |
 | 3 | Pending → Rejected (decision recorded in `approval_requests`) | approver | reason | — | requester | RS |
-| 4 | Pending/Approved → Cancelled | requester | — | a pending request for a cancelled delegation leaves the approver inbox (†, D072) | — | RS |
+| 4 | Pending/Approved → Cancelled | requester | — | a pending request for a cancelled delegation becomes `withdrawn` in `approval_requests` (final; written to `status_history` with the reason; ISS-P2-09 decided 2026-12-18) | — | RS |
 | 5 | Active → Ended (early) | requester, M (for S), A (any) | reason | access removed **at once** | delegate | RS; acceptance §12 |
 | 6 | Active → Ended (date) | system | end date passed | access removed | — | RS |
 | 7 | any → Ended | system | either user deactivated (D042) | access removed | — | I |

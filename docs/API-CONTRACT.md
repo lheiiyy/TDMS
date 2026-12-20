@@ -441,7 +441,7 @@ Conventions: **K** = kind (R/W/J/F). **Conc** = `rv` (row_version), `sup` (super
 | `notifications.markRead` | W | own | — | none |
 | `digest.preferences.get` / `set` | R/W | own ⛔ (opt-out undecided, CFG-091) | rv | `DIGEST.PREFERENCE_CHANGED` |
 | `approvals.list` / `get` | R | PERM-100 | — | Approver inbox: the pending `approval_requests` (kinds DELEGATION, EMPLOYEE_DEACTIVATION, CAPAR_CLOSURE) the caller may decide; "awaiting approval" (D072) |
-| `approvals.decide` | W | per item type (see the owning module) | rv | the item's own event; writes the decision in `approval_requests` and the `status_history` row; refuses self-approval (`FORBIDDEN`, rule AR-15) except CAPAR closure by the user who endorsed it (D072) |
+| `approvals.decide` | W | PERM-100, then the kind's own right: CAPAR_CLOSURE PERM-024, EMPLOYEE_DEACTIVATION PERM-115 (Admin), DELEGATION by the DL-02 approver rule (the PERM-102 cells are qualified and denied until FS-20) | rv | the item's own event; writes the decision in `approval_requests` and the `status_history` row; refuses self-approval (`FORBIDDEN`, rule AR-15) except CAPAR closure by the user who endorsed it (D072) | FS-19: `GET /api/v1/approvals` (cursor, limit 1..50, `status`), `GET /api/v1/approvals/:id`, `POST /api/v1/approvals/:id/decision {row_version, decision: approved or rejected, remark?}` (a remark is required to reject and to approve a deactivation); audit `APPROVAL.APPROVED` / `.REJECTED`; a request the caller's role may not decide answers `NOT_FOUND` on get; a final request or a stale `row_version` answers `CONFLICT`. Create and withdraw have no route (service methods for FS-20, FS-36 and the CAPAR module).
 
 ### 8.15 Audit, recycle bin, files, admin
 

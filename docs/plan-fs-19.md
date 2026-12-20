@@ -80,6 +80,16 @@ Files in scope: apps/api/src/approvals/, apps/api/src/app.module.ts, apps/api/sr
 | CI and Postgres service | READY | `ci.yml` has the Postgres 16 service and the `e2e` job |
 | Browser tests | NOT REQUIRED | No screen changes |
 
-Owner checklist: reply `APPROVED` to take the recommended options on L1 to L3, or `REVISE:` with your choice.
+Owner checklist (answered: `APPROVED` with the recommended options, 2026-12-20): reply `APPROVED` to take the recommended options on L1 to L3, or `REVISE:` with your choice.
 
-AWAITING APPROVAL
+APPROVED by lheiiyy on 2026-12-20
+
+## Status
+
+Built on `claude/fs-19` (T1 rules, T2 migration 0019, T3 to T5 repository, service, ports, routes, T6 docs). `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:db` and `npm run lint:layers` pass locally; CI result is on the PR.
+
+Deviations from the plan:
+- DELEGATION is decided by the DL-02 rule and PERM-100, not by a PERM-102 matrix read: the PERM-102 cells for M, Sr and A are qualified cells that the matrix keeps denied until FS-20 (`permission-matrix.ts`). The matrix is not changed. PERM-024 and PERM-115 are read from the matrix as planned.
+- T3 to T5 are one commit.
+- Two files outside the `Files in scope:` line list the new table and migration for their existing tests: `tools/migrate.int.test.mjs` and `apps/api/src/database/schema-lint.int.spec.ts`. The `apps/api/src/approvals/` folder holds the new module as planned.
+- A service-level refusal writes no `PERMISSION.DENIED` row (it would roll back with the refusal); the route guard still audits a denial at PERM-100.
