@@ -62,7 +62,7 @@ Status: all **OPEN** unless stated. "Needs" = who/what resolves it. Class tags a
 | ISS-P2-06 | Legacy sheets and screenshots not reviewed | Inventory coverage gap |
 | ISS-P2-07 | Prototype ranges for settings (e.g. tlPassMark 1–100) are not approved | CONFIGURATION §1 |
 | ISS-P2-08 | AI helper provider fallback and cost cap | D065 |
-| ISS-P2-09 | A pending `approval_requests` row whose delegation is cancelled has no matching status (statuses are pending / approved / rejected only). Linked to slice 5-009 (ApprovalService core). **Proposal, NOT approved:** add `withdrawn` to `approval_requests`. Until decided, WF-007 keeps the † inference that the request leaves the approver inbox | D072; ENT-114; WF-007 |
+| ISS-P2-09 | A pending `approval_requests` row whose delegation is cancelled has no matching status (statuses are pending / approved / rejected only). Linked to slice 5-009 (ApprovalService core). **DECIDED (Leo, 2026-12-18, "approved"; built in FS-19, migration 0019):** a pending request whose delegation is cancelled gets the status `withdrawn`; it is final and its transition is written to `status_history` with the reason | D072; ENT-114; WF-007 |
 | ISS-P2-10 | **For the plans of 4-001 and 6-005 (slice 1-003 note).** Password hashing (HMAC-SHA256, S-02) and the file `sha256` need `Utilities` digest functions, but ARC-04 allows `Utilities` only in Clock and Ids, and no Crypto port is in the port list. **Proposal, NOT approved:** add a Crypto platform adapter and port, and extend ARC-04 to allow `Utilities` there. A decision is needed before 4-001 | ARC-04; ROADMAP 4-001, 6-005; ISS-P2-09 |
 
 ## Appendix: design proposals (NOT approved; moved here from DECISIONS.md)

@@ -14,6 +14,7 @@ const KEYED_TABLES: Record<string, string> = { id_counters: 'prefix,year', roles
 const COUNTER_TABLES = ['id_counters'];
 /** Tables that carry row_version: the MUT profile (DATA-MODEL §1.1) plus `jobs`, which is APP-like (plan FS-08) but versioned. */
 const MUT_TABLES = [
+  'approval_requests',
   'brands',
   'files',
   'holidays',
@@ -57,6 +58,10 @@ const BIN_GUARDED: Record<string, string[]> = {
  * user_id or *_by column, so the scan below does not list it.
  */
 const RESOLVED_FK = [
+  'approval_requests.created_by',
+  'approval_requests.decided_by',
+  'approval_requests.requested_by',
+  'approval_requests.updated_by',
   'audit_log.user_id',
   'brands.created_by',
   'brands.updated_by',
