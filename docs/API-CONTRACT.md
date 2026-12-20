@@ -183,6 +183,7 @@ A method that cannot finish inside a request returns `{job_id, status:"Queued"}`
 ### 6.9 Files
 
 - Upload: `files.upload {kind, owner_ref{type,id}, name, mime, size, content_base64, client_ref}` → `{file_id, name, size, sha256}`. The server validates type, size (CFG-062/016) and magic bytes. It is called in the same logical step as the record it attaches to (the record's create/update may reference `file_id`).
+- **FS-25 routes:** `files.upload` is `POST /api/v1/files` (201), `files.info` is `GET /api/v1/files/:id`, `files.open` is `GET /api/v1/files/:id/content`, all PERM-130 plus the owning record's rule; the orphan report is `GET /api/v1/admin/files/orphans` (PERM-114, Admin, read-only). The upload route alone takes a JSON body of up to 16 MB. A file is named `<file id>.<ext>` on open; the client name is not stored (`files` has no name column).
 - Open: `files.open {file_id}` → `{name, mime, size, content_base64}` after PERM-130 and record scope are checked. No Drive URL is ever returned.
 - Delete: through `admin.delete` / the owning record's method; never directly.
 

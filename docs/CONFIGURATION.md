@@ -193,7 +193,7 @@ Columns: ID · Setting (name — description) · Type · Validation / allowed va
 | CFG-060 | **Stage target days** (working days) for Failed→Scheduled, Scheduled→Verified, Verified→Endorsed, Endorsed→Closed | int × 4 | S | Failed→Scheduled **7**; the other three **REQUIRES DECISION** (CD-15) | E | A | A2 | **N1** — each case stores its stage `due_on` and `sla_version_id`; "overdue" uses the stored date | H1 + H3 |
 | CFG-061 | **QA email address** — recipient of the CAPAR PDF (D030) | email | valid email | **REQUIRES DECISION** (CD-16) | I | A | A2 | N0 — each send records the address used | H1 + H3 |
 | CFG-107 | **Backup editor email** — the second person who can recover the live environment (G-08). A record and an input to the [account-transfer runbook](../archive/apps-script/runbooks/account-transfer.md) only: it grants no access. Access is given by hand, by Leo, on the `TDMS-live` folder and the "TDMS live" Apps Script project; the mother folder `TDMS` is never shared (D070), except temporarily during an account move, as the runbook records | email | blank or a valid email; blank means not yet set | **blank (value pending)**; the address is recorded in DECISION-GATE G-08 and entered here after the first deploy; never stored in `config/` seed files | I | A | A2 | N0 | H1 |
-| CFG-062 | **Photos per finding; maximum file size** | int × 2 | S | **REQUIRES DECISION** (CD-17) | I | A | A1 | N0 — photos already stored are kept | H1 |
+| CFG-062 | **Photos per finding; maximum file size** | int × 2 | S | **Decided 2026-12-18 (Leo, CD-17): 5 photos per finding; 10 MB per file.** Stored as two settings, `CFG-062.photos_per_finding` and `CFG-062.max_file_size_mb` (FS-25); a missing value fails closed (CONFIG_MISSING) | I | A | A1 | N0 — photos already stored are kept | H1 |
 | CFG-063 | **AI provider and model** for the CAPAR AI checklist (D065) | enum + text | provider from an approved list | Gemini (testing). **Conditional on IT approval** (ISS-P0-18) | I | A | A2 | N0 | H1 + H3 |
 
 ## 1.7 Store Health v2.0.0 (risk settings; one bundle BND-SH)
@@ -309,7 +309,7 @@ Everything here is open, except the row marked ANSWERED. "Recommended" is a sugg
 | CD-14 | CFG-054 | Cross-training pass rule | §11, ISS-P1-05 | Proficiency | Average(exam, tech val) vs station mark |
 | CD-15 | CFG-060 | Targets for Scheduled→Verified, Verified→Endorsed, Endorsed→Closed | RULE-065, ISS-P1-10 | CAPAR | — |
 | CD-16 | CFG-061 | QA email address | D030 | CAPAR | — |
-| CD-17 | CFG-062 | Photos per finding; maximum file size | §11, ISS-P1-15 | CAPAR | — |
+| CD-17 | CFG-062 | **Decided 2026-12-18 (Leo): 5 photos per finding; 10 MB per file.** Photos per finding; maximum file size | §11, ISS-P1-15 | CAPAR | 5 and 10 MB |
 | CD-18 | CFG-083 | Cap KRA score at 100%? | §11, ISS-P1-09 | KPI | — |
 | CD-19 | CFG-084 | Coaching survey source and maximum score | §11, ISS-P1-09 | KPI | — |
 | CD-20 | CFG-090 | Month-close deadline day: fixed at the 5th or configurable? | D036, Audit §E, ISS-P1-13 | Month end | Treat as fixed until decided |

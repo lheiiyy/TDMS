@@ -119,7 +119,7 @@ PH-0 ─ PH-1 ─ PH-2 ─ PH-3 ─ PH-4 ─ PH-5 ─ PH-6 ─ PH-7 ─ PH-8
 | 5-004 | AMB-14, CD-24 | Delegation details and any maximum length |
 | 5-007 | **G-06** (AMB-01, AMB-02) | Who edits the permission matrix; does Admin count as "higher" |
 | 6-004 | ISS-P1-16 | Reassignment queue: table (decided by Leo 2026-12-18; FS-24) |
-| 6-005 | CD-17 | File size limits; upload mechanism. Spike S-03 (slice 0-009) runs before 6-005 (D074) |
+| 6-005 | CD-17 (decided 2026-12-18: 5 photos, 10 MB) | File size limits; upload mechanism. Spike S-03 (slice 0-009) runs before 6-005 (D074) |
 | 6-006 | **G-02** | Nightly backup retention count |
 | 6-010 | AMB-07 | Who may view/configure Settings (S, M, Sr) |
 | 7-001 | — | Leo supplies brand/region/store/position/station lists |
@@ -130,7 +130,7 @@ PH-0 ─ PH-1 ─ PH-2 ─ PH-3 ─ PH-4 ─ PH-5 ─ PH-6 ─ PH-7 ─ PH-8
 | 9-008 | ISS-P1-18 | Store Visit Report: Option A (AI) or B (template) |
 | REL-1 acceptance | ISS-P1-07 | Provide `SVMKPI_RISK.gs` for Store Health parity tests |
 | 10-001, 10-005 | ISS-P1-01, ISS-P1-10, CD-04, CD-07, CD-15, CD-16 | QA endorsement trigger and status values; later stage targets; failure-type list; QA email |
-| 10-003 | ISS-P1-15 (CD-17) | Photos per finding and size |
+| 10-003 | ISS-P1-15 (CD-17, decided 2026-12-18: 5 photos, 10 MB) | Photos per finding and size |
 | 10-004 | AMB-05, ISS-P1-19 | Who schedules verification; multi-officer and remote verification counting |
 | 10-009 | ISS-P0-18, CD-29 | AI in v1 and IT approval (the slice is on hold until then) |
 | 11-001 | ISS-P1-20, CD-27, CD-30 | Training duration per brand; starting assessment components |

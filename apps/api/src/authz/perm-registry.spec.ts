@@ -158,6 +158,16 @@ describe('PERM registry (FS-18 request item 3)', () => {
           perm: 'PERM-061',
         });
     }
+    // FS-25: the file routes are exactly three PERM-130 routes and the Admin-only orphan report (PERM-114).
+    const files = routes.filter((r) => /\/api\/v1\/(admin\/)?files/.test(r.key));
+    expect(files.map((r) => `${r.key} ${r.meta?.perm}`).sort()).toEqual(
+      [
+        'GET /api/v1/admin/files/orphans PERM-114',
+        'GET /api/v1/files/:id PERM-130',
+        'GET /api/v1/files/:id/content PERM-130',
+        'POST /api/v1/files PERM-130',
+      ].sort(),
+    );
     await moduleRef.close();
   });
 

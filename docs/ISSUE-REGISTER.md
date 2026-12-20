@@ -43,7 +43,7 @@ Status: all **OPEN** unless stated. "Needs" = who/what resolves it. Class tags a
 | ISS-P1-12 | Import template columns still listed as "approve" | D006 | Import |
 | ISS-P1-13 | Month-close deadline day and daily digest time/opt-out | CFG-090, CFG-091 | Month end, Notifications |
 | ISS-P1-14 | Backup retention count | CFG-093 | Hardening |
-| ISS-P1-15 | Photos per finding and maximum file size | CFG-062 | CAPAR |
+| ISS-P1-15 | Photos per finding and maximum file size. **Decided 2026-12-18 (Leo, CD-17): 5 photos per finding; 10 MB per file** | CFG-062 | CAPAR |
 | ISS-P1-16 | Reassignment queue: entity or a view. **Decided 2026-12-18 (Leo): its own table `reassignment_queue`** | ENT-115 | Admin |
 | ISS-P1-18 | Store Visit Report generation: Option A (AI) or B (template); Handover §9 puts any AI feature in v2 | Handover §7.1, §11 | Visits |
 | ISS-P1-19 | CAPAR verification visit with two or more officers: counts only for the officer who marks Verified (proposed) or each? Does a remote (Zoom) verification count (proposed: no)? | Handover §11 | CAPAR, KPI |
