@@ -29,9 +29,13 @@ export const REMARK_MAX = 500;
 export type RoleCode = 'officer' | 'supervisor' | 'manager' | 'senior' | 'admin';
 const ROLE_ORDER: readonly RoleCode[] = ['officer', 'supervisor', 'manager', 'senior', 'admin'];
 
-/** The PERM id each kind needs from the decider (API-CONTRACT; PERMISSIONS). Checked server side from the matrix. */
-export const KIND_PERM: Readonly<Record<Kind, string>> = Object.freeze({
-  DELEGATION: 'PERM-102',
+/**
+ * The PERM id each kind needs from the decider, checked server side from the matrix. DELEGATION has none here: the
+ * PERM-102 cells for M, Sr and A are qualified ("Y (S requests)" and so on) and the matrix keeps them denied until
+ * FS-20 refines them, so the DL-02 approver rule in `mayDecide` is the check for that kind. The matrix is not changed.
+ */
+export const KIND_PERM: Readonly<Record<Kind, string | null>> = Object.freeze({
+  DELEGATION: null,
   EMPLOYEE_DEACTIVATION: 'PERM-115',
   CAPAR_CLOSURE: 'PERM-024',
 });
