@@ -171,9 +171,13 @@ describe('Approvals core (integration, real PostgreSQL; FS-19)', () => {
       expect((await decide(r.id, 2, 'rejected', 'manager', 'Late.')).status).toBe(409);
       expect((await decide(r.id, 1, 'approved', 'manager')).status).toBe(409);
     });
-    it('refuses a role that is not the next higher, and self-approval', async () => {
+    it('a Senior Training Manager may also decide a Supervisor delegation (PERM-102, Leo 2026-12-20)', async () => {
       const r = await raise('DELEGATION', 'supervisor');
-      expect((await decide(r.id, 1, 'approved', 'senior')).status).toBe(403);
+      expect((await decide(r.id, 1, 'approved', 'senior')).status).toBe(200);
+    });
+    it('refuses a role that is not an approver of that requester, and self-approval', async () => {
+      const r = await raise('DELEGATION', 'supervisor');
+      expect((await decide(r.id, 1, 'approved', 'admin')).status).toBe(403);
       expect((await decide(r.id, 1, 'approved', 'supervisor2')).status).toBe(403);
       const own = await raise('DELEGATION', 'manager');
       expect((await decide(own.id, 1, 'approved', 'manager')).status).toBe(403);
@@ -312,12 +316,14 @@ describe('Approvals core (integration, real PostgreSQL; FS-19)', () => {
       expect(mgr).toEqual(expect.arrayContaining([del.id, capar.id]));
       expect(mgr).not.toContain(deact.id);
       const sen = await ids('senior');
-      expect(sen).not.toContain(del.id);
+      expect(sen).toContain(del.id);
       expect(sen).not.toContain(deact.id);
       expect(sen).toContain(capar.id);
       const adm = await ids('admin');
       expect(adm).toContain(deact.id);
       expect(adm).not.toContain(del.id);
+      const own = await raise('EMPLOYEE_DEACTIVATION', 'admin');
+      expect(await ids('admin')).not.toContain(own.id);
       const seen: string[] = [];
       let cursor: string | null = null;
       for (let i = 0; i < 40; i++) {

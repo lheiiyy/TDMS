@@ -52,12 +52,15 @@ export const isApprovalId = (s: unknown): s is string =>
 const isRole = (v: unknown): v is RoleCode =>
   typeof v === 'string' && (ROLE_ORDER as readonly string[]).includes(v);
 
-/** DL-02: S's delegation by M, M's by Sr, Sr's by A. Any other requester role has no approver. */
-export function delegationApproverRole(requesterRole: string): RoleCode | null {
-  if (requesterRole === 'supervisor') return 'manager';
-  if (requesterRole === 'manager') return 'senior';
-  if (requesterRole === 'senior') return 'admin';
-  return null;
+/**
+ * DL-02 and PERM-102 (Leo, issue #185, 2026-12-20): a Supervisor's delegation is decided by a Manager or a Senior
+ * Training Manager, a Manager's by Sr, Sr's by A. Any other requester role has no approver.
+ */
+export function delegationApproverRoles(requesterRole: string): readonly RoleCode[] {
+  if (requesterRole === 'supervisor') return ['manager', 'senior'];
+  if (requesterRole === 'manager') return ['senior'];
+  if (requesterRole === 'senior') return ['admin'];
+  return [];
 }
 
 /** A role the approver holds. `delegated` is true for a role held only through a delegation (DL-02 dagger, FS-20). */
@@ -111,12 +114,12 @@ export function mayDecide(i: ApproverInput): ApproverVerdict {
   });
   switch (i.kind) {
     case 'DELEGATION': {
-      const needed = delegationApproverRole(i.requesterRole ?? '');
-      if (needed === null) return deny('REQUESTER_ROLE');
+      const needed = delegationApproverRoles(i.requesterRole ?? '');
+      if (needed.length === 0) return deny('REQUESTER_ROLE');
       if (self) return deny('SELF_APPROVAL');
-      if (heldOwn(i.approverRoles, [needed])) return { allowed: true };
+      if (heldOwn(i.approverRoles, needed)) return { allowed: true };
       return deny(
-        heldOnlyByDelegation(i.approverRoles, [needed]) ? 'DELEGATED_ROLE' : 'ROLE_NOT_ALLOWED',
+        heldOnlyByDelegation(i.approverRoles, needed) ? 'DELEGATED_ROLE' : 'ROLE_NOT_ALLOWED',
       );
     }
     case 'EMPLOYEE_DEACTIVATION': {
@@ -148,26 +151,21 @@ export function mayDecide(i: ApproverInput): ApproverVerdict {
 
 /**
  * Which requests an approver of this role may see in the inbox (PERM-100: only what that role may decide):
- * the kinds with no requester dependency, and for DELEGATION the one requester role it approves.
+ * the kinds with no requester dependency, and for DELEGATION the requester roles it approves.
  * A role with no approval right gets nothing. A role held by delegation is not passed (FS-20 later).
  */
 export function inboxFilter(roleCode: string): {
   kinds: Kind[];
-  delegationRequesterRole: string | null;
+  delegationRequesterRoles: string[];
 } {
   if (!isRole(roleCode) || !SUPERVISOR_UP.includes(roleCode))
-    return { kinds: [], delegationRequesterRole: null };
+    return { kinds: [], delegationRequesterRoles: [] };
   const kinds: Kind[] = ['CAPAR_CLOSURE'];
   if (roleCode === 'admin') kinds.push('EMPLOYEE_DEACTIVATION');
-  const requester =
-    roleCode === 'manager'
-      ? 'supervisor'
-      : roleCode === 'senior'
-        ? 'manager'
-        : roleCode === 'admin'
-          ? 'senior'
-          : null;
-  return { kinds, delegationRequesterRole: requester };
+  const requesters = (['supervisor', 'manager', 'senior'] as const).filter((q) =>
+    delegationApproverRoles(q).includes(roleCode),
+  );
+  return { kinds, delegationRequesterRoles: requesters };
 }
 
 /** A reason is required to reject, and to approve a deactivation (AR-11). */

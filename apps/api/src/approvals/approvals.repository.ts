@@ -2,7 +2,11 @@ import { Injectable } from '@nestjs/common';
 import type { approvalRules } from '@tdms/shared';
 import { assertTransaction, type Transaction } from '../database/transaction.js';
 
-/** One approval_requests row (API-CONTRACT section 8.12: listed fields only), with the requester's role for the rules. */
+/**
+ * One approval_requests row (API-CONTRACT section 8.12: listed fields only), with the requester's role for the rules.
+ * `requester_role` is the requester's role at decision time (users.role_code), not at request time. FS-20 must
+ * record the role on the request, or pass it in through its hook, before roles can change between request and decision.
+ */
 export interface ApprovalRow {
   id: string;
   kind: approvalRules.Kind;
@@ -26,7 +30,9 @@ const FROM = 'approval_requests a join users u on u.id = a.requested_by';
 /** What an approver's role may see (`approvalRules.inboxFilter`). */
 export interface InboxFilter {
   kinds: readonly string[];
-  delegationRequesterRole: string | null;
+  delegationRequesterRoles: readonly string[];
+  /** The approver: a request they raised themselves is never listed, except a CAPAR closure (AR-15). */
+  userId: string;
 }
 
 /** The only SQL of the approvals core (FS-19). There is no delete method: a request is never removed (DATA-MODEL: Delete X). */
@@ -87,7 +93,7 @@ export class ApprovalsRepository {
     assertTransaction(tx, 'ApprovalsRepository.decide');
     const rows = await tx.$queryRaw<{ row_version: number }[]>`
       update approval_requests
-      set status = ${r.status}, decided_by = ${r.decidedBy}, decided_at = now(), remark = coalesce(${r.remark}, remark),
+      set status = ${r.status}, decided_by = ${r.decidedBy}, decided_at = now(), remark = ${r.remark},
           updated_at = now(), updated_by = ${r.decidedBy}, row_version = row_version + 1
       where id = ${r.id} and row_version = ${r.rowVersion} and status = 'pending'
       returning row_version`;
@@ -123,13 +129,19 @@ export class ApprovalsRepository {
 /** The SQL condition of an inbox filter; adds its values to `params`. No kind and no role gives `false`. */
 function visible(f: InboxFilter, params: unknown[]): string {
   const parts: string[] = [];
+  params.push(f.userId);
+  const me = `$${params.length}`;
   if (f.kinds.length > 0) {
     params.push([...f.kinds]);
-    parts.push(`a.kind = any($${params.length}::text[])`);
+    parts.push(
+      `(a.kind = any($${params.length}::text[]) and (a.kind = 'CAPAR_CLOSURE' or a.requested_by <> ${me}))`,
+    );
   }
-  if (f.delegationRequesterRole !== null) {
-    params.push(f.delegationRequesterRole);
-    parts.push(`(a.kind = 'DELEGATION' and u.role_code = $${params.length})`);
+  if (f.delegationRequesterRoles.length > 0) {
+    params.push([...f.delegationRequesterRoles]);
+    parts.push(
+      `(a.kind = 'DELEGATION' and a.requested_by <> ${me} and u.role_code = any($${params.length}::text[]))`,
+    );
   }
   return parts.length === 0 ? 'false' : `(${parts.join(' or ')})`;
 }

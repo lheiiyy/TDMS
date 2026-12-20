@@ -42,7 +42,7 @@ describe('approval rules: DELEGATION (DL-02)', () => {
     ['supervisor', 'manager', true],
     ['manager', 'senior', true],
     ['senior', 'admin', true],
-    ['supervisor', 'senior', false],
+    ['supervisor', 'senior', true],
     ['supervisor', 'admin', false],
     ['manager', 'manager', false],
     ['manager', 'admin', false],
@@ -199,16 +199,16 @@ describe('approval rules: CAPAR_CLOSURE (AR-15, D072)', () => {
 
 describe('approval rules: inbox filter and checks', () => {
   it('shows each role only what it may decide', () => {
-    expect(r.inboxFilter('officer')).toEqual({ kinds: [], delegationRequesterRole: null });
+    expect(r.inboxFilter('officer')).toEqual({ kinds: [], delegationRequesterRoles: [] });
     expect(r.inboxFilter('supervisor')).toEqual({
       kinds: ['CAPAR_CLOSURE'],
-      delegationRequesterRole: null,
+      delegationRequesterRoles: [],
     });
-    expect(r.inboxFilter('manager').delegationRequesterRole).toBe('supervisor');
-    expect(r.inboxFilter('senior').delegationRequesterRole).toBe('manager');
+    expect(r.inboxFilter('manager').delegationRequesterRoles).toEqual(['supervisor']);
+    expect(r.inboxFilter('senior').delegationRequesterRoles).toEqual(['supervisor', 'manager']);
     expect(r.inboxFilter('admin')).toEqual({
       kinds: ['CAPAR_CLOSURE', 'EMPLOYEE_DEACTIVATION'],
-      delegationRequesterRole: 'senior',
+      delegationRequesterRoles: ['senior'],
     });
     expect(r.inboxFilter('storehead').kinds).toEqual([]);
   });

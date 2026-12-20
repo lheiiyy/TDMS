@@ -79,7 +79,7 @@ export class ApprovalsService {
     const checked = approvalRules.checkListQuery(query);
     if (!checked.ok) throw errors.validation(checked.fields);
     const q = checked.value;
-    const filter = approvalRules.inboxFilter(who.roleCode);
+    const filter = { ...approvalRules.inboxFilter(who.roleCode), userId: who.userId };
     return this.uow.run(async (tx) => {
       const rows = await this.repo.page(tx, q, filter);
       const hasMore = rows.length > q.limit;
@@ -106,7 +106,10 @@ export class ApprovalsService {
   async get(id: string, who: ApprovalActor): Promise<ApprovalRow> {
     if (!approvalRules.isApprovalId(id)) throw errors.notFound();
     const row = await this.uow.run((tx) =>
-      this.repo.getVisible(tx, id, approvalRules.inboxFilter(who.roleCode)),
+      this.repo.getVisible(tx, id, {
+        ...approvalRules.inboxFilter(who.roleCode),
+        userId: who.userId,
+      }),
     );
     if (!row) throw errors.notFound();
     return row;

@@ -90,6 +90,8 @@ Built on `claude/fs-19` (T1 rules, T2 migration 0019, T3 to T5 repository, servi
 
 Deviations from the plan:
 - DELEGATION is decided by the DL-02 rule and PERM-100, not by a PERM-102 matrix read: the PERM-102 cells for M, Sr and A are qualified cells that the matrix keeps denied until FS-20 (`permission-matrix.ts`). The matrix is not changed. PERM-024 and PERM-115 are read from the matrix as planned.
+- Review round 1 (Leo's CONTINUE on issue #185, 2026-12-20): a Supervisor's delegation is decided by a Manager or a Senior Training Manager (PERM-102 and the approved plan, option A); the rule, test, inbox filter and the DL-02 wording in `docs/PERMISSIONS.md` follow that (the file is outside the `Files in scope:` line; Leo asked for the wording change; the PERM matrix is not changed). The DELEGATION deviation above (PERM-100 plus DL-02, matrix unchanged) is approved by Leo; FS-20 revisits it when delegations exist.
+- Review round 1 fixes: the decider's remark is written as given (no coalesce with the requester's remark); `requester_role` is the role at decision time, noted in the repository for FS-20; the inbox no longer lists a request the approver raised (except a CAPAR closure).
 - T3 to T5 are one commit.
 - Two files outside the `Files in scope:` line list the new table and migration for their existing tests: `tools/migrate.int.test.mjs` and `apps/api/src/database/schema-lint.int.spec.ts`. The `apps/api/src/approvals/` folder holds the new module as planned.
 - A service-level refusal writes no `PERMISSION.DENIED` row (it would roll back with the refusal); the route guard still audits a denial at PERM-100.

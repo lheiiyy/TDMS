@@ -62,7 +62,7 @@ The SH and AM columns below are **provisional** (Handover text only; module list
 | # | Rule | Source |
 | --- | --- | --- |
 | DL-01 | Request: S, M or Sr, start date ≥ today, delegate holds lower access, no overlapping pending/approved delegation. | Roles spec §6 |
-| DL-02 | Approval: by the next-higher role (S's by M, M's by Sr, Sr's by A). Nobody approves a delegation they requested, **including through a role they hold only by delegation** (†). | Roles spec §6; † |
+| DL-02 | Approval: by the next-higher role, and for a Supervisor by a Manager or a Senior Training Manager (S's by M or Sr, M's by Sr, Sr's by A). Nobody approves a delegation they requested, **including through a role they hold only by delegation** (†). | Roles spec §6; † |
 | DL-03 | States: Pending → Approved / Rejected / Cancelled; derived Scheduled / Active / Ended. Ending (early or by date) removes access at once. | Roles spec §6, D015 |
 | DL-04 | While Active, the delegate's **effective roles = own role + delegator's role**; scope = union. The delegate keeps own access. | D015 |
 | DL-05 | **Acting-as behaviour:** the UI shows an "Acting as …" banner; effective roles are recomputed **on every request** (no cached grants) so ending takes effect immediately. | Roles spec §6 |
