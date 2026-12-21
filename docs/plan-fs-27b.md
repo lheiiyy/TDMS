@@ -78,4 +78,9 @@ Files in scope: apps/web/src/, apps/web/e2e/, packages/shared/src/capabilities-r
 
 Owner checklist: reply `APPROVED` to take every recommended option (L1 A, L2 A, L3 A).
 
-AWAITING APPROVAL
+APPROVED by Leo on 2026-12-21
+
+## Status
+
+- PR 1 of 2 (T1 to T3) built: capability navigation, permission-denied state, acting-as banner, shared-rule NIT. `npm ci`, lint, typecheck, `npm test` exit 0 locally. `npm run test:db` runs in CI (no database in this run); the shared change is behaviour-neutral and the `actingAs` tests are unchanged.
+- PR 2 (T4 to T6): not started; branches from `main` after Leo merges PR 1.
