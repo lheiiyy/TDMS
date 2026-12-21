@@ -140,6 +140,10 @@ export class BackupService {
       dataBytes: snapshot.bytes.length,
     });
 
+    // A second backup in the same second (double click, retry) must not touch the first one's objects.
+    if ((await this.store.exists(dataKey)) || (await this.store.exists(manifestKey)))
+      throw errors.conflict(null, 'A backup with this identifier already exists.');
+
     // The data object goes first and the manifest last: a failed write never leaves a manifest, so a backup
     // without a manifest is not a backup (it is removed again here).
     try {
@@ -179,10 +183,16 @@ export class BackupService {
 
   /** Removes the backups beyond the newest `keep` (called only after a verified new backup). */
   private async prune(keep: number, actor: BackupActor | null): Promise<void> {
-    const ids = (await this.store.list('backups/'))
-      .map((k) => backupRules.parseBackupKey(k))
-      .filter((k): k is NonNullable<typeof k> => k !== null)
-      .map((k) => k.id);
+    // Only complete backups (data and manifest both present) count toward the number kept.
+    const parts = new Map<string, Set<string>>();
+    for (const k of await this.store.list('backups/')) {
+      const parsed = backupRules.parseBackupKey(k);
+      if (!parsed) continue;
+      const set = parts.get(parsed.id) ?? new Set<string>();
+      set.add(parsed.part);
+      parts.set(parsed.id, set);
+    }
+    const ids = [...parts].filter(([, s]) => s.has('data') && s.has('manifest')).map(([id]) => id);
     const { prune } = backupRules.chooseRetention(ids, keep, true);
     if (prune.length === 0) return;
     for (const id of prune) {

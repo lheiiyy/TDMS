@@ -165,6 +165,32 @@ describe.each<[string, () => FileStore]>([
     );
     expect(Number(pruned[0]!.n)).toBeGreaterThanOrEqual(1);
   });
+
+  it('two backups in the same second: the second is refused and the first stays intact', async () => {
+    const store = make();
+    const kit = backupKit(db, store);
+    const day = await setRetention(db, kit, '14');
+    at(kit, `${day}T05:00:00.000Z`);
+    const first = await kit.service.take('on_demand', null);
+    await expect(kit.service.take('on_demand', null)).rejects.toMatchObject({ code: 'CONFLICT' });
+    const list = await kit.service.list();
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ backup_id: first.backup_id, valid: true });
+  });
+
+  it('an incomplete backup does not count toward the number kept', async () => {
+    const store = make();
+    const kit = backupKit(db, store);
+    const day = await setRetention(db, kit, '2');
+    const stamp = day.replace(/-/g, '');
+    await store.put(`backups/BKP-${stamp}T070000Z-nightly.data.gz`, new Uint8Array([1]));
+    for (let i = 0; i < 2; i++) {
+      at(kit, `${day}T0${i}:00:00.000Z`);
+      await kit.service.take('nightly', null);
+    }
+    const valid = (await kit.service.list()).filter((b) => b.valid);
+    expect(valid).toHaveLength(2);
+  });
 });
 
 describe('BackupService refusals', () => {

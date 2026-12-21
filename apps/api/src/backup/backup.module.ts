@@ -27,6 +27,6 @@ import { RestoreRepository } from './restore.repository.js';
     RestoreRepository,
     RestoreDrill,
   ],
-  exports: [BackupService, RestoreDrill],
+  exports: [BackupService],
 })
 export class BackupModule {}
