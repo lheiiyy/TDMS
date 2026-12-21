@@ -126,7 +126,8 @@ describe('auth endpoints over HTTP (integration, real PostgreSQL)', () => {
     const r = await signIn(u.no, GOOD);
     expect(r.status).toBe(200);
     expect(r.body.ok).toBe(true);
-    expect(r.body.data).toEqual({
+    // FS-27a: the FS-14 keys are unchanged; capabilities, scope and flags are added (no acting_as without a delegation).
+    expect(r.body.data).toMatchObject({
       user: {
         user_id: u.id,
         hr_employee_no: u.no,
@@ -134,7 +135,10 @@ describe('auth endpoints over HTTP (integration, real PostgreSQL)', () => {
         role_code: 'officer',
       },
       must_change_password: false,
+      capabilities: expect.any(Array),
+      flags: { execom_officer: false },
     });
+    expect(r.body.data).not.toHaveProperty('acting_as');
     expect(r.body.meta).toMatchObject({ api_version: 1, server_date: '2026-11-20' });
     const cookie = r.headers.get('set-cookie')!;
     // APP_ENV=test: plain name, no Secure. The staging form is covered in session-cookie.spec.ts.

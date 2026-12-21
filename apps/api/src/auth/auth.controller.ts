@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
+import { CapabilitiesService } from '../authz/capabilities.service.js';
 import { Clock } from '../settings/clock.port.js';
 import { PublicAuthEndpoint, SessionOnlyEndpoint } from './auth-endpoint.js';
 import {
@@ -11,8 +12,13 @@ import {
 import { AuthService, type AuthUser, type CurrentSession } from './auth.service.js';
 import { clearedCookie, cookieSettings, sessionCookie } from './session-cookie.js';
 
-function userBody(user: AuthUser): Record<string, unknown> {
+/** The unchanged FS-14 body plus the additive FS-27a block (capabilities, scope, flags, acting_as). */
+async function userBody(
+  user: AuthUser,
+  caps: CapabilitiesService,
+): Promise<Record<string, unknown>> {
   return {
+    ...(await caps.forUser(user)),
     user: {
       user_id: user.userId,
       hr_employee_no: user.hrEmployeeNo,
@@ -31,6 +37,7 @@ function userBody(user: AuthUser): Record<string, unknown> {
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
+    private readonly caps: CapabilitiesService,
     private readonly clock: Clock,
   ) {}
 
@@ -41,7 +48,7 @@ export class AuthController {
     const { hr_employee_no, password } = textFields(body, ['hr_employee_no', 'password']);
     const result = await this.auth.signIn(hr_employee_no, password);
     res.setHeader('Set-Cookie', sessionCookie(cookieSettings(configuredAppEnv()), result.token));
-    return successEnvelope(userBody(result.user), this.clock);
+    return successEnvelope(await userBody(result.user, this.caps), this.clock);
   }
 
   @Post('sign-out')
@@ -55,8 +62,11 @@ export class AuthController {
 
   @Get('me')
   @SessionOnlyEndpoint({ allowWhileMustChange: true })
-  me(@Req() req: AuthRequest) {
-    return successEnvelope(userBody((req.authSession as CurrentSession).user), this.clock);
+  async me(@Req() req: AuthRequest) {
+    return successEnvelope(
+      await userBody((req.authSession as CurrentSession).user, this.caps),
+      this.clock,
+    );
   }
 
   @Post('change-password')

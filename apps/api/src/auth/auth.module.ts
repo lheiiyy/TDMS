@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AuthzModule } from '../authz/authz.module.js';
 import { DatabaseModule } from '../database/database.module.js';
 import { JobsModule } from '../jobs/jobs.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
@@ -15,7 +16,7 @@ import { UsersRepository } from './users.repository.js';
 
 @Module({
   // FS-17: JobsModule for the mail.send job that a reset request queues.
-  imports: [DatabaseModule, SettingsModule, JobsModule],
+  imports: [DatabaseModule, SettingsModule, JobsModule, AuthzModule],
   controllers: [AuthController, PasswordResetController],
   providers: [
     { provide: PasswordHasher, useClass: Argon2idHasher },
