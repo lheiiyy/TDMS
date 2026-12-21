@@ -10,7 +10,7 @@ Issue #195. Task ID for commits: `FS-04b`, advisory `GHSA-f763-mv98-7rv9`. A fix
 - **Scope:** root `package.json` `overrides` gains `"mysql2": "3.25.0"`; lockfile refresh; record the override in `tools/approved-dependencies.json` (see "Leo decides"); status documents.
 - **Out of scope:** any prisma or @prisma/client bump (option (a) is not available: prisma 7.10.1 is the pinned release and there is no same-major patch known to change its mysql2 pin), any other advisory, `tools/audit-exceptions.*`, `.github/workflows/`, application code, #193 / PR #194.
 - **Success:** `npm audit --omit=dev` reports 0 high or critical; `npm run check:deps` exit 0; CI `test` and `e2e` green on the exact head.
-- **Risks:** (a) mysql2 3.25.0 changes its own dependencies (drops `named-placeholders`, `sql-escaper` 1.5.2 -> 1.10.5, `lru.min` ^1.1.5). Only prisma's `mysql` tooling path loads it; the pg adapter is untouched. Task 3 proves generate, build and tests. (b) The override must be removed later.
+- **Risks:** (a) mysql2 3.25.0 changes its own dependencies (drops `named-placeholders`, `sql-escaper` 1.5.2 -> 1.10.3, `lru.min` ^1.1.5). Only prisma's `mysql` tooling path loads it; the pg adapter is untouched. Task 3 proves generate, build and tests. (b) The override must be removed later.
 - **Effort:** small: 4 tasks, one PR.
 
 ### Pre-checks done by the Lead (2026-12-21, scratch copy, nothing committed)
@@ -18,9 +18,9 @@ Issue #195. Task ID for commits: `FS-04b`, advisory `GHSA-f763-mv98-7rv9`. A fix
 | Check | Result |
 | --- | --- |
 | Parent | `npm ls mysql2`: `@tdms/api` -> `prisma@7.10.1` -> `mysql2@3.24.4`, devOptional, pinned exactly |
-| Patched version | advisory range is <= 3.24.6. `3.24.7` exists only as canary builds. First stable above the range: `3.25.0` (published 2026-11-29, 22 days old, so the two-week age rule passes with no waiver). "First patched" field UNVERIFIED (advisory API not read) |
+| Patched version | advisory range is <= 3.24.6. `3.24.7` exists only as canary builds. First stable above the range: `3.25.0` (published 2026-11-29, 22 days old, so the two-week age rule passes with no waiver; its transitive `sql-escaper` is locked to 1.10.3, published 2026-12-03, 18 days old, which also passes). "First patched" field UNVERIFIED (advisory API not read) |
 | Override works | with `"mysql2": "3.25.0"` in `overrides` and `npm update mysql2 --ignore-scripts`: `npm ls mysql2` shows `3.25.0 overridden`; `npm audit --omit=dev` prints "found 0 vulnerabilities" |
-| Lockfile change | 11 added, 24 removed lines: `node_modules/mysql2` version, resolved, integrity and its dependency list; `named-placeholders` entry removed; `sql-escaper` 1.5.2 -> 1.10.5. No other package |
+| Lockfile change | 11 added, 24 removed lines: `node_modules/mysql2` version, resolved, integrity and its dependency list; `named-placeholders` entry removed; `sql-escaper` 1.5.2 -> 1.10.3 (18 days old, passes the age rule). No other package |
 | Lockfile method | same trap as D089: use `npm update mysql2 --ignore-scripts`, not `--package-lock-only` |
 
 ## Architecture
@@ -85,5 +85,6 @@ APPROVED by Leo on 2026-12-21 (L1 = A, L2 = mysql2 3.25.0)
 
 - Built. Tasks 1, 2 and 4 committed; task 3 run locally: `npm ci`, lint, typecheck, `lint:layers`, `check:deps`, `build` (includes `prisma generate`), `npm test` exit 0; `npm audit --omit=dev` 0 vulnerabilities; `node tools/audit-exceptions.mjs` exit 0; lockfile diff limited to mysql2, named-placeholders and sql-escaper.
 - `npm run test:db` could not run locally (no Postgres); CI is the evidence.
+- Review round 1 ([MAJOR], PR #196): `npm update mysql2` had resolved `sql-escaper` to 1.10.5 (published 2026-12-12, 9 days old), which broke the two-week age rule. Fixed by relocking only that lockfile entry to 1.10.3 (published 2026-12-03, 18 days old, inside mysql2's `^1.10.0` range); version, resolved URL and integrity are taken from the npm registry. No waiver and no new override. Running `npm update mysql2` again could bring the newer version back.
 - Open: remove the override when prisma ships a fix.
 
