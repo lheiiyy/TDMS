@@ -79,4 +79,8 @@ Files in scope: apps/api/src/authz/, apps/api/src/admin/, apps/api/src/app.modul
 
 Owner checklist: answer L1 to L3 (or reply `APPROVED` to take every recommended option).
 
-AWAITING APPROVAL
+APPROVED by lheiiyy on 2026-12-21 (L1, L2, L3 option A)
+
+## Status
+
+Built T1 to T4; T5 docs in this commit. `npm test`, `npm run test:db`, lint, typecheck, `check:deps`, `lint:layers` and `npm ls --all` exit 0 (run by the build subagent). Deviations are listed in PROJECT-STATE.
