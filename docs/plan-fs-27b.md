@@ -28,7 +28,7 @@ Task ID for commits: `FS-27b` (every commit, the plan commit included). Issue #1
 
 All tasks: agent Code, in this order, one commit each starting with `FS-27b`, on branch `claude/fs-27b` (PR 2 on a new branch from updated `main`).
 
-1. **T1 Capability data and nav (item 1).** `apps/web/src/auth/client.ts` types for `capabilities`, `scope`, `flags`, `acting_as`; `apps/web/src/shell/nav.ts` and shell files filter items by PERM id; a pure `canSee(capabilities, perm)` helper. Check: nav unit tests (each role's real capability list, empty list, unknown perm), hash route to a hidden screen gives permission-denied.
+1. **T1 Capability data and nav (item 1).** `apps/web/src/auth/client.ts` types for `capabilities`, `scope`, `flags`, `acting_as`; `apps/web/src/shell/nav.ts` and shell files filter items by PERM id; a pure `canSee(capabilities, perm)` helper. Check: nav unit tests (the real capability list of Admin, Manager and Senior, and the empty lists of Supervisor and Officer, unknown perm), hash route to a hidden screen gives permission-denied.
 2. **T2 Acting-as banner and shared NIT (item 2).** `apps/web/src/shell/ActingBanner.tsx`; `packages/shared/src/capabilities-rules.ts` reuses `delegation-rules.ts`. Check: banner component tests (none, active, text, phone width), existing `actingAs` tests unchanged and green, `npm run lint:layers` exit 0. Ends PR 1 (status rows "PR 1 of 2").
 3. **T3 PR 1 status documents.** The FS-27 row, PROJECT-STATE, CHANGELOG, FS-04b and FS-27a lines. Check: `npm test` exit 0.
 4. **T4 Screens: Users, Audit viewer, Matrix viewer (item 3).** `apps/web/src/admin/` with a shared state component (loading, empty, error, denied) and a small paging helper, no new dependency. Check: component tests per screen and state.
@@ -84,3 +84,4 @@ APPROVED by Leo on 2026-12-21
 
 - PR 1 of 2 (T1 to T3) built: capability navigation, permission-denied state, acting-as banner, shared-rule NIT. `npm ci`, lint, typecheck, `npm test` exit 0 locally. `npm run test:db` runs in CI (no database in this run); the shared change is behaviour-neutral and the `actingAs` tests are unchanged.
 - PR 2 (T4 to T6): not started; branches from `main` after Leo merges PR 1.
+- Review round 1 fixes: the e2e fixture now returns the Admin capability list (23 nav links, 24 More-sheet targets); capability tests cover Senior, Supervisor and Officer lists; stale status lines corrected. Known limitation: capabilities and `acting_as` load at sign-in or page load only, so the banner and navigation can go stale while a tab stays open after a delegation ends. The API still denies, so access is not widened. A refresh on focus or after a 403 is a PR 2 item.

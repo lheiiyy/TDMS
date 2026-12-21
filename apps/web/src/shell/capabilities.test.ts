@@ -7,6 +7,9 @@ const cap = (perm: string): Capability => ({ perm, scope: 'all' });
 // Capability lists as the API returns them (allowed ids only), by what each role holds.
 const ADMIN = [PERM.users, PERM.settings, PERM.audit, PERM.matrix, PERM.masterData].map(cap);
 const MANAGER = [cap(PERM.masterData)];
+const SENIOR = [PERM.audit, PERM.masterData].map(cap);
+const SUPERVISOR: Capability[] = [];
+const OFFICER: Capability[] = [];
 
 function ids(list: readonly Capability[] | undefined): string[] {
   return visibleGroups(list).flatMap((group) => group.items.map((entry) => entry.id));
@@ -37,6 +40,19 @@ describe('navigation filtering', () => {
     expect(shown).toContain('holidays');
     for (const id of ['users', 'settings', 'audit', 'permission-matrix']) {
       expect(shown).not.toContain(id);
+    }
+  });
+
+  it('shows Audit log, Lookups and Holidays for a Senior list; Users, Settings and Matrix are hidden', () => {
+    const shown = ids(SENIOR);
+    for (const id of ['audit', 'lookups', 'holidays']) expect(shown).toContain(id);
+    for (const id of ['users', 'settings', 'permission-matrix']) expect(shown).not.toContain(id);
+  });
+
+  it('shows no permission item for a Supervisor or an Officer list', () => {
+    for (const list of [SUPERVISOR, OFFICER]) {
+      const shown = ids(list);
+      for (const id of adminIds) expect(shown).not.toContain(id);
     }
   });
 
