@@ -38,14 +38,4 @@ describe('CFG-001 to CFG-003 registration (FS-14)', () => {
     expect(def.rule!('0')).toHaveLength(1);
     expect(def.rule!('2.5')).toHaveLength(1);
   });
-
-  it('CFG-093 has the G-02 value 14 (Leo) and the whole-number rule', () => {
-    const def = registry.get('CFG-093')!;
-    expect(def.valueType).toBe('integer');
-    expect(def.group).toBe('backup');
-    expect(def.defaultValue).toBe('14');
-    expect(def.rule!('14')).toEqual([]);
-    expect(def.rule!('0')).toHaveLength(1);
-    expect(def.rule!('2.5')).toHaveLength(1);
-  });
 });

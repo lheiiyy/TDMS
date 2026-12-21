@@ -7,7 +7,7 @@ import { backupRules } from '@tdms/shared';
 import { FakeFileStore } from '../files/fake.file-store.js';
 import { OffFileStore, type FileStore } from '../files/file-store.port.js';
 import { LocalFileStore } from '../files/local.file-store.js';
-import { backupKit, seedRows, setRetention } from '../test-support/backup-kit.js';
+import { backupKit, seedRows, setRetention } from './backup-kit.js';
 import { setUpTestDatabase, type TestDatabase } from '../test-support/test-database.js';
 import { orderTables } from './backup.repository.js';
 

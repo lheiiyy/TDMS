@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { FakeFileStore } from '../files/fake.file-store.js';
-import { backupKit, seedRows, setRetention } from '../test-support/backup-kit.js';
+import { backupKit, seedRows, setRetention } from './backup-kit.js';
 import { setUpTestDatabase, type TestDatabase } from '../test-support/test-database.js';
 import { backupRules } from '@tdms/shared';
 import { RestoreDrill } from './restore-drill.service.js';

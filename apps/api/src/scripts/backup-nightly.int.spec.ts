@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { FakeFileStore } from '../files/fake.file-store.js';
-import { backupKit, seedRows, setRetention } from '../test-support/backup-kit.js';
+import { backupKit, seedRows, setRetention } from '../backup/backup-kit.js';
 import { setUpTestDatabase, type TestDatabase } from '../test-support/test-database.js';
 import { runBackupNightly, type BackupCliRuntime } from './backup-nightly.js';
 

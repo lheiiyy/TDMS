@@ -2,17 +2,22 @@ import { AuditWriter } from '../database/audit.writer.js';
 import { IdCounterRepository } from '../database/id-counter.repository.js';
 import { IdService } from '../database/id.service.js';
 import { UnitOfWork } from '../database/unit-of-work.js';
-import { BackupRepository } from '../backup/backup.repository.js';
-import { BackupService } from '../backup/backup.service.js';
+import { BackupRepository } from './backup.repository.js';
+import { BackupService } from './backup.service.js';
 import type { FileStore } from '../files/file-store.port.js';
 import { FixedClock } from '../settings/clock.port.js';
 import { SETTING_DEFINITIONS, SettingRegistry } from '../settings/setting-registry.js';
 import { SettingsRepository } from '../settings/settings.repository.js';
 import { SettingsService } from '../settings/settings.service.js';
-import type { TestDatabase } from './test-database.js';
+
+/** What the kit needs of a test database (the shape of test-support's KitDatabase, without importing it). */
+export interface KitDatabase {
+  url: string;
+  prisma: ConstructorParameters<typeof UnitOfWork>[0];
+}
 
 /** The services of the FS-26 backup over one test database (the way the Nest module wires them). */
-export function backupKit(db: TestDatabase, store: FileStore) {
+export function backupKit(db: KitDatabase, store: FileStore) {
   const uow = new UnitOfWork(db.prisma);
   const audit = new AuditWriter();
   const ids = new IdService(new IdCounterRepository());
@@ -35,7 +40,7 @@ export function backupKit(db: TestDatabase, store: FileStore) {
  * the day after it (or today when there is none). Moves the fixed clock to that date and returns it (yyyy-mm-dd).
  */
 export async function setRetention(
-  db: TestDatabase,
+  db: KitDatabase,
   kit: ReturnType<typeof backupKit>,
   value: string,
 ): Promise<string> {
@@ -63,7 +68,7 @@ export async function setRetention(
 }
 
 /** A few rows in tables that have no other prerequisite, so every table type is restored. */
-export async function seedRows(db: TestDatabase): Promise<void> {
+export async function seedRows(db: KitDatabase): Promise<void> {
   await db.prisma.$executeRawUnsafe(
     `insert into regions (id, name) values ('REG-0001','North'),('REG-0002','South')`,
   );

@@ -61,32 +61,40 @@ Files in scope: apps/api/src/backup/, apps/api/src/integrity/, apps/api/src/file
 
 ## Request coverage
 
-| Request item | Task(s) |
-| --- | --- |
-| 1. Backup service through the FileStore port, manifest, on-demand call for FS-31, retention by CFG-093 | T1, T2, T3, L3, L4 |
-| 2. Nightly entry point; no schedule on Render or Neon; scheduling steps in PLAN section 15 | T3, T7 |
-| 3. Restore drill into a clean separate database, counts and manifest match, in CI, no restore route | T4 |
-| 4. Integrity job, read-only, planted defects caught, no fixes | T1, T5 |
-| 5. Maintenance flag, writes refused with a clear error, reads work, existing error mapping or BLOCKED | T2, T6, L2, L5 |
-| 6. Existing PERM ids, audit in the same transaction, no new public route | T6, L1 |
-| 7. Unit tests in packages/shared, integration tests in CI | T1 to T6, Tests |
-| 8. Status documents including PLAN section 15 items | T7 |
-| G-02 decision (14, from settings, AO-05 open, database only) | T2, T3, T7 |
+| Request item                                                                                                                                             | Task(s)                      |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| 1. Backup service through the FileStore port, manifest, on-demand call for FS-31, retention by CFG-093                                                   | T1, T2, T3, L3, L4           |
+| 2. Nightly entry point; no schedule on Render or Neon; scheduling steps in PLAN section 15                                                               | T3, T7                       |
+| 3. Restore drill into a clean separate database, counts and manifest match, in CI, no restore route                                                      | T4                           |
+| 4. Integrity job, read-only, planted defects caught, no fixes                                                                                            | T1, T5                       |
+| 5. Maintenance flag, writes refused with a clear error, reads work, existing error mapping or BLOCKED                                                    | T2, T6, L2, L5               |
+| 6. Existing PERM ids, audit in the same transaction, no new public route                                                                                 | T6, L1                       |
+| 7. Unit tests in packages/shared, integration tests in CI                                                                                                | T1 to T6, Tests              |
+| 8. Status documents including PLAN section 15 items                                                                                                      | T7                           |
+| G-02 decision (14, from settings, AO-05 open, database only)                                                                                             | T2, T3, T7                   |
 | Acceptance (`npm ci`, lint, typecheck, `npm test`, `npm run test:db`, `check:deps`, `lint:layers`, `npm ls --all`, no 100755, CI green, `FS-26` commits) | all tasks, Tests, Merge plan |
 
 ## Readiness
 
-| Item | Status | Evidence | Note |
-| --- | --- | --- | --- |
-| Repository, labels, CI, merge commits | READY | github-loop readiness check | |
-| Postgres 16 in CI | READY | `ci.yml` service `postgres:16`, `TEST_DATABASE_URL` | the restore drill creates a throwaway database on it |
-| `pg_dump` in CI | NOT REQUIRED | not used; backup is written in TypeScript with `pg` | avoids a system binary |
-| FileStore port and local adapter | READY | FS-25 (`apps/api/src/files/`) | key form change under L3 |
-| Production backup target (bucket, credentials) | NEEDS SETUP | none selected | Leo; blocks production use only, not this slice |
-| Host schedule (Render or Neon) | NEEDS SETUP | none created, by design | Leo; steps go in PLAN section 15 |
-| File (upload) backup, AO-05 | NOT REQUIRED | out of scope by decision | stays open in PLAN section 15 |
-| Browser tests, external APIs, costs | NOT REQUIRED | API only, no screen | |
+| Item                                           | Status       | Evidence                                            | Note                                                 |
+| ---------------------------------------------- | ------------ | --------------------------------------------------- | ---------------------------------------------------- |
+| Repository, labels, CI, merge commits          | READY        | github-loop readiness check                         |                                                      |
+| Postgres 16 in CI                              | READY        | `ci.yml` service `postgres:16`, `TEST_DATABASE_URL` | the restore drill creates a throwaway database on it |
+| `pg_dump` in CI                                | NOT REQUIRED | not used; backup is written in TypeScript with `pg` | avoids a system binary                               |
+| FileStore port and local adapter               | READY        | FS-25 (`apps/api/src/files/`)                       | key form change under L3                             |
+| Production backup target (bucket, credentials) | NEEDS SETUP  | none selected                                       | Leo; blocks production use only, not this slice      |
+| Host schedule (Render or Neon)                 | NEEDS SETUP  | none created, by design                             | Leo; steps go in PLAN section 15                     |
+| File (upload) backup, AO-05                    | NOT REQUIRED | out of scope by decision                            | stays open in PLAN section 15                        |
+| Browser tests, external APIs, costs            | NOT REQUIRED | API only, no screen                                 |                                                      |
 
 Owner checklist: answer L1 to L5 (or reply `APPROVED` to take every recommended option; L2 A needs your explicit OK because it is a global error mapping change); later, pick the backup storage target and set the host schedule.
 
-AWAITING APPROVAL
+## Status
+
+APPROVED by Leo (owner) on 2026-12-21, with L1, L3 and L4 as recommended (option A).
+
+Scope change (Leo, CONTINUE: C on issue #189, 2026-12-21): request item 5 (the maintenance flag) is dropped from FS-26, and with it L2 (no `LOCKED: 503` mapping is added) and L5 (no `SYS.maintenance_mode` setting). Reason: the settings table is insert-only and allows one change per day, so the flag could not be switched off the same day (lock-out); a new `system_flags` table needs Leo's schema OK. Built: T1, T2 (CFG-093 only), T3, T4, T5, T6 (routes and PERM wiring, no maintenance guard) and T7. Recorded in PLAN section 15 item 13.
+
+Deviations from the plan text: (1) the audit coverage check runs as SQL anti-joins in `integrity.repository.ts`; the history chain and sequence gap checks are pure rules in `packages/shared`. (2) `LocalFileStore` keeps backups in a `backups` folder of its root. (3) `apps/api/src/observability/` and `apps/api/src/app.module.ts`: the error filter is unchanged; `app.module.ts` registers `BackupModule`. (4) The restore drill needs a superuser role (it sets `session_replication_role = replica` for its own transaction). (5) The test helper is `apps/api/src/backup/backup-kit.ts` (inside the plan scope; it does not import test-support), and the CFG-093 registration test is `apps/api/src/backup/cfg-093.spec.ts`, so only one file outside `Files in scope` is touched: (6) `apps/api/src/working-days/working-day.service.spec.ts` lists every registered setting key, so its list gets `CFG-093` (a one-line test update that the new setting forces; it is flagged for the Lead and for Leo, who merges this high-risk PR).
+
+Test results: see the PR description.

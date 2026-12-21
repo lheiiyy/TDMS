@@ -222,6 +222,7 @@ Baseline values are Handover §5.8. The source file `SVMKPI_RISK.gs` was never s
 | ID | Setting | Type | Validation / allowed values | Default | Eff. | Who | Audit | Existing | Kept |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | CFG-092 | **Report headers and sign-off names** | text | S; not empty | none; supplied by Admin | I | A | A1 | N0 — generated files already saved keep their header | H1 + H3 |
+| CFG-093 | **Backups kept (FS-26; CD-22)** | integer, group `backup` | whole number of 1 or more | 14 (Leo, G-02, 2026-10-08); seed data only, a missing row gives `CONFIG_MISSING` and no backup is made | I | A | A1 | N0 — nothing is pruned before a verified new backup | H1 |
 
 ---
 
@@ -314,7 +315,7 @@ Everything here is open, except the row marked ANSWERED. "Recommended" is a sugg
 | CD-19 | CFG-084 | Coaching survey source and maximum score | §11, ISS-P1-09 | KPI | — |
 | CD-20 | CFG-090 | Month-close deadline day: fixed at the 5th or configurable? | D036, Audit §E, ISS-P1-13 | Month end | Treat as fixed until decided |
 | CD-21 | CFG-091 | Daily digest time, opt-out | Audit §E, ISS-P1-13 | Notifications | — |
-| CD-22 | CFG-093 | Backup retention count | §11, ISS-P1-14 | Hardening | **Count = 14 (Leo, 2026-10-08)**; file-backup scope still open (AO-05) |
+| CD-22 | CFG-093 | Backup retention count | §11, ISS-P1-14 | Hardening | **Count = 14 (Leo, 2026-10-08)**; built in FS-26 as the setting `CFG-093` (database backups only, nightly and on-demand counted together); file-backup scope still open (AO-05) |
 | CD-23 | CFG-104 | **ANSWERED (G-03):** the organisational time zone is Asia/Manila, for "today", working days and month close. It is a SYSTEM item (SY-011), set in the manifest | ISS-P0-17 | — | — |
 | CD-24 | CFG-105 (new) | **DECIDED (Leo, 2026-12-21):** the maximum length of a delegation is **30 days**, an Admin-editable setting `CFG-105` (integer, group `delegations`, seeded with 30 through the settings versioning, no schema change). An end date is required. Length is counted in calendar days, both ends included (1 Jan to 30 Jan is allowed, 31 Jan is refused: plan FS-20 L3). A longer request is refused with VALIDATION; a missing value fails closed with CONFIG_MISSING. Built in FS-20 | WF-007, D015 | Delegation | — |
 | CD-25 | CFG-106 (new) | **Deferred 2026-12-18 (Leo): `admin.purge` is not built in FS-24.** Recycle-bin purge policy (who, when, retention). DATA-MODEL says "Admin, audited" | D021, ENT-116 | Admin | — |

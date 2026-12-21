@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { backupRules } from '@tdms/shared';
 import { FakeFileStore } from '../files/fake.file-store.js';
-import { backupKit, seedRows, setRetention } from '../test-support/backup-kit.js';
+import { backupKit, seedRows, setRetention } from '../backup/backup-kit.js';
 import { setUpTestDatabase, type TestDatabase } from '../test-support/test-database.js';
 import { IntegrityRepository } from './integrity.repository.js';
 import { IntegrityService } from './integrity.service.js';
