@@ -1,6 +1,7 @@
 // Pure rules for the capability block of `auth.me` and sign-in (FS-27a; API-CONTRACT section 12). No I/O and no clock:
 // the caller passes verdicts and delegation data already read.
 
+import { DELEGABLE_ROLES, derivedState } from './delegation-rules.js';
 import type { PermissionVerdict, StoredScopeKind } from './permission-rules.js';
 
 /** One allowed PERM id with the widest scope kind the user holds for it (L3 option A: denied ids are absent). */
@@ -65,17 +66,16 @@ export interface ActingAs {
   readonly until: string;
 }
 
-const DELEGABLE = ['supervisor', 'manager', 'senior'];
-
+/**
+ * In force today: the one delegation rule (`derivedState` is `active`) plus the DL-08 fail-closed checks of
+ * `delegationRules.delegatedRoles`, so the banner and the effective roles can never disagree.
+ */
 function inForce(d: HeldDelegation, today: string): boolean {
   return (
-    d.storedStatus === 'requested' &&
-    d.decision === 'approved' &&
-    d.startDate <= today &&
-    today <= d.endDate &&
+    derivedState(d, today) === 'active' &&
     d.fromActive &&
     d.toActive &&
-    DELEGABLE.includes(d.roleCode) &&
+    (DELEGABLE_ROLES as readonly string[]).includes(d.roleCode) &&
     d.fromRoleNow === d.roleCode
   );
 }
