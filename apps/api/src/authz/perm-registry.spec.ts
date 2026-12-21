@@ -193,6 +193,17 @@ describe('PERM registry (FS-18 request item 3)', () => {
         'POST /api/v1/admin/integrity PERM-114',
       ].sort(),
     );
+    // FS-22: the EXECom flag route carries PERM-117 and the two matrix routes PERM-118; no new public route.
+    const fs22 = routes.filter((r) =>
+      /\/api\/v1\/admin\/(permission-matrix|users\/:id\/execom-flag)/.test(r.key),
+    );
+    expect(fs22.map((r) => `${r.key} ${r.meta?.kind} ${r.meta?.perm}`).sort()).toEqual(
+      [
+        'GET /api/v1/admin/permission-matrix perm PERM-118',
+        'PUT /api/v1/admin/permission-matrix perm PERM-118',
+        'PUT /api/v1/admin/users/:id/execom-flag perm PERM-117',
+      ].sort(),
+    );
     await moduleRef.close();
   });
 
