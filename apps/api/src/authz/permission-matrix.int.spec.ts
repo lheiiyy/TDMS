@@ -10,6 +10,7 @@ import { UnitOfWork } from '../database/unit-of-work.js';
 import { FixedClock } from '../settings/clock.port.js';
 import { setUpTestDatabase, type TestDatabase } from '../test-support/test-database.js';
 import { permissionMatrixSeed } from './permission-matrix.seed.js';
+import { DelegatedRolesRegistry } from './delegated-roles.js';
 import { PermissionService } from './permission.service.js';
 import { PermissionsRepository } from './permissions.repository.js';
 
@@ -51,6 +52,7 @@ describe('generated permission matrix (integration, real PostgreSQL)', () => {
       new AuditWriter(),
       ids,
       new FixedClock('2026-12-20'),
+      new DelegatedRolesRegistry(),
     );
   });
   afterAll(async () => {

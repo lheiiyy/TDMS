@@ -316,7 +316,7 @@ Everything here is open, except the row marked ANSWERED. "Recommended" is a sugg
 | CD-21 | CFG-091 | Daily digest time, opt-out | Audit §E, ISS-P1-13 | Notifications | — |
 | CD-22 | CFG-093 | Backup retention count | §11, ISS-P1-14 | Hardening | **Count = 14 (Leo, 2026-10-08)**; file-backup scope still open (AO-05) |
 | CD-23 | CFG-104 | **ANSWERED (G-03):** the organisational time zone is Asia/Manila, for "today", working days and month close. It is a SYSTEM item (SY-011), set in the manifest | ISS-P0-17 | — | — |
-| CD-24 | CFG-105 (new) | Maximum length of a delegation. WF-007 requires an end date but states no limit | WF-007, D015 | Delegation | Leo confirms whether a limit exists |
+| CD-24 | CFG-105 (new) | **DECIDED (Leo, 2026-12-21):** the maximum length of a delegation is **30 days**, an Admin-editable setting `CFG-105` (integer, group `delegations`, seeded with 30 through the settings versioning, no schema change). An end date is required. Length is counted in calendar days, both ends included (1 Jan to 30 Jan is allowed, 31 Jan is refused: plan FS-20 L3). A longer request is refused with VALIDATION; a missing value fails closed with CONFIG_MISSING. Built in FS-20 | WF-007, D015 | Delegation | — |
 | CD-25 | CFG-106 (new) | **Deferred 2026-12-18 (Leo): `admin.purge` is not built in FS-24.** Recycle-bin purge policy (who, when, retention). DATA-MODEL says "Admin, audited" | D021, ENT-116 | Admin | — |
 | CD-26 | CFG-044 | Confirm TL certification formula 30/40/30 | D053, ISS-P1-03 | TL | — |
 | CD-27 | CFG-030, CFG-034 | Starting training duration per brand and starting component list by position | ISS-P1-20 | Training | Leo supplies |
@@ -375,7 +375,7 @@ Lists and master data: CFG-010.1–.5, 012, 013, 014, 015, 016, 018, 019, 020, 0
 
 ## 4.4 DECISION items that will need effective dating once approved
 
-CFG-083 (KRA cap), CFG-084 (survey), CFG-090 (month-close day), CFG-054 (cross-training pass rule), CFG-036 and CFG-047 (extension limits), CFG-105 (delegation limit). When approved, each follows the same stamp rule (R4).
+CFG-083 (KRA cap), CFG-084 (survey), CFG-090 (month-close day), CFG-054 (cross-training pass rule), CFG-036 and CFG-047 (extension limits), CFG-105 (delegation limit; decided 2026-12-21, CD-24: 30 days). When approved, each follows the same stamp rule (R4).
 
 ---
 

@@ -250,11 +250,11 @@ Conventions: **K** = kind (R/W/J/F). **Conc** = `rv` (row_version), `sup` (super
 | `users.reactivate` | W | PERM-110 | rv | `USER.REACTIVATED` |
 | `perms.matrix.get` | R | PERM-112 / Admin | — | none |
 | `perms.matrix.set` | W | PERM-118 ⛔ (editor undecided, G-06; proposed Admin) | sup | `PERM.CHANGED`, reason required; last-Admin lockout guard |
-| `delegation.request` | W | PERM-101 | — | `DELEGATION.REQUESTED` |
-| `delegation.list` / `get` | R | own, parties, Admin | — | none |
-| `delegation.approve` / `reject` | W | PERM-102 (chain per WF-007; never self) | rv | `DELEGATION.APPROVED` / `.REJECTED` |
-| `delegation.cancel` | W | requester | rv | `DELEGATION.CANCELLED` |
-| `delegation.end` | W | PERM-103 | rv | `DELEGATION.ENDED`; access removed at once; reason required |
+| `delegation.request` | W | PERM-101 | — | `DELEGATION.REQUESTED`; `POST /api/v1/delegations` `{to_user_id, role_code?, start_date, end_date, reason}` (FS-20; length at most CFG-105) |
+| `delegation.list` / `get` | R | PERM-100; the service shows own, parties, the pending ones the caller approves, all for Admin | — | none; `GET /api/v1/delegations`, `GET /api/v1/delegations/:id` (FS-20; `status` is derived: pending, rejected, withdrawn, cancelled, scheduled, active, ended) |
+| `delegation.approve` / `reject` | W | **no route (FS-20, plan L1):** decided on `POST /api/v1/approvals/:id/decision` (PERM-100 plus the DL-02 rule; never self, never through a delegated role) | rv | `DELEGATION.APPROVED` / `.REJECTED` |
+| `delegation.cancel` | W | PERM-101, the service allows the requester only | rv | `DELEGATION.CANCELLED`; `POST /api/v1/delegations/:id/cancel` `{row_version, reason}`; a pending request becomes `withdrawn` |
+| `delegation.end` | W | PERM-103 (Admin) | rv | `DELEGATION.ENDED`; access removed at once; reason required; `POST /api/v1/delegations/:id/end` `{row_version, reason}` |
 
 ### 8.3 Configuration (settings, lookups, holidays)
 

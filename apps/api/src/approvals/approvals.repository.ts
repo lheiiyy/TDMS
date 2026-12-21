@@ -128,6 +128,8 @@ export class ApprovalsRepository {
 
 /** The SQL condition of an inbox filter; adds its values to `params`. No kind and no role gives `false`. */
 function visible(f: InboxFilter, params: unknown[]): string {
+  // A role with no approval right matches nothing; no value is bound then (an unused parameter has no type).
+  if (f.kinds.length === 0 && f.delegationRequesterRoles.length === 0) return 'false';
   const parts: string[] = [];
   params.push(f.userId);
   const me = `$${params.length}`;

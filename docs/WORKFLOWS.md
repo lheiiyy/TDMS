@@ -190,7 +190,7 @@ Required data on the case: location, audit type (shared list), audit failed date
 | 6 | Active → Ended (date) | system | end date passed | access removed | — | RS |
 | 7 | any → Ended | system | either user deactivated (D042) | access removed | — | I |
 
-**While Active:** effective roles = own + delegator's; "Acting as …" banner from the start date; audit rows use the delegate's own ID with `acting_as_role` and `delegation_id` (†); not re-delegable and FLAG-001 not delegated (not approved, implemented as deny).
+**While Active:** effective roles = own + delegator's; "Acting as …" banner from the start date; audit rows use the delegate's own ID with `acting_as_role` and `delegation_id` (†); not re-delegable and FLAG-001 not delegated (AMB-14 decided by Leo: deny both; built in FS-20). The acting-as audit columns are deferred (PLAN §15, FS-20 open items, item 12). Maximum length 30 days (CFG-105, CD-24).
 **Prohibited:** self-approval · overlap · delegating a role to a user whose access is not lower · re-delegation · cached grants after ending.
 **Audit events:** DELEGATION.REQUESTED, .APPROVED, .REJECTED, .CANCELLED, .STARTED, .ENDED.
 **Historical records:** status_history on the delegation; actions taken while active stay attributable.

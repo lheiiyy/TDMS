@@ -16,6 +16,7 @@ const COUNTER_TABLES = ['id_counters'];
 const MUT_TABLES = [
   'approval_requests',
   'brands',
+  'delegations',
   'files',
   'holidays',
   'job_schedule',
@@ -64,6 +65,8 @@ const RESOLVED_FK = [
   'approval_requests.updated_by',
   'audit_log.user_id',
   'brands.created_by',
+  'delegations.created_by',
+  'delegations.updated_by',
   'brands.updated_by',
   'locations.created_by',
   'locations.updated_by',

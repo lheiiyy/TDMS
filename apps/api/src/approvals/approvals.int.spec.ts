@@ -60,13 +60,31 @@ describe('Approvals core (integration, real PostgreSQL; FS-19)', () => {
   const q = <T>(sql: string): Promise<T[]> => db.prisma.$queryRawUnsafe<T[]>(sql);
   const count = async (sql: string): Promise<number> =>
     (await q<{ n: number }>(`select count(*)::int as n from ${sql}`))[0]!.n;
-  const raise = (kind: string, by: Who, subject = `S-${++seq}`) =>
-    app
+  // FS-20: a DELEGATION request needs its delegation row (the DelegationApprovalHook checks it), so this helper
+  // inserts one per subject, from the requester to the Officer, with the requester's own role.
+  const delegations = new Map<string, string>();
+  const raise = async (kind: string, by: Who, subject = `S-${++seq}`) => {
+    let subjectId = subject;
+    let subjectType = 'fs19_subject';
+    if (kind === 'DELEGATION') {
+      subjectType = 'delegation';
+      let id = delegations.get(subject);
+      if (!id) {
+        id = `DLG-${String(1000 + delegations.size).padStart(4, '0')}`;
+        delegations.set(subject, id);
+        await db.prisma.$executeRaw`
+          insert into delegations (id, from_user_id, to_user_id, role_code, start_date, end_date, reason)
+          values (${id}, ${users[by].id}, ${users.officer.id}, ${ROLE[by]}, '2026-12-21', '2026-12-25', 'Synthetic cover')`;
+      }
+      subjectId = id;
+    }
+    return app
       .get(ApprovalsService)
       .create(
-        { kind, subject_type: 'fs19_subject', subject_id: subject },
+        { kind, subject_type: subjectType, subject_id: subjectId },
         { userId: users[by].id, hrEmployeeNo: users[by].no },
       );
+  };
   const decide = (id: string, rv: number, decision: string, as: Who, remark?: string) =>
     call('POST', `/api/v1/approvals/${id}/decision`, { row_version: rv, decision, remark }, as);
 

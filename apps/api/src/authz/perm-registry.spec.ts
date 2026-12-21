@@ -134,6 +134,20 @@ describe('PERM registry (FS-18 request item 3)', () => {
         .map((r) => r.key)
         .sort(),
     ).toEqual([...PUBLIC_ROUTES].sort());
+    // FS-20 (plan L1, option A): five delegation routes, each on an existing PERM id; no approve route (FS-19 decides).
+    expect(
+      Object.fromEntries(
+        routes
+          .filter((r) => r.key.includes('/api/v1/delegations'))
+          .map((r) => [r.key, r.meta?.perm]),
+      ),
+    ).toEqual({
+      'POST /api/v1/delegations': 'PERM-101',
+      'GET /api/v1/delegations': 'PERM-100',
+      'GET /api/v1/delegations/:id': 'PERM-100',
+      'POST /api/v1/delegations/:id/cancel': 'PERM-101',
+      'POST /api/v1/delegations/:id/end': 'PERM-103',
+    });
     // FS-28: the brands routes are exactly the two session-only reads and the four PERM-061 writes.
     const brands = routes.filter((r) => r.key.includes('/api/v1/brands'));
     expect(brands.map((r) => r.key).sort()).toEqual(

@@ -8,6 +8,7 @@ import { CsrfGuard } from './auth/csrf.guard.js';
 import { AuthModule } from './auth/auth.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { ApprovalsModule } from './approvals/approvals.module.js';
+import { DelegationsModule } from './delegations/delegations.module.js';
 import { QueueModule } from './queue/queue.module.js';
 import { RecycleModule } from './recycle/recycle.module.js';
 import { ReadinessRepository } from './database/readiness.repository.js';
@@ -47,6 +48,7 @@ import { WorkingDaysModule } from './working-days/working-days.module.js';
     QueueModule,
     // FS-19: the approvals core (PERM-100).
     ApprovalsModule,
+    DelegationsModule,
     // FS-25: the file service (PERM-130; orphan report PERM-114).
     FilesModule,
   ],
