@@ -12,6 +12,7 @@ import { DelegationsModule } from './delegations/delegations.module.js';
 import { QueueModule } from './queue/queue.module.js';
 import { RecycleModule } from './recycle/recycle.module.js';
 import { ReadinessRepository } from './database/readiness.repository.js';
+import { BackupModule } from './backup/backup.module.js';
 import { FilesModule } from './files/files.module.js';
 import { HealthController } from './health.controller.js';
 import { AllExceptionsFilter } from './observability/all-exceptions.filter.js';
@@ -51,6 +52,8 @@ import { WorkingDaysModule } from './working-days/working-days.module.js';
     DelegationsModule,
     // FS-25: the file service (PERM-130; orphan report PERM-114).
     FilesModule,
+    // FS-26: backups, the restore drill and the integrity job (PERM-114; no restore route).
+    BackupModule,
   ],
   controllers: [HealthController, ReadyController],
   providers: [

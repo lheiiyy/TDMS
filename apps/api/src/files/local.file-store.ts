@@ -1,10 +1,12 @@
 import { randomBytes } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { isAbsolute, join } from 'node:path';
-import { assertStorageKey, FileStore } from './file-store.port.js';
+import { dirname, isAbsolute, join } from 'node:path';
+import { assertStorageKey, FileStore, type KeyPrefix } from './file-store.port.js';
 
 const PREFIX = 'files/';
+const BACKUP_PREFIX = 'backups/';
 const OBJECT_FILE = /^FIL-[0-9]{6}$/;
+const BACKUP_FILE = /^BKP-[0-9]{8}T[0-9]{6}Z-(?:nightly|on_demand)\.(?:data\.gz|manifest\.json)$/;
 
 /**
  * FILE_STORE_PROVIDER=local: one file per object under FILE_STORE_ROOT, for development and tests. The only
@@ -22,13 +24,16 @@ export class LocalFileStore extends FileStore {
 
   private path(key: string): string {
     assertStorageKey(key);
-    return join(this.root, key.slice(PREFIX.length));
+    // Uploaded files sit directly in the root; backups (FS-26) sit in the `backups` folder of the root.
+    return key.startsWith(BACKUP_PREFIX)
+      ? join(this.root, key)
+      : join(this.root, key.slice(PREFIX.length));
   }
 
   async put(key: string, bytes: Uint8Array): Promise<void> {
     const target = this.path(key);
-    await mkdir(this.root, { recursive: true });
-    const temp = join(this.root, `.tmp-${randomBytes(8).toString('hex')}`);
+    await mkdir(dirname(target), { recursive: true });
+    const temp = join(dirname(target), `.tmp-${randomBytes(8).toString('hex')}`);
     try {
       await writeFile(temp, bytes, { flag: 'wx', mode: 0o600 });
       if (await this.exists(key)) throw new Error('Storage key already exists.');
@@ -61,17 +66,19 @@ export class LocalFileStore extends FileStore {
     await rm(this.path(key), { force: true });
   }
 
-  async list(): Promise<string[]> {
+  async list(prefix: KeyPrefix = 'files/'): Promise<string[]> {
+    const folder = prefix === BACKUP_PREFIX ? join(this.root, 'backups') : this.root;
+    const pattern = prefix === BACKUP_PREFIX ? BACKUP_FILE : OBJECT_FILE;
     let names: string[];
     try {
-      names = await readdir(this.root);
+      names = await readdir(folder);
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code === 'ENOENT') return [];
       throw e;
     }
     return names
-      .filter((n) => OBJECT_FILE.test(n))
+      .filter((n) => pattern.test(n))
       .sort()
-      .map((n) => `${PREFIX}${n}`);
+      .map((n) => `${prefix}${n}`);
   }
 }
