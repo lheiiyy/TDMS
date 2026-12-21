@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { MoreSheet } from './MoreSheet';
 import { BarPill, NavLink } from './NavLink';
-import { PRIMARY_ITEMS, type NavItem } from './nav';
+import { PRIMARY_ITEMS, type NavGroup, type NavItem } from './nav';
 
 /** Tailwind `md` (760 px, the prototype breakpoint): from this width the bar and sheet are hidden. */
 const WIDE_QUERY = '(min-width: 760px)';
@@ -11,9 +11,11 @@ const MAIN_ID = 'main-content';
 export function BottomBar({
   active,
   initialOpen = false,
+  groups,
 }: {
   active: NavItem;
   initialOpen?: boolean;
+  groups?: readonly NavGroup[];
 }) {
   const [open, setOpen] = useState(initialOpen);
   const moreRef = useRef<HTMLButtonElement>(null);
@@ -70,7 +72,7 @@ export function BottomBar({
           </li>
         </ul>
       </nav>
-      {open ? <MoreSheet active={active} onClose={close} /> : null}
+      {open ? <MoreSheet active={active} onClose={close} groups={groups} /> : null}
     </>
   );
 }

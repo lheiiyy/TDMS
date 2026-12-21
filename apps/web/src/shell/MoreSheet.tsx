@@ -1,7 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { Icon } from './icons';
 import { NavLink } from './NavLink';
-import { NAV_GROUPS, type NavItem } from './nav';
+import { NAV_GROUPS, type NavGroup, type NavItem } from './nav';
 
 /**
  * The full module list on a phone, as a modal sheet. Escape, the close button, the scrim or a
@@ -9,7 +9,15 @@ import { NAV_GROUPS, type NavItem } from './nav';
  * when the viewport grows to 760 px or wider, and then moves focus to the main content.
  * FS-15-EXACT: prototype frame (radius 22, handle, 80vh) and a tile grid.
  */
-export function MoreSheet({ active, onClose }: { active: NavItem; onClose: () => void }) {
+export function MoreSheet({
+  active,
+  onClose,
+  groups = NAV_GROUPS,
+}: {
+  active: NavItem;
+  onClose: () => void;
+  groups?: readonly NavGroup[];
+}) {
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -66,7 +74,7 @@ export function MoreSheet({ active, onClose }: { active: NavItem; onClose: () =>
           </button>
         </div>
         <nav aria-label="All modules">
-          {NAV_GROUPS.map((group) => (
+          {groups.map((group) => (
             <section
               key={group.id}
               aria-labelledby={`more-${group.id}`}

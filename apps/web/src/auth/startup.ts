@@ -13,7 +13,7 @@ import {
   type SignInData,
 } from './client';
 import { isSignedOutError, isUnreachableError, messageForError, SESSION_ENDED } from './errors';
-import type { SessionAction } from './session';
+import { accessPart, type SessionAction } from './session';
 
 export interface SignOutOutcome {
   /** The session action, when the sign-out took effect. */
@@ -43,6 +43,7 @@ export function actionForMe(result: ApiResult<SignInData>): SessionAction {
       type: 'session',
       user: result.data.user,
       mustChange: result.data.must_change_password,
+      ...accessPart(result.data),
     };
   }
   const { error } = result;

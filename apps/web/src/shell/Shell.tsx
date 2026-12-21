@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import type { SessionAccess } from '../auth/session';
+import { DeniedPage } from '../pages/DeniedPage';
 import { PlaceholderPage } from '../pages/PlaceholderPage';
+import { ActingBanner } from './ActingBanner';
 import { AccountControls, type Account } from './AccountControls';
 import { BottomBar } from './BottomBar';
-import { findItem } from './nav';
+import { findItem, isAllowed, visibleGroups } from './nav';
 import { Rail } from './Rail';
 import { Sidebar } from './Sidebar';
 
@@ -19,21 +22,29 @@ function skipToMain(event: MouseEvent<HTMLAnchorElement>) {
  * dark header with the brand and the account pill on every width (FS-15-EXACT). FS-15-EXACT2: the
  * icon rail is only the collapsed state of the sidebar toggle; that choice lives in one flag for the
  * page session (nothing is stored or remembered).
- * Mock navigation only; no data, no permission logic (FS-18 adds permissions). The account block
+ * FS-27b: the navigation is filtered by the capability list from `/auth/me` (no role name is read),
+ * a hidden screen shows the permission-denied state, and the acting-as banner shows while the API
+ * reports a delegation. The API stays the authority. The account block
  * (FS-16) shows the signed-in short name and the Sign out button. A sign-out that got no answer
  * shows its message in the alert line at the top of the main region (FS-16-FIX).
  */
 export function Shell({
   path,
   account,
+  access,
   initialCollapsed = false,
 }: {
   path: string;
   account?: Account;
+  /** What the API said the person may do (FS-27b); without it the shell shows the placeholders only. */
+  access?: SessionAccess;
   /** For tests only: start with the rail (the collapsed state). */
   initialCollapsed?: boolean;
 }) {
   const active = findItem(path);
+  const capabilities = access?.capabilities;
+  const groups = visibleGroups(capabilities);
+  const allowed = isAllowed(active, capabilities);
   const [navCollapsed, setNavCollapsed] = useState(initialCollapsed);
   // After a toggle the pressed button leaves the page, so focus moves to its counterpart.
   const focusNav = useRef<'sidebar' | 'rail' | null>(null);
@@ -88,6 +99,7 @@ export function Shell({
       <div className="md:flex">
         {navCollapsed ? (
           <Rail
+            groups={groups}
             active={active}
             onExpand={() => {
               toggleNav(false);
@@ -95,6 +107,7 @@ export function Shell({
           />
         ) : (
           <Sidebar
+            groups={groups}
             active={active}
             onCollapse={() => {
               toggleNav(true);
@@ -111,10 +124,11 @@ export function Shell({
               {notice ?? ''}
             </p>
           )}
-          <PlaceholderPage item={active} />
+          <ActingBanner actingAs={access?.actingAs} />
+          {allowed ? <PlaceholderPage item={active} /> : <DeniedPage item={active} />}
         </main>
       </div>
-      <BottomBar active={active} />
+      <BottomBar active={active} groups={groups} />
     </div>
   );
 }

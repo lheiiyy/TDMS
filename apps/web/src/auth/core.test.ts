@@ -576,3 +576,32 @@ describe('passwordHints', () => {
     expect(passwordHints('abcdefg1', 'other-one1')).toEqual([]);
   });
 });
+
+describe('session access (FS-27b)', () => {
+  const user = { user_id: 'USR-0001', hr_employee_no: '1', short_name: 'A', role_code: 'admin' };
+  const access = { capabilities: [{ perm: 'PERM-110', scope: 'all' as const }] };
+
+  it('keeps the access block through sign-in and a password change', () => {
+    const must = sessionReducer(INITIAL_SESSION, {
+      type: 'session',
+      user,
+      mustChange: true,
+      access,
+    });
+    expect(must.status === 'must-change' && must.access).toEqual(access);
+    const done = sessionReducer(must, { type: 'password-changed' });
+    expect(done.status === 'signed-in' && done.access).toEqual(access);
+  });
+
+  it('adds the access block to the action only when the reply has a capability list', () => {
+    const base = { user, must_change_password: false };
+    expect(actionForMe({ ok: true, data: base })).toEqual({
+      type: 'session',
+      user,
+      mustChange: false,
+    });
+    expect(actionForMe({ ok: true, data: { ...base, capabilities: access.capabilities } })).toEqual(
+      { type: 'session', user, mustChange: false, access },
+    );
+  });
+});

@@ -57,9 +57,12 @@ describe('navigation model', () => {
     expect(findItem('#/').id).toBe('dashboard');
   });
 
-  it('carries no role or permission field (mock data, FS-18 adds permissions)', () => {
+  it('carries no role field; only the Admin items carry a PERM id (FS-27b)', () => {
     const allowed = ['id', 'label', 'mod', 'path'];
-    for (const item of allItems()) expect(Object.keys(item).sort()).toEqual(allowed);
+    for (const item of allItems()) {
+      const keys = Object.keys(item).sort();
+      expect(keys).toEqual(item.perm === undefined ? allowed : [...allowed, 'perm'].sort());
+    }
     for (const group of NAV_GROUPS)
       expect(Object.keys(group).sort()).toEqual(['id', 'items', 'label']);
   });
