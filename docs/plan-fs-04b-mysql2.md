@@ -79,4 +79,11 @@ Model plan: build sonnet; review opus (hard stop: Risk: high, lockfile, dependen
 
 Owner checklist: answer "Leo decides" item 1 (A, B or C) with `APPROVED`; no other manual step.
 
-AWAITING APPROVAL
+APPROVED by Leo on 2026-12-21 (L1 = A, L2 = mysql2 3.25.0)
+
+## Status
+
+- Built. Tasks 1, 2 and 4 committed; task 3 run locally: `npm ci`, lint, typecheck, `lint:layers`, `check:deps`, `build` (includes `prisma generate`), `npm test` exit 0; `npm audit --omit=dev` 0 vulnerabilities; `node tools/audit-exceptions.mjs` exit 0; lockfile diff limited to mysql2, named-placeholders and sql-escaper.
+- `npm run test:db` could not run locally (no Postgres); CI is the evidence.
+- Open: remove the override when prisma ships a fix.
+
