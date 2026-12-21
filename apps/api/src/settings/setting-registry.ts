@@ -111,6 +111,15 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
     defaultValue: '30',
     rule: settingsRules.positiveIntegerRule,
   },
+  // FS-26: how many backups are kept (CONFIGURATION CFG-093; Leo's decision G-02: 14). The default is seed data
+  // only; a missing row gives CONFIG_MISSING, so a backup fails closed and nothing is pruned.
+  {
+    key: 'CFG-093',
+    valueType: 'integer',
+    group: 'backup',
+    defaultValue: '14',
+    rule: settingsRules.positiveIntegerRule,
+  },
 ];
 
 /** The groups declared "must total 100": empty until Leo approves the list (FS-10 decision 1). */
