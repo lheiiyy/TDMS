@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { permissionMatrix as matrix } from '@tdms/shared';
+import { matrixAdminRules, permissionMatrix as matrix } from '@tdms/shared';
 
 const DOC = fileURLToPath(new URL('../../../../docs/PERMISSIONS.md', import.meta.url));
 
@@ -49,5 +49,17 @@ describe('permission matrix data agrees with PERMISSIONS.md Appendix A', () => {
         if (cells[i] === '?')
           expect(matrix.matrixCell(perm as matrix.PermId, role).decision).toBe('deny');
       });
+  });
+
+  // FS-22 plan L2 (A): the locked `?` cells of the matrix editor are exactly the document's `?` cells.
+  it('the locked question-mark cells of the matrix editor equal the document (FS-22 L2)', () => {
+    const fromDoc: string[] = [];
+    for (const [perm, cells] of rows)
+      matrix.MATRIX_ROLES.forEach((role, i) => {
+        if (cells[i] === '?') fromDoc.push(`${perm} ${role}`);
+      });
+    expect(matrixAdminRules.QUESTION_CELLS.map(([p, r]) => `${p} ${r}`).sort()).toEqual(
+      fromDoc.sort(),
+    );
   });
 });
