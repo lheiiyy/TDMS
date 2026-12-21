@@ -127,7 +127,7 @@ These are the only methods callable without a token (except `auth.me`/`auth.sign
 | `system.ping` | R | — | `{ok, server_date, build, min_build}` | No data; used by the shell to detect outdated builds before sign-in |
 | `auth.signIn` | W | `employee_id` (digits), `password` | `{token, must_change_password, user{id, name, role}, capabilities[], scope, flags, settings_public{idle_minutes, page_size}}` | Throttle CFG-002/003; generic failure; audit `AUTH.SIGNIN` / `.FAILED` / `.LOCKED` |
 | `auth.signOut` | W | — | `{}` | Ends the session; `AUTH.SIGNOUT` |
-| `auth.me` | R | — | Same user/scope/capabilities block, plus `acting_as{delegation_id, role, until}` when delegated | Also the keep-alive; updates last activity at most once a minute |
+| `auth.me` | R | — | Same user/scope/capabilities block, plus `acting_as{delegation_id, role, delegator, until}` when delegated | Also the keep-alive; updates last activity at most once a minute |
 | `auth.changePassword` | W | `current`, `new` | `{}` | Rule FX-002; allowed while `must_change_password` is set; ends other sessions; `AUTH.PASSWORD_CHANGED` |
 | `auth.requestReset` | W | `identifier` (Employee ID digits, or email; FS-17) | `{}` always | Never reveals whether the identifier exists; mail queued (J-07); link valid 30 min (FX-001); at most 3 per user per hour |
 | `auth.completeReset` | W | `token`, `new_password` | `{}` | Single use; rule FX-002; ends every session of the user; does not sign in; `AUTH.RESET_COMPLETED` |
@@ -240,7 +240,7 @@ Conventions: **K** = kind (R/W/J/F). **Conc** = `rv` (row_version), `sup` (super
 | Method | K | Perm | Conc | Audit / note |
 | --- | --- | --- | --- | --- |
 | `auth.signIn` / `signOut` / `me` / `changePassword` / `requestReset` / `completeReset` | W/R | §5 | — | AUTH.* |
-| `users.list` / `get` | R | PERM-110 | — | none |
+| `users.list` / `get` | R | PERM-110 | — | none. FS-27a: `GET /api/v1/admin/users?cursor&limit` (1..50, newest first) and `GET /api/v1/admin/users/:id`; fields only `id, hr_employee_no, short_name, role_code, status, execom_officer, must_change_password, last_login_at, created_at, updated_at, row_version`; no hash, e-mail, throttle counter or token; unknown id `NOT_FOUND` |
 | `users.create` | W | PERM-110 | — | `USER.CREATED` (temporary password issued once, shown once) |
 | `users.update` | W | PERM-110 (no self-role-change) | rv | `USER.UPDATED` |
 | `users.setBrands` | W | PERM-110 | rv | `USER.BRANDS_SET` (assigned brands, D005) |
@@ -261,13 +261,13 @@ Conventions: **K** = kind (R/W/J/F). **Conc** = `rv` (row_version), `sup` (super
 
 | Method | K | Perm | Conc | Audit / note |
 | --- | --- | --- | --- | --- |
-| `settings.list` | R | M Sr A view (S ⛔ AMB-07) | — | Definitions + value in force + history |
-| `settings.get` | R | same | — | Value in force on a date |
+| `settings.list` | R | M Sr A view (S ⛔ AMB-07). FS-27a: PERM-112, so Admin only until a read-only id exists (PLAN §15 item 14) | — | Definitions + value in force. FS-27a: `GET /api/v1/settings`, each item `{key, value_type, group, in_force}`; `in_force` is null when no approved value exists (never a default) |
+| `settings.get` | R | same | — | Value in force and version history. FS-27a: `GET /api/v1/settings/:key` adds `history` (newest first); an unregistered key is `NOT_FOUND` |
 | `settings.set` | W | PERM-112; per setting "Who" (CFG-082: S or M) | sup | `SETTING.CHANGED` (old/new/effective_from); reason for A2; validation per CONFIGURATION R7 (whole bundle); `CONFIG_MISSING` consumers unaffected until set |
 | `settings.bundle.get` | R | internal (services) | — | Returns the bundle version in force for a date |
-| `lookups.list` / `get` | R | all roles (non-sensitive lists) | — | none |
+| `lookups.list` / `get` | R | all roles (non-sensitive lists). FS-27a: PERM-061, so Manager, Senior and Admin for now (PLAN §15 item 14) | — | none. FS-27a: `GET /api/v1/lookups` (categories with counts), `GET /api/v1/lookups/:group?active_only=` |
 | `lookups.create` / `update` / `deactivate` / `reactivate` | W | PERM-112 | rv | `LOOKUP.*`; system items refuse rename/disable (FX-027) |
-| `holidays.list` | R | all | — | none |
+| `holidays.list` | R | all. FS-27a: PERM-061, as lookups | — | none. FS-27a: `GET /api/v1/holidays?from&to&active_only` |
 | `holidays.create` / `update` / `deactivate` | W | PERM-112 | rv | `HOLIDAY.*` |
 
 ### 8.4 Master data
@@ -516,13 +516,13 @@ Conventions: **K** = kind (R/W/J/F). **Conc** = `rv` (row_version), `sup` (super
 
 ## 12. REST mapping of the authentication methods (FS-14, `/api/v1/auth`)
 
-The envelope (section 2) and the error codes (section 4) are unchanged. Every body is JSON. The session token is carried only in a cookie and never appears in a body, a log or an error. Unknown body fields give `VALIDATION` (the problem names the field, never a value). `capabilities`, `scope`, `flags` and `settings_public` are left out until FS-18.
+The envelope (section 2) and the error codes (section 4) are unchanged. Every body is JSON. The session token is carried only in a cookie and never appears in a body, a log or an error. Unknown body fields give `VALIDATION` (the problem names the field, never a value). `settings_public` is still left out. FS-27a (additive, no field removed or renamed): sign-in and `auth.me` also return `capabilities` (`[{perm, scope}]`: the PERM ids the user may do now with the scope kind `all`, `brand`, `stores` or `own`; a denied id is absent; computed on every call from the matrix over the own role plus active delegated roles, so it equals what the guard enforces, with one exception: while `must_change_password` is true the session guard refuses every PERM route, although the list stays full), `scope` (the widest scope kind in the list, or null), `flags` (`{execom_officer}`, the caller's own FLAG-001 only) and `acting_as` (`{delegation_id, role, delegator, until}`, present only while a delegation is in force).
 
 | Route | Method in section 5 | Needs | Body in | `data` out | Errors |
 | --- | --- | --- | --- | --- | --- |
-| `POST /api/v1/auth/sign-in` | `auth.signIn` | CSRF header; no session (PUBLIC) | `hr_employee_no`, `password` | `{user{user_id, hr_employee_no, short_name, role_code}, must_change_password}`; sets the cookie | `AUTH_FAILED` 401 (unknown ID, wrong password and deactivated user look the same), `AUTH_LOCKED` 429 with `retry_after`, `VALIDATION` 400, `FORBIDDEN` 403 (CSRF) |
+| `POST /api/v1/auth/sign-in` | `auth.signIn` | CSRF header; no session (PUBLIC) | `hr_employee_no`, `password` | `{user{user_id, hr_employee_no, short_name, role_code}, must_change_password, capabilities, scope, flags, acting_as?}` (the last four are the FS-27a additive block); sets the cookie | `AUTH_FAILED` 401 (unknown ID, wrong password and deactivated user look the same), `AUTH_LOCKED` 429 with `retry_after`, `VALIDATION` 400, `FORBIDDEN` 403 (CSRF) |
 | `POST /api/v1/auth/sign-out` | `auth.signOut` | CSRF header, session | none | `{signed_out: true}`; clears the cookie | `AUTH_REQUIRED`, `SESSION_EXPIRED` 401, `FORBIDDEN` 403 (CSRF) |
-| `GET /api/v1/auth/me` | `auth.me` | session | none | same user block | `AUTH_REQUIRED`, `SESSION_EXPIRED` 401 |
+| `GET /api/v1/auth/me` | `auth.me` | session | none | same user block and the FS-27a additive block (`capabilities`, `scope`, `flags`, `acting_as`) | `AUTH_REQUIRED`, `SESSION_EXPIRED` 401 |
 | `POST /api/v1/auth/change-password` | `auth.changePassword` | CSRF header, session | `current_password`, `new_password` | `{changed: true, must_change_password: false}`; other sessions of the user end | `AUTH_FAILED` 401 (wrong current password, counted like a wrong sign-in), `AUTH_LOCKED` 429, `VALIDATION` 400 (rule FX-002), `FORBIDDEN` 403 (CSRF) |
 | `POST /api/v1/auth/password-reset/request` | `auth.requestReset` | CSRF header; no session (PUBLIC, FS-17) | `identifier` | `{}` for every well-formed body: known, unknown, invalid, deactivated and address-less identifiers and a 4th request in an hour look the same | `VALIDATION` 400 (body shape only), `AUTH_LOCKED` 429 with `retry_after` (address limit), `FORBIDDEN` 403 (CSRF) |
 | `POST /api/v1/auth/password-reset/complete` | `auth.completeReset` | CSRF header; no session (PUBLIC, FS-17) | `token`, `new_password` | `{}`; sets no cookie | `VALIDATION` 400 (`token` with `INVALID_OR_EXPIRED` for an unknown, used, expired or malformed token, always the same; `new_password` with the FX-002 codes, and the token stays usable), `AUTH_LOCKED` 429 with `retry_after` (address limit), `FORBIDDEN` 403 (CSRF) |

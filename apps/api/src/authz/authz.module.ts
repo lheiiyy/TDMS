@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../database/database.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
+import { CapabilitiesRepository } from './capabilities.repository.js';
+import { CapabilitiesService } from './capabilities.service.js';
 import { DelegatedRolesRegistry } from './delegated-roles.js';
 import { ExecomFlagService } from './execom-flag.service.js';
 import { MatrixAdminController } from './matrix-admin.controller.js';
@@ -23,7 +25,9 @@ import { PermissionsRepository } from './permissions.repository.js';
     MatrixAdminRepository,
     MatrixAdminService,
     ExecomFlagService,
+    CapabilitiesRepository,
+    CapabilitiesService,
   ],
-  exports: [PermissionService, DelegatedRolesRegistry, ExecomFlagService],
+  exports: [PermissionService, DelegatedRolesRegistry, ExecomFlagService, CapabilitiesService],
 })
 export class AuthzModule {}

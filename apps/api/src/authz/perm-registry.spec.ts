@@ -204,6 +204,21 @@ describe('PERM registry (FS-18 request item 3)', () => {
         'PUT /api/v1/admin/users/:id/execom-flag perm PERM-117',
       ].sort(),
     );
+    // FS-27a (plan L1, option A): the read routes, each on an existing PERM id; read methods only.
+    const fs27a = routes.filter((r) =>
+      /\/api\/v1\/(settings|lookups|holidays|admin\/users(\/:id)?$)/.test(r.key),
+    );
+    expect(fs27a.map((r) => `${r.key} ${r.meta?.kind} ${r.meta?.perm}`).sort()).toEqual(
+      [
+        'GET /api/v1/admin/users perm PERM-110',
+        'GET /api/v1/admin/users/:id perm PERM-110',
+        'GET /api/v1/settings perm PERM-112',
+        'GET /api/v1/settings/:key perm PERM-112',
+        'GET /api/v1/lookups perm PERM-061',
+        'GET /api/v1/lookups/:group perm PERM-061',
+        'GET /api/v1/holidays perm PERM-061',
+      ].sort(),
+    );
     await moduleRef.close();
   });
 

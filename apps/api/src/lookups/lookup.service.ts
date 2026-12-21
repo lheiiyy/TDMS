@@ -64,6 +64,11 @@ export class LookupService {
     private readonly ids: IdService,
   ) {}
 
+  /** The categories with their item counts (read only). */
+  async categories(): Promise<{ category: string; items: number }[]> {
+    return this.uow.run((tx) => this.repo.categories(tx));
+  }
+
   /** Items of a category by sort order; inactive items only when `activeOnly` is false. */
   async list(category: string, activeOnly = true): Promise<LookupRow[]> {
     if (!text(category)) throw errors.validation([field('category', 'Required.')]);

@@ -48,6 +48,11 @@ export class SettingRegistry {
   get(key: string): SettingDefinition | undefined {
     return this.byKey.get(key);
   }
+
+  /** Every registered definition, sorted by key (FS-27a read route). */
+  all(): SettingDefinition[] {
+    return [...this.byKey.values()].sort((a, b) => a.key.localeCompare(b.key));
+  }
 }
 
 /**
