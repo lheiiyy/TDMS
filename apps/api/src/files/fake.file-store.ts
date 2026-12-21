@@ -1,4 +1,4 @@
-import { assertStorageKey, FileStore } from './file-store.port.js';
+import { assertStorageKey, FileStore, type KeyPrefix } from './file-store.port.js';
 
 /** FILE_STORE_PROVIDER=fake: keeps the objects in memory. For tests and local runs only. */
 export class FakeFileStore extends FileStore {
@@ -31,7 +31,7 @@ export class FakeFileStore extends FileStore {
       this.objects.delete(key);
     });
   }
-  list(): Promise<string[]> {
-    return Promise.resolve([...this.objects.keys()].sort());
+  list(prefix: KeyPrefix = 'files/'): Promise<string[]> {
+    return Promise.resolve([...this.objects.keys()].filter((k) => k.startsWith(prefix)).sort());
   }
 }

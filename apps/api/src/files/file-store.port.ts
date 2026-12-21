@@ -3,14 +3,24 @@ import { errors } from '@tdms/shared';
 /** The private storage key of one file: `files/` and the stable file id (DATA-MODEL files.drive_file_id). */
 export const STORAGE_KEY_PATTERN = /^files\/FIL-[0-9]{6}$/;
 
+/**
+ * FS-26 (plan L3): the second fixed key form, for database backups: `backups/BKP-yyyymmddThhmmssZ-<trigger>` plus
+ * `.data.gz` or `.manifest.json`. The key is made from the clock and the trigger only (backupKey in packages/shared).
+ */
+export const BACKUP_KEY_PATTERN =
+  /^backups\/BKP-[0-9]{8}T[0-9]{6}Z-(?:nightly|on_demand)\.(?:data\.gz|manifest\.json)$/;
+
+/** The key prefixes a store lists: uploaded files, or backups. */
+export type KeyPrefix = 'files/' | 'backups/';
+
 /** The key of a file id. The key is made from the id only, never from a client name or path. */
 export function storageKeyOf(fileId: string): string {
   return `files/${fileId}`;
 }
 
-/** Refuses any key that is not `files/FIL-nnnnnn` (so a traversal key such as `../x` never reaches a store). */
+/** Refuses any key that is not `files/FIL-nnnnnn` or a backup key (so a traversal key such as `../x` never reaches a store). */
 export function assertStorageKey(key: string): void {
-  if (typeof key !== 'string' || !STORAGE_KEY_PATTERN.test(key))
+  if (typeof key !== 'string' || !(STORAGE_KEY_PATTERN.test(key) || BACKUP_KEY_PATTERN.test(key)))
     throw new Error('Invalid storage key.');
 }
 
@@ -34,8 +44,11 @@ export abstract class FileStore {
   abstract exists(key: string): Promise<boolean>;
   /** Removes the object; a missing key is not an error. */
   abstract remove(key: string): Promise<void>;
-  /** Every stored key (for the read-only orphan report). */
-  abstract list(): Promise<string[]>;
+  /**
+   * Every stored key with the prefix, sorted: `files/` by default (the read-only orphan report lists only these),
+   * or `backups/` (FS-26).
+   */
+  abstract list(prefix?: KeyPrefix): Promise<string[]>;
 }
 
 /** FILE_STORE_PROVIDER=off (the default): every call is refused; nothing is stored. */

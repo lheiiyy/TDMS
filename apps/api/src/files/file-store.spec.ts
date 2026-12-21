@@ -61,6 +61,33 @@ describe.each(stores)('FileStore %s', (_name, make) => {
     expect(await s.list()).toEqual([K2]);
   });
 
+  it('FS-26: stores the backup key form, lists it only under backups/, and keeps the files/ list unchanged', async () => {
+    const s = make();
+    const D = 'backups/BKP-20261221T010203Z-nightly.data.gz';
+    const M = 'backups/BKP-20261221T010203Z-nightly.manifest.json';
+    await s.put(K1, bytes(1));
+    await s.put(M, bytes(7));
+    await s.put(D, bytes(8, 9));
+    expect(await s.list('backups/')).toEqual([D, M]);
+    const files = await s.list();
+    expect(files).toContain(K1);
+    expect(files.every((k) => k.startsWith('files/'))).toBe(true);
+    expect(Array.from((await s.get(D))!)).toEqual([8, 9]);
+    await expect(s.put(D, bytes(1))).rejects.toThrow('already exists');
+    await s.remove(D);
+    expect(await s.exists(D)).toBe(false);
+    expect(await s.list('backups/')).toEqual([M]);
+  });
+
+  it.each([
+    'backups/../x',
+    'backups/BKP-20261221T010203Z-weekly.data.gz',
+    'backups/BKP-20261221T010203Z-nightly.sql',
+    'backups/x/BKP-20261221T010203Z-nightly.data.gz',
+  ])('refuses the backup-like key %j', async (key) => {
+    await expect(make().put(key, bytes(1))).rejects.toThrow('Invalid storage key');
+  });
+
   it.each([
     '../x',
     'files/../x',

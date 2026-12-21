@@ -1,4 +1,4 @@
-import { assertStorageKey, FileStore } from './file-store.port.js';
+import { assertStorageKey, FileStore, type KeyPrefix } from './file-store.port.js';
 
 /**
  * The smallest client an object store needs to offer (FS-25). A production client is written against this
@@ -44,7 +44,7 @@ export class ObjectFileStore extends FileStore {
       return this.client.delete(key);
     });
   }
-  async list(): Promise<string[]> {
-    return (await this.client.listKeys('files/')).sort();
+  async list(prefix: KeyPrefix = 'files/'): Promise<string[]> {
+    return (await this.client.listKeys(prefix)).sort();
   }
 }
