@@ -7,6 +7,9 @@ import { AdminEditRegistry } from './admin-edit.registry.js';
 import { AdminEditService } from './admin-edit.service.js';
 import { ClosedMonthPort, NoMonthClosed } from './closed-month.port.js';
 import { ExecomFlagController } from './execom-flag.controller.js';
+import { UsersReadController } from './users-read.controller.js';
+import { UsersReadRepository } from './users-read.repository.js';
+import { UsersReadService } from './users-read.service.js';
 
 /**
  * Admin correction (FS-23, PERM-114). The registry is exported: each owning slice registers its entity. The
@@ -15,10 +18,12 @@ import { ExecomFlagController } from './execom-flag.controller.js';
  */
 @Module({
   imports: [DatabaseModule, SettingsModule, AuthzModule],
-  controllers: [AdminEditController, ExecomFlagController],
+  controllers: [AdminEditController, ExecomFlagController, UsersReadController],
   providers: [
     AdminEditRegistry,
     AdminEditService,
+    UsersReadRepository,
+    UsersReadService,
     { provide: ClosedMonthPort, useClass: NoMonthClosed },
   ],
   exports: [AdminEditRegistry, ClosedMonthPort],
