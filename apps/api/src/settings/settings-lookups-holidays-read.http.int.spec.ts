@@ -120,8 +120,10 @@ describe('settings, lookups and holidays reads (integration, real PostgreSQL)', 
     expect(one.body.data.history).toHaveLength(1);
     expect(one.body.data.history[0].id).toBe(row.in_force.id);
     // a registered key with no approved value reads as "not set", never a default
-    const unset = list.body.data.find((s: { in_force: unknown }) => s.in_force === null);
-    if (unset) expect(unset.in_force).toBeNull();
+    // CFG-105 is registered but this test seeds no value for it
+    const unset = list.body.data.find((s: { key: string }) => s.key === 'CFG-105');
+    expect(unset).toBeDefined();
+    expect(unset.in_force).toBeNull();
     expect((await call('GET', '/api/v1/settings/CFG-999', { cookie: c })).status).toBe(404);
   });
 

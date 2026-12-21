@@ -146,10 +146,11 @@ describe('admin users reads (integration, real PostgreSQL)', () => {
   });
 
   it('a read writes no audit row', async () => {
+    const cookie = await as('admin');
     const before = await db.prisma.$queryRaw<
       { n: number }[]
     >`select count(*)::int as n from audit_log`;
-    await call('GET', '/api/v1/admin/users', { cookie: await as('admin') });
+    await call('GET', '/api/v1/admin/users', { cookie });
     const after = await db.prisma.$queryRaw<
       { n: number }[]
     >`select count(*)::int as n from audit_log`;
@@ -157,7 +158,7 @@ describe('admin users reads (integration, real PostgreSQL)', () => {
     const rows = await db.prisma.$queryRaw<
       { n: number }[]
     >`select count(*)::int as n from audit_log where action like 'USER.%' or action like 'ADMIN.%'`;
-    expect(after[0]!.n - before[0]!.n).toBeLessThanOrEqual(1);
+    expect(after[0]!.n - before[0]!.n).toBe(0);
     expect(rows[0]!.n).toBe(0);
   });
 });
