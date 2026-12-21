@@ -182,6 +182,17 @@ describe('PERM registry (FS-18 request item 3)', () => {
         'POST /api/v1/files PERM-130',
       ].sort(),
     );
+    // FS-26 (plan L1, option A): the backup and integrity routes are exactly three PERM-114 routes; no restore route.
+    const backup = routes.filter((r) =>
+      /\/api\/v1\/admin\/(backups|integrity|maintenance)/.test(r.key),
+    );
+    expect(backup.map((r) => `${r.key} ${r.meta?.perm}`).sort()).toEqual(
+      [
+        'GET /api/v1/admin/backups PERM-114',
+        'POST /api/v1/admin/backups PERM-114',
+        'POST /api/v1/admin/integrity PERM-114',
+      ].sort(),
+    );
     await moduleRef.close();
   });
 

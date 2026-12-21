@@ -153,3 +153,31 @@ describe('IntegrityService (FS-26 request item 4)', () => {
     );
   });
 });
+
+describe('IntegrityService audit in the same transaction (FS-26 request item 6)', () => {
+  it('a failing audit write rolls the whole run back: no INTEGRITY.RUN row, counters unchanged', async () => {
+    const store = new FakeFileStore();
+    const kit = backupKit(db, store);
+    const failing = Object.create(kit.audit) as typeof kit.audit;
+    failing.write = () => Promise.reject(new Error('forced'));
+    const svc = new IntegrityService(
+      kit.uow,
+      new IntegrityRepository(),
+      store,
+      kit.clock,
+      failing,
+      kit.ids,
+    );
+    const runs = (
+      await q<{ n: bigint }>(`select count(*) as n from audit_log where action = 'INTEGRITY.RUN'`)
+    )[0]!.n;
+    const counters = await q(`select * from id_counters order by 1, 2`);
+    await expect(svc.run(null)).rejects.toThrow('forced');
+    expect(
+      (
+        await q<{ n: bigint }>(`select count(*) as n from audit_log where action = 'INTEGRITY.RUN'`)
+      )[0]!.n,
+    ).toBe(runs);
+    expect(await q(`select * from id_counters order by 1, 2`)).toEqual(counters);
+  });
+});
