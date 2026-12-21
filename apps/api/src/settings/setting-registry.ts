@@ -102,6 +102,15 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
     defaultValue: '10',
     rule: settingsRules.positiveIntegerRule,
   },
+  // FS-20: the longest delegation in calendar days (CONFIGURATION CFG-105; Leo's decision CD-24, 2026-12-21: 30).
+  // The default is seed data only; a missing row gives CONFIG_MISSING and a delegation request fails closed.
+  {
+    key: 'CFG-105',
+    valueType: 'integer',
+    group: 'delegations',
+    defaultValue: '30',
+    rule: settingsRules.positiveIntegerRule,
+  },
 ];
 
 /** The groups declared "must total 100": empty until Leo approves the list (FS-10 decision 1). */

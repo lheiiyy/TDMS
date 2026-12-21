@@ -5,6 +5,7 @@ import { AuditWriter } from '../database/audit.writer.js';
 import { IdService } from '../database/id.service.js';
 import { UnitOfWork } from '../database/unit-of-work.js';
 import { Clock } from '../settings/clock.port.js';
+import { DelegatedRolesRegistry } from './delegated-roles.js';
 import { PermissionsRepository } from './permissions.repository.js';
 
 /**
@@ -20,6 +21,7 @@ export class PermissionService {
     private readonly audit: AuditWriter,
     private readonly ids: IdService,
     private readonly clock: Clock,
+    private readonly delegated: DelegatedRolesRegistry,
   ) {}
 
   /** The verdict for a role, without any audit row (used by the matrix tests and by `authorize`). */
@@ -29,9 +31,28 @@ export class PermissionService {
     return permissionRules.decide(rows, roleCode, perm, this.clock.now());
   }
 
+  /**
+   * The verdict for a user: the own role plus every role held by an active delegation (DL-04). Any one role that
+   * allows the PERM id grants it, with the widest scope (all, brand, stores, own). Recomputed on every call (DL-05).
+   */
+  async checkUser(
+    userId: string,
+    ownRole: string,
+    perm: string,
+  ): Promise<permissionRules.PermissionVerdict> {
+    let best = await this.check(ownRole, perm);
+    for (const role of await this.delegated.rolesOf(userId)) {
+      if (role === ownRole) continue;
+      const v = await this.check(role, perm);
+      if (v.allowed && (!best.allowed || SCOPE_WIDTH[v.scopeKind] > SCOPE_WIDTH[best.scopeKind]))
+        best = v;
+    }
+    return best;
+  }
+
   /** Returns the allowed scope kind, or audits the attempt and throws FORBIDDEN. */
   async authorize(session: CurrentSession, perm: string): Promise<permissionRules.StoredScopeKind> {
-    const verdict = await this.check(session.user.roleCode, perm);
+    const verdict = await this.checkUser(session.user.userId, session.user.roleCode, perm);
     if (verdict.allowed) return verdict.scopeKind;
     await this.uow.run(async (tx) => {
       await this.audit.write(tx, {
@@ -47,3 +68,10 @@ export class PermissionService {
     throw errors.forbidden('You do not have permission to do this.');
   }
 }
+
+const SCOPE_WIDTH: Record<permissionRules.StoredScopeKind, number> = {
+  own: 1,
+  stores: 2,
+  brand: 3,
+  all: 4,
+};

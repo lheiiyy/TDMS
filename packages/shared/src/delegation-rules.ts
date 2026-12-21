@@ -30,13 +30,7 @@ export type StoredStatus = (typeof STORED_STATUSES)[number];
 /** The decision recorded in `approval_requests` (read, never copied here). */
 export type Decision = 'pending' | 'approved' | 'rejected' | 'withdrawn';
 export type DerivedState =
-  | 'pending'
-  | 'rejected'
-  | 'withdrawn'
-  | 'cancelled'
-  | 'scheduled'
-  | 'active'
-  | 'ended';
+  'pending' | 'rejected' | 'withdrawn' | 'cancelled' | 'scheduled' | 'active' | 'ended';
 
 export const isDelegationId = (s: unknown): s is string =>
   typeof s === 'string' && DELEGATION_ID_PATTERN.test(s);
@@ -139,8 +133,7 @@ export type RefusalReason =
   | 'OVERLAP';
 
 export type RequestVerdict =
-  | { allowed: true; roleCode: string }
-  | { allowed: false; reason: RefusalReason };
+  { allowed: true; roleCode: string } | { allowed: false; reason: RefusalReason };
 
 /** A delegation counts for the overlap rule while it is not cancelled and its request is pending or approved. */
 export function countsForOverlap(d: OtherDelegation): boolean {

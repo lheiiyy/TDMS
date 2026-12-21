@@ -28,4 +28,14 @@ describe('CFG-001 to CFG-003 registration (FS-14)', () => {
     expect(def.rule!('0')).toHaveLength(1);
     expect(def.rule!('2.5')).toHaveLength(1);
   });
+
+  it('CFG-105 has the CD-24 value 30 (Leo, 2026-12-21) and the whole-number rule', () => {
+    const def = registry.get('CFG-105')!;
+    expect(def.valueType).toBe('integer');
+    expect(def.group).toBe('delegations');
+    expect(def.defaultValue).toBe('30');
+    expect(def.rule!('1')).toEqual([]);
+    expect(def.rule!('0')).toHaveLength(1);
+    expect(def.rule!('2.5')).toHaveLength(1);
+  });
 });

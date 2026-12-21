@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { approvalRules, errors } from '@tdms/shared';
+import { approvalRules, delegationRules, errors } from '@tdms/shared';
+import { DelegatedRolesRegistry } from '../authz/delegated-roles.js';
 import { PermissionService } from '../authz/permission.service.js';
 import { AuditWriter } from '../database/audit.writer.js';
 import { HistoryWriter } from '../database/history.writer.js';
@@ -46,6 +47,7 @@ export class ApprovalsService {
     private readonly history: HistoryWriter,
     private readonly ids: IdService,
     private readonly clock: Clock,
+    private readonly delegated: DelegatedRolesRegistry,
   ) {}
 
   /** Raises a pending request. Joins the caller's transaction when there is one (`UnitOfWork.run` nests). */
@@ -141,7 +143,11 @@ export class ApprovalsService {
         requestedBy: row.requested_by,
         requesterRole: row.requester_role,
         approverId: by.userId,
-        approverRoles: [{ code: by.roleCode, delegated: false }],
+        // Own role first, then roles held by an active delegation, marked: such a role never decides (DL-02, FS-20).
+        approverRoles: delegationRules.effectiveRoles(
+          by.roleCode,
+          await this.delegated.rolesOf(by.userId),
+        ),
         endorser,
       });
       if (!verdict.allowed) {
