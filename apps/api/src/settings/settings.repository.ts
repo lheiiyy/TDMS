@@ -30,6 +30,15 @@ export class SettingsRepository {
     return rows[0] ?? null;
   }
 
+  /** Every version of a key, newest first (FS-27a read route: the version history). */
+  async historyOf(tx: Transaction, key: string): Promise<SettingRow[]> {
+    assertTransaction(tx, 'SettingsRepository.historyOf');
+    return tx.$queryRawUnsafe<SettingRow[]>(
+      `select ${COLUMNS} from settings where setting_key = $1 order by effective_from desc, id desc`,
+      key,
+    );
+  }
+
   /** The version in force on a date: the latest with effective_from on or before it. */
   async effectiveOn(tx: Transaction, key: string, date: string): Promise<SettingRow | null> {
     assertTransaction(tx, 'SettingsRepository.effectiveOn');

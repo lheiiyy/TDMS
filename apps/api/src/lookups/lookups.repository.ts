@@ -51,6 +51,14 @@ export class LookupsRepository extends BaseRepository {
     return rows[0] ?? null;
   }
 
+  /** The categories with their item counts (FS-27a read route). */
+  async categories(tx: Transaction): Promise<{ category: string; items: number }[]> {
+    assertTransaction(tx, 'LookupsRepository.categories');
+    return tx.$queryRawUnsafe<{ category: string; items: number }[]>(
+      `select category, count(*)::int as items from lookups group by category order by category`,
+    );
+  }
+
   async listByCategory(
     tx: Transaction,
     category: string,
