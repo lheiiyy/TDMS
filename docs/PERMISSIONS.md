@@ -67,7 +67,7 @@ The SH and AM columns below are **provisional** (Handover text only; module list
 | DL-04 | While Active, the delegate's **effective roles = own role + delegator's role**; scope = union. The delegate keeps own access. | D015 |
 | DL-05 | **Acting-as behaviour:** the UI shows an "Acting as …" banner; effective roles are recomputed **on every request** (no cached grants) so ending takes effect immediately. | Roles spec §6 |
 | DL-06 | **Audit while acting-as:** the actor is the delegate (own user id and Employee ID, never the delegator's), plus `acting_as_role` and `delegation_id` on the row (†). | §7.4, †  |
-| DL-07 | Not re-delegable; FLAG-001 is not delegated. Both recommended, **not approved** (W18 and INFERRED); implemented as deny. | AMB-14 |
+| DL-07 | Not re-delegable; FLAG-001 is not delegated. **Decided (Leo, AMB-14): deny both**; built in FS-20 (the delegated role is always the requester's own role; FLAG-001 is not a role and is never granted by delegation). | AMB-14 |
 | DL-08 | Deactivating either party ends the delegation. | D042 |
 
 ## 6. EXECom access (FLAG-001)
@@ -171,7 +171,7 @@ One shared authorization service (not per-module copies) must provide:
 | AMB-11 | SH/AM visible modules and the undefined "acknowledge" action | Defer to v2 | none in v1 |
 | AMB-12 | May the submitter of a trainee import also verify it | No (segregation) — not in the Handover | Import slice |
 | AMB-13 | LMS: who may ask a question | Any signed-in TDD user | LMS slice |
-| AMB-14 | Delegation: re-delegation and delegating FLAG-001 | Deny both | Delegation slice |
+| AMB-14 | Delegation: re-delegation and delegating FLAG-001 | **Decided by Leo: deny both.** Built in FS-20 | Delegation slice |
 | AMB-15 | Who may request a deactivation (Admin approves, E-03) | S M Sr request; A approves | Deactivation workflow (1E) |
 | AMB-16 | Admin corrections inside a closed month (D021 vs D007) | **Decided by Leo (2026-12-17/18):** allowed only with a written reason, recorded in the next open month (RULE-145); the closed month's stored results stay unchanged. The reason rule and the guard are built in FS-23 (`admin.edit`); the month-close slice supplies the closed-month answer | FS-23 (rule); month-close slice (guard) |
 

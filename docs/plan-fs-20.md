@@ -94,4 +94,11 @@ Files in scope: apps/api/src/delegations/, apps/api/src/approvals/, apps/api/src
 
 Readiness: ready to build once Leo answers L1 to L6; the recommended options (all A) need no schema change beyond ENT-029, no PERM id and no matrix change. Reply `APPROVED` to take the recommended options, or `REVISE:` with your choice.
 
-AWAITING APPROVAL
+APPROVED by lheiiyy on 2026-12-21 (L1 to L6, recommended option A on every point).
+
+## Status
+
+- Built in the planned order: T1 `FS-20 T1` (rules), T2 (migration 0020), T3 to T5 in one commit (service, hook, effective roles, routes; they share files), T6 docs.
+- Decisions: L1 to L6 as recommended; CD-24 (30 days) and AMB-14 decided.
+- Deviations: (1) T3 to T5 are one commit. (2) Three spec files outside the scope line were edited because they list registered settings or raise DELEGATION requests: `apps/api/src/settings/setting-registry.auth.spec.ts`, `apps/api/src/working-days/working-day.service.spec.ts`, `apps/api/src/approvals/approvals.int.spec.ts`. (3) `apps/api/src/approvals/approvals.repository.ts` got a one-line fix (the inbox query bound an unused value for a role with no approval right, giving a 500 once such a role could reach the route). (4) `apps/api/prisma/` needed no change (no models are kept there).
+- Tests: `npm ci`, lint, typecheck, `npm test`, `npm run test:db`, `npm run check:deps`, `npm run lint:layers`, `npm ls --all` all exit 0 locally; no file mode 100755 added.

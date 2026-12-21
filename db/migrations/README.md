@@ -99,3 +99,5 @@ The URL is read from `DATABASE_URL` only (see `.env.example`) and is never print
 - The `down` drops both tables; the counter rows stay.
 
 FS-19 T2 (schema OK: Leo, ISS-P2-09, 2026-12-18) creates `approval_requests` (ENT-114, MUT): kinds DELEGATION, EMPLOYEE_DEACTIVATION and CAPAR_CLOSURE; statuses pending, approved, rejected and withdrawn; `decided_by` and `decided_at` together with a decided status; a reason for rejected and withdrawn; one pending request per kind and subject. The `down` drops the table; the `APR` counter row stays.
+
+FS-20 T2 (schema OK: Leo, issue #187, 2026-12-21) creates `delegations` (ENT-029, MUT): `DLG-nnnn` ids, delegator and delegate keys to `users` (never equal), `role_code` limited to supervisor, manager or senior, `start_date` and `end_date` (end not before start), a non-blank `reason`, and a `status` of `requested` or `cancelled` only (the decision lives in `approval_requests`, the rest is derived from the dates). The `down` drops the table; the `DLG` counter row stays.
