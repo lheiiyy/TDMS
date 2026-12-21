@@ -27,6 +27,13 @@ export const test = base.extend<{ shellSession: undefined }>({
                 role_code: 'ADMIN',
               },
               must_change_password: false,
+              // The Admin capability list (PERM-110, 112, 113, 118, 061), so the shell shows every Admin item.
+              capabilities: ['PERM-110', 'PERM-112', 'PERM-113', 'PERM-118', 'PERM-061'].map(
+                (perm) => ({
+                  perm,
+                  scope: 'all',
+                }),
+              ),
             },
             meta: {},
           }),

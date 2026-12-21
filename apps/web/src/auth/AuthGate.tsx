@@ -63,7 +63,11 @@ export function AuthGate({ path, startingDelayMs }: { path: string; startingDela
       );
     case 'signed-in':
       return (
-        <Shell path={path} account={{ shortName: state.user.short_name, onSignOut: signOut }} />
+        <Shell
+          path={path}
+          account={{ shortName: state.user.short_name, onSignOut: signOut }}
+          access={state.access}
+        />
       );
   }
 }

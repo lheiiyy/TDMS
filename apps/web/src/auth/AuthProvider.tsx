@@ -8,7 +8,7 @@ import { authApi, browserTimers, type ApiError } from './client';
 import { AuthContext, type AuthApi, type ChangePasswordOutcome } from './useAuth';
 import { isSignedOutError, messageForError, SESSION_ENDED, validationMessages } from './errors';
 import { fieldErrorsFromApi, hasErrors } from './fieldErrors';
-import { INITIAL_SESSION, sessionReducer } from './session';
+import { accessPart, INITIAL_SESSION, sessionReducer } from './session';
 import { checkSessionAtStart, signOutOutcome } from './startup';
 
 function wait(ms: number): Promise<void> {
@@ -49,6 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         type: 'session',
         user: result.data.user,
         mustChange: result.data.must_change_password,
+        ...accessPart(result.data),
       });
       return undefined;
     }

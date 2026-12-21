@@ -191,8 +191,8 @@ test.describe('sidebar and rail at 768 px (FS-15-EXACT2)', () => {
     await page.goto('/#/dashboard');
     await nav(page, 'sidebar').locator('button[data-nav-toggle="sidebar"]').click();
     const links = nav(page, 'rail').locator('#rail-items a');
-    await expect(links).toHaveCount(18);
-    for (let i = 0; i < 18; i += 1) {
+    await expect(links).toHaveCount(23);
+    for (let i = 0; i < 23; i += 1) {
       const name = await links.nth(i).getAttribute('aria-label');
       expect(name, `link ${i}`).toBeTruthy();
       await expect(links.nth(i)).toHaveAttribute('title', name!);
@@ -213,7 +213,7 @@ test.describe('More sheet at 360 px', () => {
     await expect(sheet).toBeVisible();
     await expect(more).toHaveAttribute('aria-expanded', 'true');
     expect(await sheet.evaluate((node) => node.contains(document.activeElement))).toBe(true);
-    await expect(sheet.locator('a')).toHaveCount(18);
+    await expect(sheet.locator('a')).toHaveCount(23);
 
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
@@ -240,8 +240,8 @@ test.describe('More sheet at 360 px', () => {
     const sheet = page.getByRole('dialog', { name: 'All modules' });
     await expect(sheet).toBeVisible();
     const targets = sheet.locator('a, button');
-    await expect(targets).toHaveCount(19);
-    for (let i = 0; i < 19; i += 1) {
+    await expect(targets).toHaveCount(24);
+    for (let i = 0; i < 24; i += 1) {
       const target = targets.nth(i);
       await target.scrollIntoViewIfNeeded();
       const box = await target.boundingBox();

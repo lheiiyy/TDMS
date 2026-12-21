@@ -64,3 +64,42 @@ describe('Shell', () => {
     }
   });
 });
+
+describe('Shell with capabilities (FS-27b)', () => {
+  const access = (...perms: string[]) => ({
+    capabilities: perms.map((perm) => ({ perm, scope: 'all' as const })),
+  });
+
+  it('lists an Admin item only when the capability list holds its PERM id', () => {
+    const admin = renderToString(<Shell path="#/capar" access={access('PERM-113')} />);
+    expect(admin).toContain('Audit log');
+    const none = renderToString(<Shell path="#/capar" access={access()} />);
+    expect(none).not.toContain('Audit log');
+    expect(none).not.toContain('Permission matrix');
+  });
+
+  it('shows the permission-denied state for a hash path the list does not allow', () => {
+    const html = renderToString(<Shell path="#/settings" access={access('PERM-061')} />);
+    expect(html).toContain('You do not have access to this screen.');
+    expect(html).not.toContain('This module is not built yet.');
+  });
+
+  it('shows the acting-as banner on the screen while the API reports a delegation', () => {
+    const html = renderToString(
+      <Shell
+        path="#/capar"
+        access={{
+          capabilities: [],
+          actingAs: {
+            delegation_id: 'DLG-0001',
+            role: 'senior',
+            delegator: { user_id: 'USR-0002', short_name: 'Ana' },
+            until: '2026-12-30',
+          },
+        }}
+      />,
+    );
+    expect(html.replace(/<!-- -->/g, '')).toContain('Acting as Senior');
+    expect(renderToString(<Shell path="#/capar" access={access()} />)).not.toContain('Acting as');
+  });
+});

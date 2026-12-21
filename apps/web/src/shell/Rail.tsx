@@ -1,6 +1,6 @@
 import { Icon } from './icons';
 import { NavLink } from './NavLink';
-import { NAV_GROUPS, type NavItem } from './nav';
+import { NAV_GROUPS, type NavGroup, type NavItem } from './nav';
 
 /**
  * The collapsed state of the navigation from 760 px: an icon rail. FS-15-EXACT2: the rail is shown
@@ -9,7 +9,15 @@ import { NAV_GROUPS, type NavItem } from './nav';
  * the toggle has the prototype's menu-button look (lime icon), and a separator line sits between
  * the groups.
  */
-export function Rail({ active, onExpand }: { active: NavItem; onExpand: () => void }) {
+export function Rail({
+  active,
+  onExpand,
+  groups = NAV_GROUPS,
+}: {
+  active: NavItem;
+  onExpand: () => void;
+  groups?: readonly NavGroup[];
+}) {
   return (
     <nav
       aria-label="Main navigation"
@@ -28,7 +36,7 @@ export function Rail({ active, onExpand }: { active: NavItem; onExpand: () => vo
         <Icon name="menu" className="size-6" />
       </button>
       <ul id="rail-items" className="flex flex-col gap-0.5">
-        {NAV_GROUPS.map((group, index) => [
+        {groups.map((group, index) => [
           index > 0 ? (
             <li
               key={`${group.id}-separator`}

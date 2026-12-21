@@ -172,9 +172,28 @@ export interface SessionUser {
   readonly role_code: string;
 }
 
+/** One PERM id the user may use now, with the widest scope kind (FS-27a; API-CONTRACT section 12). */
+export interface Capability {
+  readonly perm: string;
+  readonly scope: 'own' | 'stores' | 'brand' | 'all';
+}
+
+/** The delegation in force, as the API states it (FS-27a). The web never decides this itself. */
+export interface ActingAs {
+  readonly delegation_id: string;
+  readonly role: string;
+  readonly delegator: { readonly user_id: string; readonly short_name: string };
+  readonly until: string;
+}
+
 export interface SignInData {
   readonly user: SessionUser;
   readonly must_change_password: boolean;
+  /** FS-27a additive block; absent from an older API reply. */
+  readonly capabilities?: readonly Capability[];
+  readonly scope?: string | null;
+  readonly flags?: { readonly execom_officer?: boolean };
+  readonly acting_as?: ActingAs;
 }
 
 export const authApi = {

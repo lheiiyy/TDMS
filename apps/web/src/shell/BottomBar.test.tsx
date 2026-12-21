@@ -18,7 +18,7 @@ describe('BottomBar', () => {
     expect(html).toMatch(/<button[^>]*aria-expanded="true"/);
     expect(html).toMatch(/role="dialog" aria-modal="true" aria-labelledby="more-sheet-title"/);
     expect(html).toContain('<nav aria-label="All modules">');
-    expect(html.match(/<a href="#\/[^"]+"/g)).toHaveLength(4 + 18);
+    expect(html.match(/<a href="#\/[^"]+"/g)).toHaveLength(4 + 23);
     expect(html).toMatch(/<a href="#\/library" aria-current="page"/);
   });
 });
