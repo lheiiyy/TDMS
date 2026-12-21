@@ -6,6 +6,11 @@
       "version": "3.22.5",
       "reason": "GHSA-7589-6fvf-x4pw (effect <= 3.22.0, ReDoS). prisma 7.10.1 -> @prisma/config 7.10.1 pins effect 3.20.0. The two-week age rule is waived for this one pin by Leo's decision of 2026-11-20. Remove when prisma ships a release whose @prisma/config depends on effect >= 3.22.5.",
       "decision": "D089"
+    },
+    "mysql2": {
+      "version": "3.25.0",
+      "reason": "GHSA-f763-mv98-7rv9 (mysql2 <= 3.24.6, high). prisma 7.10.1 pins mysql2 3.24.4 exactly (dev-only tooling path; the app uses PostgreSQL only). 3.25.0 is the first stable release above the range, published 2026-11-29, over two weeks old. Remove when prisma ships a release whose own mysql2 pin is >= 3.25.0 or drops it.",
+      "decision": "Leo's approval on issue #195 (2026-12-21)"
     }
   },
   "packages": {
