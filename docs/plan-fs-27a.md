@@ -78,4 +78,8 @@ Files in scope: apps/api/src/auth/, apps/api/src/authz/, apps/api/src/admin/, ap
 
 Owner checklist: answer L1 to L3 (or reply `APPROVED` to take every recommended option: L1 A, L2 A, L3 shape as recommended).
 
-AWAITING APPROVAL
+APPROVED by lheiiyy on 2026-12-21 (L1, L2, L3 option A)
+
+## Status
+
+Built T1 to T5 on `claude/fs-27a`. Deviation noted: PERM-061 view cells of Officer and Supervisor are qualified and denied by the matrix, so lookups and holidays reads work for Manager, Senior and Admin only (PLAN section 15 item 14). Tests: see the PR.
