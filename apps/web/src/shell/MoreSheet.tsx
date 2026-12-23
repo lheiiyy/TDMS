@@ -1,7 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { Icon } from './icons';
 import { NavLink } from './NavLink';
-import { NAV_GROUPS, type NavGroup, type NavItem } from './nav';
+import { type NavGroup, type NavItem } from './nav';
 
 /**
  * The full module list on a phone, as a modal sheet. Escape, the close button, the scrim or a
@@ -12,11 +12,11 @@ import { NAV_GROUPS, type NavGroup, type NavItem } from './nav';
 export function MoreSheet({
   active,
   onClose,
-  groups = NAV_GROUPS,
+  groups,
 }: {
   active: NavItem;
   onClose: () => void;
-  groups?: readonly NavGroup[];
+  groups: readonly NavGroup[];
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
 

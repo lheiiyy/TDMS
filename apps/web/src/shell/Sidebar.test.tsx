@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { renderToString } from 'react-dom/server';
-import { findItem } from './nav';
+import { findItem, NAV_GROUPS } from './nav';
 import { Sidebar } from './Sidebar';
 
 describe('Sidebar (FS-15-EXACT2)', () => {
   const html = renderToString(
-    <Sidebar active={findItem('#/dashboard')} onCollapse={() => undefined} />,
+    <Sidebar active={findItem('#/dashboard')} onCollapse={() => undefined} groups={NAV_GROUPS} />,
   );
 
   it('is the full 236 px sidebar from 760 px, with group headings and a text label on every link', () => {

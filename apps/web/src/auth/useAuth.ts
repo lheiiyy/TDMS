@@ -25,6 +25,11 @@ export interface AuthApi {
   readonly signOut: () => Promise<string | undefined>;
   /** From the retry screen (`unreachable`): checks the session again. */
   readonly retry: () => void;
+  /**
+   * Reads `/auth/me` again and replaces the capability list and acting-as block (FS-27b). Called on
+   * window focus and after a 403, so a delegation or role change shows without a reload.
+   */
+  readonly refreshAccess: () => Promise<void>;
   /** Any later API call reports its error here; a 401 returns the person to sign-in. */
   readonly reportError: (error: ApiError) => void;
 }

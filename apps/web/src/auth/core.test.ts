@@ -19,7 +19,7 @@ import {
   validationMessages,
 } from './errors';
 import { passwordHints } from './passwordHint';
-import { INITIAL_SESSION, sessionReducer, type SessionState } from './session';
+import { accessFromReply, INITIAL_SESSION, sessionReducer, type SessionState } from './session';
 import { actionForMe, checkSessionAtStart, signOutOutcome, type MeCall } from './startup';
 import type { ApiResult, RequestOptions, SignInData } from './client';
 
@@ -603,5 +603,77 @@ describe('session access (FS-27b)', () => {
     expect(actionForMe({ ok: true, data: { ...base, capabilities: access.capabilities } })).toEqual(
       { type: 'session', user, mustChange: false, access },
     );
+  });
+
+  it('maps acting_as from the reply into the access block, field by field', () => {
+    const actingAs = {
+      delegation_id: 'DEL-1',
+      role: 'senior',
+      delegator: { user_id: 'USR-9', short_name: 'Ben' },
+      until: '2026-12-30',
+    };
+    expect(accessFromReply({ capabilities: [], acting_as: actingAs })).toEqual({
+      capabilities: [],
+      actingAs,
+    });
+  });
+
+  it('treats acting_as null, missing or malformed as no banner, never as an error', () => {
+    for (const bad of [null, undefined, 'x', 7, [], {}, { role: 'senior' }, { delegator: null }]) {
+      expect(accessFromReply({ capabilities: [], acting_as: bad })).toEqual({ capabilities: [] });
+    }
+  });
+
+  it('gives no access block when capabilities is not an array, and drops malformed entries', () => {
+    for (const bad of [undefined, null, 'PERM-110', 3, {}]) {
+      expect(accessFromReply({ capabilities: bad })).toBeUndefined();
+    }
+    expect(
+      accessFromReply({
+        capabilities: [
+          { perm: 'PERM-110', scope: 'all' },
+          null,
+          'x',
+          { perm: 5, scope: 'all' },
+          {},
+        ],
+      }),
+    ).toEqual({ capabilities: [{ perm: 'PERM-110', scope: 'all' }] });
+  });
+
+  it('clears the access block on sign-out', () => {
+    const signedIn = sessionReducer(INITIAL_SESSION, {
+      type: 'session',
+      user,
+      mustChange: false,
+      access,
+    });
+    expect(signedIn.status === 'signed-in' && signedIn.access).toEqual(access);
+    const out = sessionReducer(signedIn, { type: 'signed-out' });
+    expect(out).toEqual({ status: 'signed-out' });
+    expect('access' in out).toBe(false);
+    // A later sign-in of another person never inherits the old list.
+    const again = sessionReducer(out, { type: 'session', user, mustChange: false });
+    expect(again.status === 'signed-in' && again.access).toBeUndefined();
+  });
+
+  it('replaces the access block on a refresh while signed in, and ignores it in any other state', () => {
+    const signedIn = sessionReducer(INITIAL_SESSION, {
+      type: 'session',
+      user,
+      mustChange: false,
+      access,
+    });
+    const next = { capabilities: [{ perm: 'PERM-061', scope: 'all' as const }] };
+    expect(sessionReducer(signedIn, { type: 'access', access: next })).toEqual({
+      status: 'signed-in',
+      user,
+      access: next,
+    });
+    const dropped = sessionReducer(signedIn, { type: 'access' });
+    expect(dropped.status === 'signed-in' && dropped.access).toBeUndefined();
+    expect(sessionReducer(INITIAL_SESSION, { type: 'access', access: next })).toBe(INITIAL_SESSION);
+    const out: SessionState = { status: 'signed-out' };
+    expect(sessionReducer(out, { type: 'access', access: next })).toBe(out);
   });
 });

@@ -3,13 +3,16 @@
 // this state; the typed password lives only in the form that submits it.
 // FS-16-FIX: the start-up check retries `me` once when the API does not answer, then shows the
 // retry screen (`unreachable`); `retry` starts the check again. Writes are never retried here.
-import { useCallback, useEffect, useMemo, useReducer, type ReactNode } from 'react';
-import { authApi, browserTimers, type ApiError } from './client';
+import { useCallback, useEffect, useMemo, useReducer, useRef, type ReactNode } from 'react';
+import { authApi, browserTimers, REQUEST_TIMEOUT_MS, type ApiError } from './client';
 import { AuthContext, type AuthApi, type ChangePasswordOutcome } from './useAuth';
 import { isSignedOutError, messageForError, SESSION_ENDED, validationMessages } from './errors';
 import { fieldErrorsFromApi, hasErrors } from './fieldErrors';
-import { accessPart, INITIAL_SESSION, sessionReducer } from './session';
+import { accessFromReply, accessPart, INITIAL_SESSION, sessionReducer } from './session';
 import { checkSessionAtStart, signOutOutcome } from './startup';
+
+/** Least time between two focus refreshes of the access block. */
+const FOCUS_REFRESH_MS = 30_000;
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => {
@@ -36,6 +39,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       live = false;
     };
   }, [checking]);
+
+  // FS-27b: capabilities and acting_as are read again on window focus (at most every 30 s) and after
+  // a 403, so a delegation that ended, or a role change, shows without a reload. A failed refresh
+  // keeps the access already held; only a 401 changes the session (back to sign-in).
+  const lastRefresh = useRef(0);
+  const refreshAccess = useCallback(async () => {
+    lastRefresh.current = Date.now();
+    const result = await authApi.me({ timeoutMs: REQUEST_TIMEOUT_MS });
+    if (result.ok) dispatch({ type: 'access', access: accessFromReply(result.data) });
+    else reportError(result.error);
+  }, [reportError]);
+  const signedIn = state.status === 'signed-in';
+  useEffect(() => {
+    if (!signedIn) return;
+    const onFocus = () => {
+      if (Date.now() - lastRefresh.current >= FOCUS_REFRESH_MS) void refreshAccess();
+    };
+    lastRefresh.current = Date.now();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [signedIn, refreshAccess]);
 
   const retry = useCallback(() => {
     dispatch({ type: 'retry' });
@@ -89,8 +115,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthApi>(
-    () => ({ state, signIn, changePassword, signOut, retry, reportError }),
-    [state, signIn, changePassword, signOut, retry, reportError],
+    () => ({ state, signIn, changePassword, signOut, retry, reportError, refreshAccess }),
+    [state, signIn, changePassword, signOut, retry, reportError, refreshAccess],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

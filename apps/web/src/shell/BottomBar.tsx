@@ -15,7 +15,7 @@ export function BottomBar({
 }: {
   active: NavItem;
   initialOpen?: boolean;
-  groups?: readonly NavGroup[];
+  groups: readonly NavGroup[];
 }) {
   const [open, setOpen] = useState(initialOpen);
   const moreRef = useRef<HTMLButtonElement>(null);
