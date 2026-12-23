@@ -5,7 +5,8 @@ import { PlaceholderPage } from '../pages/PlaceholderPage';
 import { ActingBanner } from './ActingBanner';
 import { AccountControls, type Account } from './AccountControls';
 import { BottomBar } from './BottomBar';
-import { findItem, isAllowed, visibleGroups } from './nav';
+import { adminScreen } from '../admin/screens';
+import { canOpen, findItem, visibleGroups } from './nav';
 import { Rail } from './Rail';
 import { Sidebar } from './Sidebar';
 
@@ -44,7 +45,7 @@ export function Shell({
   const active = findItem(path);
   const capabilities = access?.capabilities;
   const groups = visibleGroups(capabilities);
-  const allowed = isAllowed(active, capabilities);
+  const allowed = canOpen(active, capabilities);
   const [navCollapsed, setNavCollapsed] = useState(initialCollapsed);
   // After a toggle the pressed button leaves the page, so focus moves to its counterpart.
   const focusNav = useRef<'sidebar' | 'rail' | null>(null);
@@ -125,7 +126,11 @@ export function Shell({
             </p>
           )}
           <ActingBanner actingAs={access?.actingAs} />
-          {allowed ? <PlaceholderPage item={active} /> : <DeniedPage item={active} />}
+          {allowed ? (
+            (adminScreen(active.id) ?? <PlaceholderPage item={active} />)
+          ) : (
+            <DeniedPage item={active} />
+          )}
         </main>
       </div>
       <BottomBar active={active} groups={groups} />

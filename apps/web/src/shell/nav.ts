@@ -12,6 +12,8 @@ export interface NavItem {
   readonly path: string;
   /** The PERM id the item needs; absent for a placeholder that has no capability yet. */
   readonly perm?: string;
+  /** True when the API route needs the organisation-wide (`all`) scope, so a narrower one is denied. */
+  readonly allScope?: boolean;
 }
 
 export interface NavGroup {
@@ -20,8 +22,15 @@ export interface NavGroup {
   readonly items: readonly NavItem[];
 }
 
-function item(id: string, label: string, mod: string, perm?: string): NavItem {
-  return { id, label, mod, path: `#/${id}`, ...(perm === undefined ? {} : { perm }) };
+function item(id: string, label: string, mod: string, perm?: string, allScope = false): NavItem {
+  return {
+    id,
+    label,
+    mod,
+    path: `#/${id}`,
+    ...(perm === undefined ? {} : { perm }),
+    ...(allScope ? { allScope } : {}),
+  };
 }
 
 export const NAV_GROUPS: readonly NavGroup[] = [
@@ -66,12 +75,12 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     items: [
       item('master-data', 'Master data', 'MOD-001'),
       item('people', 'People', 'MOD-002'),
-      item('users', 'Users', 'MOD-003', PERM.users),
+      item('users', 'Users', 'MOD-003', PERM.users, true),
       item('lookups', 'Lookups', 'MOD-001', PERM.masterData),
       item('holidays', 'Holidays', 'MOD-001', PERM.masterData),
-      item('settings', 'Settings', 'MOD-015', PERM.settings),
-      item('audit', 'Audit log', 'MOD-015', PERM.audit),
-      item('permission-matrix', 'Permission matrix', 'MOD-015', PERM.matrix),
+      item('settings', 'Settings', 'MOD-015', PERM.settings, true),
+      item('audit', 'Audit log', 'MOD-015', PERM.audit, true),
+      item('permission-matrix', 'Permission matrix', 'MOD-015', PERM.matrix, true),
       item('admin', 'Admin', 'MOD-015'),
     ],
   },
@@ -101,6 +110,17 @@ export function isAllowed(
   capabilities: readonly Capability[] | undefined,
 ): boolean {
   return entry.perm === undefined || canSee(capabilities, entry.perm);
+}
+
+/**
+ * True when the screen may open: the capability is held and, for a screen whose API route needs the
+ * `all` scope (PERM-110, 112, 113, 118), the scope is `all`. A narrower scope shows permission-denied
+ * (the API refuses it too). Navigation still lists the item by `isAllowed`.
+ */
+export function canOpen(entry: NavItem, capabilities: readonly Capability[] | undefined): boolean {
+  if (!isAllowed(entry, capabilities)) return false;
+  if (entry.perm === undefined || entry.allScope !== true) return true;
+  return capabilities?.some((c) => c.perm === entry.perm && c.scope === 'all') ?? false;
 }
 
 /** The groups with the items the capability list allows; a group left empty is dropped. */

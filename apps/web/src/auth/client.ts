@@ -56,7 +56,13 @@ export interface ApiError {
 }
 
 export type ApiResult<T> =
-  { readonly ok: true; readonly data: T } | { readonly ok: false; readonly error: ApiError };
+  | {
+      readonly ok: true;
+      readonly data: T;
+      /** FS-27b: the cursor of the next page of a list (`meta.page.next_cursor`); absent otherwise. */
+      readonly nextCursor?: string;
+    }
+  | { readonly ok: false; readonly error: ApiError };
 
 export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
 
@@ -99,7 +105,11 @@ function fieldsOf(value: unknown): FieldProblem[] | undefined {
 /** Pure: turn a parsed response body and its HTTP status into a typed result. */
 export function unwrapEnvelope<T>(status: number, body: unknown): ApiResult<T> {
   if (isRecord(body) && body.ok === true && 'data' in body) {
-    return { ok: true, data: body.data as T };
+    const page = isRecord(body.meta) && isRecord(body.meta.page) ? body.meta.page : undefined;
+    const next = page !== undefined && typeof page.next_cursor === 'string' ? page.next_cursor : '';
+    return next === ''
+      ? { ok: true, data: body.data as T }
+      : { ok: true, data: body.data as T, nextCursor: next };
   }
   if (isRecord(body) && body.ok === false && isRecord(body.error)) {
     const error = body.error;

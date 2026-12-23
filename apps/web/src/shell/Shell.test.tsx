@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import type { ReactElement } from 'react';
 import { renderToString } from 'react-dom/server';
+import { BottomBar } from './BottomBar';
+import { allItems, findItem, visibleGroups } from './nav';
+import { Rail } from './Rail';
+import { AuthContext, type AuthApi } from '../auth/useAuth';
 import { Shell } from './Shell';
 
 function count(html: string, pattern: RegExp): number {
@@ -101,5 +106,68 @@ describe('Shell with capabilities (FS-27b)', () => {
     );
     expect(html.replace(/<!-- -->/g, '')).toContain('Acting as Senior');
     expect(renderToString(<Shell path="#/capar" access={access()} />)).not.toContain('Acting as');
+  });
+});
+
+// A signed-in context stub, so a screen that is allowed can render its loading state on the server.
+const stub: AuthApi = {
+  state: { status: 'loading' },
+  signIn: () => Promise.resolve(undefined),
+  changePassword: () => Promise.resolve({ ok: true }),
+  signOut: () => Promise.resolve(undefined),
+  retry: () => undefined,
+  reportError: () => undefined,
+  refreshAccess: () => Promise.resolve(),
+};
+const withAuth = (element: ReactElement) =>
+  renderToString(<AuthContext.Provider value={stub}>{element}</AuthContext.Provider>);
+
+describe('Shell protected paths and reduced navigation (FS-27b)', () => {
+  const reduced = visibleGroups([{ perm: 'PERM-061', scope: 'all' }]);
+  const links = (html: string) => html.match(/<a href="#\/[^"]+"/g) ?? [];
+
+  it('denies a protected path when no access block exists (older API reply)', () => {
+    for (const path of ['#/users', '#/settings', '#/audit', '#/permission-matrix', '#/lookups']) {
+      const html = renderToString(<Shell path={path} />);
+      expect(html, path).toContain('You do not have access to this screen.');
+      expect(html, path).not.toContain('Loading');
+    }
+  });
+
+  it('denies the audit screen for a PERM-113 scope narrower than all, but still lists it', () => {
+    const narrow = { capabilities: [{ perm: 'PERM-113', scope: 'stores' as const }] };
+    const html = renderToString(<Shell path="#/audit" access={narrow} />);
+    expect(html).toContain('You do not have access to this screen.');
+    expect(html).toContain('Audit log');
+    const wide = { capabilities: [{ perm: 'PERM-113', scope: 'all' as const }] };
+    const open = withAuth(<Shell path="#/audit" access={wide} />);
+    expect(open).not.toContain('You do not have access to this screen.');
+  });
+
+  it('shows the Lookups screen frame, not the placeholder, when the capability is held', () => {
+    const html = withAuth(
+      <Shell path="#/lookups" access={{ capabilities: [{ perm: 'PERM-061', scope: 'all' }] }} />,
+    );
+    expect(html).toMatch(/<h1[^>]*>Lookups<\/h1>/);
+    expect(html).not.toContain('This module is not built yet.');
+  });
+
+  it('the rail lists only the allowed items', () => {
+    const html = renderToString(
+      <Rail active={findItem('#/dashboard')} onExpand={() => undefined} groups={reduced} />,
+    );
+    expect(html).toContain('aria-label="Lookups"');
+    expect(html).not.toContain('aria-label="Audit log"');
+    expect(html).not.toContain('aria-label="Users"');
+    expect(links(html)).toHaveLength(allItems().filter((i) => i.perm === undefined).length + 2);
+  });
+
+  it('the open More sheet lists only the allowed items', () => {
+    const html = renderToString(
+      <BottomBar active={findItem('#/capar')} initialOpen groups={reduced} />,
+    );
+    expect(html).toContain('Lookups');
+    expect(html).not.toContain('Audit log');
+    expect(html).not.toContain('Permission matrix');
   });
 });
