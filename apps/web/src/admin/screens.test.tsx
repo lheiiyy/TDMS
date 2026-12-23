@@ -163,6 +163,10 @@ describe('Audit', () => {
       />,
     );
     expect(out).toContain('AUTH.SIGNED_IN');
+    // FS-30 (FS-27b follow-up): the User ID filter has a matching column beside the Employee ID.
+    expect(out).toMatch(/>User ID<\/th>/);
+    expect(out).toMatch(/>Employee ID<\/th>/);
+    expect(out).toContain('>1001<');
     expect(out).not.toMatch(/old_value|new_value/);
   });
 });

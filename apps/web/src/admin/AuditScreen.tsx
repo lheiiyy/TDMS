@@ -139,12 +139,13 @@ export function AuditView({
           <>
             <DataTable
               caption="Audit log"
-              columns={['When', 'Action', 'Entity', 'Record', 'Employee ID', 'Reason']}
+              columns={['When', 'Action', 'Entity', 'Record', 'User ID', 'Employee ID', 'Reason']}
               rows={rows.map((row) => [
                 formatStamp(row.created_at),
                 row.action,
                 row.entity ?? '',
                 row.record_id ?? '',
+                row.user_id ?? '',
                 row.hr_employee_no ?? '',
                 row.reason ?? '',
               ])}
