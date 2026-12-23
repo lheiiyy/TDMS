@@ -1,4 +1,6 @@
 import type { ReactElement } from 'react';
+import { entityFor } from '../masterdata/entities';
+import { MasterDataScreen } from '../masterdata/MasterDataScreen';
 import { AuditScreen } from './AuditScreen';
 import { HolidaysScreen } from './HolidaysScreen';
 import { LookupsScreen } from './LookupsScreen';
@@ -21,7 +23,10 @@ export function adminScreen(id: string): ReactElement | undefined {
       return <HolidaysScreen />;
     case 'permission-matrix':
       return <MatrixScreen />;
-    default:
-      return undefined;
+    default: {
+      // FS-30: master data screens, one config per entity (nav item id = entity id).
+      const entity = entityFor(id);
+      return entity ? <MasterDataScreen key={entity.id} config={entity} /> : undefined;
+    }
   }
 }

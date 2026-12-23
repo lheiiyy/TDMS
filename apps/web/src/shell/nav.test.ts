@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { allItems, canOpen, findItem, isAllowed, NAV_GROUPS, PRIMARY_ITEMS } from './nav';
+import type { Capability } from '../auth/client';
+import {
+  allItems,
+  canOpen,
+  findItem,
+  isAllowed,
+  NAV_GROUPS,
+  PRIMARY_ITEMS,
+  visibleGroups,
+} from './nav';
 
 // MOD-001..MOD-016 from docs/MODULE-MAP.md (ids defined in PROTOTYPE-INVENTORY section 1).
 const MODULE_MAP_IDS = Array.from(
@@ -88,5 +97,29 @@ describe('canOpen (scope narrower than all)', () => {
   });
   it('does not need the all scope for Lookups and Holidays', () => {
     expect(canOpen(lookups, [{ perm: 'PERM-061', scope: 'brand' }])).toBe(true);
+  });
+});
+
+describe('master data navigation (FS-30)', () => {
+  const brands = findItem('#/brands');
+  it('has a Brands item under Administration that needs PERM-061 with the all scope', () => {
+    expect(brands.id).toBe('brands');
+    expect(brands.perm).toBe('PERM-061');
+    expect(brands.allScope).toBe(true);
+    expect(NAV_GROUPS.find((g) => g.id === 'administration')?.items).toContain(brands);
+  });
+  it('shows the item only when the capability list holds PERM-061 (no role name is read)', () => {
+    const labels = (caps: Capability[] | undefined) =>
+      visibleGroups(caps).flatMap((g) => g.items.map((i) => i.id));
+    expect(labels([{ perm: 'PERM-061', scope: 'all' }])).toContain('brands');
+    expect(labels([{ perm: 'PERM-110', scope: 'all' }])).not.toContain('brands');
+    expect(labels([])).not.toContain('brands');
+    expect(labels(undefined)).not.toContain('brands');
+  });
+  it('opens only with the all scope, so a hash path shows permission-denied otherwise', () => {
+    expect(canOpen(brands, [{ perm: 'PERM-061', scope: 'all' }])).toBe(true);
+    expect(canOpen(brands, [{ perm: 'PERM-061', scope: 'brand' }])).toBe(false);
+    expect(canOpen(brands, [])).toBe(false);
+    expect(canOpen(brands, undefined)).toBe(false);
   });
 });
