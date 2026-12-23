@@ -86,3 +86,6 @@ APPROVED by lheiiyy on 2026-12-23 (L1 A, L2 A, L3 A)
 - PR 1 of 2 (T1 to T3) built on `claude/fs-30`: pattern, design note, Brands nav item and screen. `npm test` exit 0; `npm run e2e` Chromium passes (WebKit is not installed in the build session). T4 to T6 follow in PR 2.
 - Decision: PR 1 adds the Brands nav item only; the other five items arrive with their screens, so no item opens a placeholder.
 
+- PR 2 of 2 (T4 to T6, PR #202, branch `claude/fs-30-pr2`): five entities, e2e at three widths with screenshots, follow-ups, status documents. `npm test`, lint, typecheck and Chromium e2e pass locally (WebKit is not installed in the build session).
+- Deviation (reported, not an API change): plan L3 said the API takes no deactivation reason, but `locations.deactivate` (WF-011) requires one. The location confirm step asks for a reason (an existing request field); the other entities keep the confirm step only.
+- Follow-ups: audit `to` bound `.999999Z` not changed (the shared timestamp rule accepts three fraction digits only; PLAN section 15 item 15); the Audit log User ID column added; PR numbers and Risk lines corrected in PROJECT-STATE.
