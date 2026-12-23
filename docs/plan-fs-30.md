@@ -79,4 +79,10 @@ Files in scope: apps/web/src/, apps/web/e2e/, docs/plan-fs-30.md, docs/screens/f
 
 Owner checklist: reply `APPROVED` to take every recommended option (L1 A, L2 A, L3 A).
 
-AWAITING APPROVAL
+APPROVED by lheiiyy on 2026-12-23 (L1 A, L2 A, L3 A)
+
+## Status
+
+- PR 1 of 2 (T1 to T3) built on `claude/fs-30`: pattern, design note, Brands nav item and screen. `npm test` exit 0; `npm run e2e` Chromium passes (WebKit is not installed in the build session). T4 to T6 follow in PR 2.
+- Decision: PR 1 adds the Brands nav item only; the other five items arrive with their screens, so no item opens a placeholder.
+
