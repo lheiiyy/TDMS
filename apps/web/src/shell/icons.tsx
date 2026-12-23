@@ -67,7 +67,8 @@ const PATHS: Record<string, string> = {
 // FS-27b: the Admin screens reuse existing glyphs (no new path data, no new licence entry).
 PATHS.lookups = PATHS['master-data'];
 // FS-30: the master data screens share the master data glyph.
-PATHS.brands = PATHS['master-data'];
+for (const id of ['brands', 'regions', 'locations', 'positions', 'stations', 'programs'])
+  PATHS[id] = PATHS['master-data'];
 PATHS.holidays = PATHS.calendar;
 PATHS.settings = PATHS.admin;
 PATHS.audit = PATHS.reports;
