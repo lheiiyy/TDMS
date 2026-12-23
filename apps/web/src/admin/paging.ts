@@ -11,7 +11,8 @@ export function appendPage<T>(rows: readonly T[], next: readonly T[]): T[] {
 /**
  * Cursor paging for a list screen (API-CONTRACT section 6.1): the first page loads when `key`
  * changes (filters), "Load more" fetches the page after the last cursor and appends it. A failed
- * "load more" keeps the rows already shown and reports `moreError`.
+ * "load more" keeps the rows already shown and reports `moreFailed`, except a 403, which reads the
+ * capability list again and shows permission-denied.
  */
 export function usePaged<T>(
   fetchPage: (cursor?: string) => Promise<ApiResult<T[]>>,
@@ -54,6 +55,10 @@ export function usePaged<T>(
       if (result.error.status === 403) void refreshAccess();
       setState({ status: 'error', error: result.error });
     });
+    return () => {
+      // The screen closed or the filters changed: a reply still on its way is not this list's any more.
+      generation.current += 1;
+    };
   }, [key, tick, reportError, refreshAccess]);
 
   const more = useCallback(() => {
@@ -74,9 +79,15 @@ export function usePaged<T>(
         return;
       }
       reportError(result.error);
+      if (result.error.status === 403) {
+        // Access ended while the list was open: show permission-denied, as a first page would.
+        void refreshAccess();
+        setState({ status: 'error', error: result.error });
+        return;
+      }
       setMoreFailed(true);
     });
-  }, [reportError]);
+  }, [reportError, refreshAccess]);
 
   const reload = useCallback(() => {
     setTick((n) => n + 1);

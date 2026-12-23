@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { adminApi, type SettingDetail, type SettingView } from './client';
+import { DetailPanel, PanelContent } from './DetailPanel';
 import { DataTable, ScreenFrame } from './ScreenFrame';
 import { useLoad, type LoadState } from './useLoad';
 
@@ -70,29 +71,34 @@ export function SettingsView({
 }
 
 function HistoryLoader({ settingKey }: { settingKey: string }) {
-  const { state } = useLoad(() => adminApi.setting(settingKey), settingKey);
-  if (state.status === 'loading')
-    return (
-      <p role="status" className="text-sm text-ink-muted">
-        Loading
-      </p>
-    );
-  if (state.status === 'error')
-    return (
-      <p role="alert" className="text-sm font-semibold text-danger">
-        The history could not be loaded. Try again.
-      </p>
-    );
-  return <SettingHistory detail={state.data} />;
+  const { state, reload } = useLoad(() => adminApi.setting(settingKey), settingKey);
+  return (
+    <DetailPanel label={`History of ${settingKey}`} status={state.status}>
+      <PanelContent
+        state={state}
+        failedText="The history could not be loaded. Try again."
+        onRetry={reload}
+      >
+        {(detail) => <SettingHistory detail={detail} />}
+      </PanelContent>
+    </DetailPanel>
+  );
 }
 
 export function SettingsScreen() {
   const { state, reload } = useLoad(() => adminApi.settings(), 'settings');
-  const [open, setOpen] = useState<string | undefined>(undefined);
+  // `opening` counts the presses, so pressing the button again loads again and shows the panel.
+  const [open, setOpen] = useState<{ key: string; opening: number } | undefined>(undefined);
   return (
     <div className="flex flex-col gap-4">
-      <SettingsView state={state} onOpen={setOpen} onRetry={reload} />
-      {open !== undefined && <HistoryLoader key={open} settingKey={open} />}
+      <SettingsView
+        state={state}
+        onOpen={(key) => {
+          setOpen((last) => ({ key, opening: (last?.opening ?? 0) + 1 }));
+        }}
+        onRetry={reload}
+      />
+      {open !== undefined && <HistoryLoader key={open.opening} settingKey={open.key} />}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { adminApi, type LookupCategory, type LookupRow } from './client';
 import { yesNo } from './format';
+import { DetailPanel, PanelContent } from './DetailPanel';
 import { DataTable, ScreenFrame } from './ScreenFrame';
 import { useLoad, type LoadState } from './useLoad';
 
@@ -73,29 +74,34 @@ export function LookupsView({
 }
 
 function ItemsLoader({ category }: { category: string }) {
-  const { state } = useLoad(() => adminApi.lookupGroup(category), category);
-  if (state.status === 'loading')
-    return (
-      <p role="status" className="text-sm text-ink-muted">
-        Loading
-      </p>
-    );
-  if (state.status === 'error')
-    return (
-      <p role="alert" className="text-sm font-semibold text-danger">
-        The items could not be loaded. Try again.
-      </p>
-    );
-  return <LookupItems category={category} rows={state.data} />;
+  const { state, reload } = useLoad(() => adminApi.lookupGroup(category), category);
+  return (
+    <DetailPanel label={`Items of ${category}`} status={state.status}>
+      <PanelContent
+        state={state}
+        failedText="The items could not be loaded. Try again."
+        onRetry={reload}
+      >
+        {(rows) => <LookupItems category={category} rows={rows} />}
+      </PanelContent>
+    </DetailPanel>
+  );
 }
 
 export function LookupsScreen() {
   const { state, reload } = useLoad(() => adminApi.lookupCategories(), 'lookups');
-  const [open, setOpen] = useState<string | undefined>(undefined);
+  // `opening` counts the presses, so pressing the button again loads again and shows the panel.
+  const [open, setOpen] = useState<{ category: string; opening: number } | undefined>(undefined);
   return (
     <div className="flex flex-col gap-4">
-      <LookupsView state={state} onOpen={setOpen} onRetry={reload} />
-      {open !== undefined && <ItemsLoader key={open} category={open} />}
+      <LookupsView
+        state={state}
+        onOpen={(category) => {
+          setOpen((last) => ({ category, opening: (last?.opening ?? 0) + 1 }));
+        }}
+        onRetry={reload}
+      />
+      {open !== undefined && <ItemsLoader key={open.opening} category={open.category} />}
     </div>
   );
 }

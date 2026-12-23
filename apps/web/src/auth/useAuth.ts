@@ -26,7 +26,8 @@ export interface AuthApi {
   /** From the retry screen (`unreachable`): checks the session again. */
   readonly retry: () => void;
   /**
-   * Reads `/auth/me` again and replaces the capability list and acting-as block (FS-27b). Called on
+   * Reads `/auth/me` again and replaces the session with the reply (FS-27b): the capability list and
+   * the acting-as block, and the person when the shared cookie now belongs to someone else. Called on
    * window focus and after a 403, so a delegation or role change shows without a reload.
    */
   readonly refreshAccess: () => Promise<void>;

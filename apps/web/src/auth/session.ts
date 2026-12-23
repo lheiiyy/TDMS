@@ -28,7 +28,13 @@ export type SessionState =
     };
 
 export type SessionAction =
-  | { readonly type: 'access'; readonly access?: SessionAccess }
+  | {
+      /** A later `me` reply (FS-27b). */
+      readonly type: 'refresh';
+      readonly user: SessionUser;
+      readonly mustChange: boolean;
+      readonly access?: SessionAccess;
+    }
   | {
       readonly type: 'session';
       readonly user: SessionUser;
@@ -108,10 +114,12 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
       return action.mustChange
         ? { status: 'must-change', user: action.user, ...accessOf(action.access) }
         : { status: 'signed-in', user: action.user, ...accessOf(action.access) };
-    case 'access':
-      // A refresh from `me` while signed in; every other state ignores it (it is never a sign-in).
+    case 'refresh':
+      // The reply describes the session the cookie holds now, which another tab may have changed: it
+      // replaces the person, the forced password change and the access together, never one of them
+      // alone. Every state but signed-in ignores it (it is never a sign-in).
       return state.status === 'signed-in'
-        ? { status: 'signed-in', user: state.user, ...accessOf(action.access) }
+        ? sessionReducer(state, { ...action, type: 'session' })
         : state;
     case 'signed-out':
       return action.notice === undefined

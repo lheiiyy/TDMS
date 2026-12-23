@@ -19,6 +19,7 @@ import {
   validationMessages,
 } from './errors';
 import { passwordHints } from './passwordHint';
+import { createRefreshGate } from './refreshGate';
 import { accessFromReply, INITIAL_SESSION, sessionReducer, type SessionState } from './session';
 import { actionForMe, checkSessionAtStart, signOutOutcome, type MeCall } from './startup';
 import type { ApiResult, RequestOptions, SignInData } from './client';
@@ -665,15 +666,72 @@ describe('session access (FS-27b)', () => {
       access,
     });
     const next = { capabilities: [{ perm: 'PERM-061', scope: 'all' as const }] };
-    expect(sessionReducer(signedIn, { type: 'access', access: next })).toEqual({
+    const refresh = { type: 'refresh' as const, user, mustChange: false };
+    expect(sessionReducer(signedIn, { ...refresh, access: next })).toEqual({
       status: 'signed-in',
       user,
       access: next,
     });
-    const dropped = sessionReducer(signedIn, { type: 'access' });
+    const dropped = sessionReducer(signedIn, refresh);
     expect(dropped.status === 'signed-in' && dropped.access).toBeUndefined();
-    expect(sessionReducer(INITIAL_SESSION, { type: 'access', access: next })).toBe(INITIAL_SESSION);
+    expect(sessionReducer(INITIAL_SESSION, { ...refresh, access: next })).toBe(INITIAL_SESSION);
     const out: SessionState = { status: 'signed-out' };
-    expect(sessionReducer(out, { type: 'access', access: next })).toBe(out);
+    expect(sessionReducer(out, { ...refresh, access: next })).toBe(out);
+  });
+
+  it('replaces the whole session when the refresh names another person', () => {
+    const signedIn = sessionReducer(INITIAL_SESSION, {
+      type: 'session',
+      user,
+      mustChange: false,
+      access,
+    });
+    const other = {
+      user_id: 'USR-0002',
+      hr_employee_no: '2',
+      short_name: 'B',
+      role_code: 'senior',
+    };
+    const next = { capabilities: [{ perm: 'PERM-061', scope: 'all' as const }] };
+    expect(
+      sessionReducer(signedIn, { type: 'refresh', user: other, mustChange: false, access: next }),
+    ).toEqual({ status: 'signed-in', user: other, access: next });
+    // Without a capability list the new person never inherits the old one.
+    expect(sessionReducer(signedIn, { type: 'refresh', user: other, mustChange: false })).toEqual({
+      status: 'signed-in',
+      user: other,
+    });
+  });
+
+  it('goes to the forced password change when the refresh asks for it', () => {
+    const signedIn = sessionReducer(INITIAL_SESSION, { type: 'session', user, mustChange: false });
+    expect(sessionReducer(signedIn, { type: 'refresh', user, mustChange: true, access })).toEqual({
+      status: 'must-change',
+      user,
+      access,
+    });
+  });
+});
+
+describe('refresh gate (FS-27b)', () => {
+  it('uses the reply of a refresh sent in the current session', () => {
+    const gate = createRefreshGate();
+    expect(gate.accept(gate.begin())).toBe(true);
+  });
+
+  it('drops a reply that was sent before a session change, then works again', () => {
+    const gate = createRefreshGate();
+    const old = gate.begin();
+    gate.sessionChanged();
+    expect(gate.accept(old)).toBe(false);
+    expect(gate.accept(gate.begin())).toBe(true);
+  });
+
+  it('drops an older reply that lands after a newer one, and keeps replies that land in order', () => {
+    const gate = createRefreshGate();
+    const [first, second, third] = [gate.begin(), gate.begin(), gate.begin()];
+    expect(gate.accept(second)).toBe(true);
+    expect(gate.accept(first)).toBe(false);
+    expect(gate.accept(third)).toBe(true);
   });
 });

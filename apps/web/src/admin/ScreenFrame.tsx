@@ -9,8 +9,50 @@ export const TITLE_CLASS =
 export const DENIED_TEXT = 'You do not have access to this screen.';
 
 /** The text of a failed call, from the code only (never the server's message). */
-export function errorText(error: ApiError): string {
-  return error.code === 'FORBIDDEN' || error.status === 403 ? DENIED_TEXT : messageForError(error);
+function errorText(error: ApiError): string {
+  return isDenied(error) ? DENIED_TEXT : messageForError(error);
+}
+
+function isDenied(error: ApiError): boolean {
+  return error.code === 'FORBIDDEN' || error.status === 403;
+}
+
+/**
+ * A failed call: permission-denied for a 403 (no retry, it would be denied again), otherwise the
+ * message and a retry button. `text` replaces the general message of a failure that is not a denial.
+ */
+export function FailedState({
+  error,
+  text,
+  onRetry,
+}: {
+  error: ApiError;
+  text?: string;
+  onRetry?: () => void;
+}) {
+  const denied = isDenied(error);
+  return (
+    <div className="flex flex-col gap-2">
+      <p role="alert" className="text-sm font-semibold text-danger">
+        {denied || text === undefined ? errorText(error) : text}
+      </p>
+      {denied ? (
+        <p className="text-sm text-ink-secondary">
+          Ask a System Admin if you think you should have it.
+        </p>
+      ) : (
+        onRetry && (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="min-h-touch w-fit rounded-lg border border-input-line px-4 text-sm font-semibold"
+          >
+            Try again
+          </button>
+        )
+      )}
+    </div>
+  );
 }
 
 /**
@@ -42,29 +84,7 @@ export function ScreenFrame<T>({
       </p>
     );
   } else if (state.status === 'error') {
-    const denied = state.error.status === 403 || state.error.code === 'FORBIDDEN';
-    body = (
-      <div className="flex flex-col gap-2">
-        <p role="alert" className="text-sm font-semibold text-danger">
-          {errorText(state.error)}
-        </p>
-        {denied ? (
-          <p className="text-sm text-ink-secondary">
-            Ask a System Admin if you think you should have it.
-          </p>
-        ) : (
-          onRetry && (
-            <button
-              type="button"
-              onClick={onRetry}
-              className="min-h-touch w-fit rounded-lg border border-input-line px-4 text-sm font-semibold"
-            >
-              Try again
-            </button>
-          )
-        )}
-      </div>
-    );
+    body = <FailedState error={state.error} onRetry={onRetry} />;
   } else if (isEmpty(state.data)) {
     body = <p className="text-sm text-ink-secondary">{emptyText}</p>;
   } else {

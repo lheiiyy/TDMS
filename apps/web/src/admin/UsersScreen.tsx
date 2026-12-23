@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { adminApi, type UserRow } from './client';
 import { formatStamp, roleText, statusText, yesNo } from './format';
+import { DetailPanel } from './DetailPanel';
 import { usePaged } from './paging';
 import { DataTable, LoadMore, ScreenFrame } from './ScreenFrame';
 import type { LoadState } from './useLoad';
@@ -45,6 +46,11 @@ export function UserDetail({ user, onClose }: { user: UserRow; onClose: () => vo
   );
 }
 
+/** The Open button of a row; it gets the focus back when the detail closes. */
+function openButtonId(userId: string): string {
+  return `open-${userId}`;
+}
+
 export function UsersView({
   state,
   onSelect,
@@ -82,6 +88,7 @@ export function UsersView({
               formatStamp(user.last_login_at),
               <button
                 key="open"
+                id={openButtonId(user.id)}
                 type="button"
                 onClick={() => {
                   onSelect(user.id);
@@ -113,25 +120,31 @@ export function UsersView({
 
 export function UsersScreen() {
   const paged = usePaged((cursor) => adminApi.users(cursor), 'users');
-  const [selected, setSelected] = useState<string | undefined>(undefined);
+  // `opening` counts the presses, so pressing Open again brings the panel back into view.
+  const [selected, setSelected] = useState<{ id: string; opening: number } | undefined>(undefined);
   // The list row holds every field the detail route returns, so the detail needs no second call.
   const user =
     paged.state.status === 'ready'
-      ? paged.state.data.find((row) => row.id === selected)
+      ? paged.state.data.find((row) => row.id === selected?.id)
       : undefined;
   return (
     <div className="flex flex-col gap-4">
       {user && (
-        <UserDetail
-          user={user}
-          onClose={() => {
-            setSelected(undefined);
-          }}
-        />
+        <DetailPanel key={selected?.opening} label={`Detail of ${user.short_name}`}>
+          <UserDetail
+            user={user}
+            onClose={() => {
+              setSelected(undefined);
+              document.getElementById(openButtonId(user.id))?.focus();
+            }}
+          />
+        </DetailPanel>
       )}
       <UsersView
         state={paged.state}
-        onSelect={setSelected}
+        onSelect={(id) => {
+          setSelected((last) => ({ id, opening: (last?.opening ?? 0) + 1 }));
+        }}
         onMore={paged.more}
         loadingMore={paged.loadingMore}
         moreFailed={paged.moreFailed}
