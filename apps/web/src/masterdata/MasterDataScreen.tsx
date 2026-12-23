@@ -1,18 +1,19 @@
 // FS-30: the stateful master data screen. One component for every entity; the entity is a config.
 // Reads use the shared paging hook; a write reports its error to the session (401 returns to
 // sign-in, 403 reads the capability list again) and the reload follows every success.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ApiError, ApiResult } from '../auth/client';
 import { useAuth } from '../auth/useAuth';
 import { DetailPanel } from '../admin/DetailPanel';
 import { usePaged } from '../admin/paging';
-import { masterApi } from './client';
+import { loadOptions, masterApi } from './client';
 import {
   checkValues,
   createBody,
   editBody,
   initialValues,
   NOTHING_CHANGED,
+  reasonProblem,
   serverFieldErrors,
 } from './formRules';
 import {
@@ -22,9 +23,54 @@ import {
   MasterFrame,
   MasterListView,
   openButtonId,
+  type OptionsState,
   Toolbar,
 } from './MasterViews';
-import type { EntityConfig, FormErrors, FormValues, MasterRow, StatusFilter } from './types';
+import type {
+  EntityConfig,
+  FormErrors,
+  FormValues,
+  MasterRow,
+  OptionsByField,
+  StatusFilter,
+} from './types';
+
+/**
+ * Loads the choices of the select fields once per screen from the existing read routes. A failure
+ * leaves the form usable for fields without a list and says so; a 401 returns to sign-in.
+ */
+function useOptions(config: EntityConfig): { options: OptionsByField; state: OptionsState } {
+  const { reportError } = useAuth();
+  const [loaded, setLoaded] = useState<{
+    key: string;
+    options: OptionsByField;
+    state: OptionsState;
+  }>({ key: '', options: {}, state: 'loading' });
+  useEffect(() => {
+    const wanted = config.fields.filter((f) => f.source !== undefined && f.source.kind !== 'fixed');
+    if (wanted.length === 0) return undefined;
+    let live = true;
+    void Promise.all(wanted.map((f) => loadOptions(f.source!))).then((results) => {
+      if (!live) return;
+      const next: Record<string, readonly { value: string; label: string }[]> = {};
+      let failed = false;
+      results.forEach((result, index) => {
+        if (result.ok) next[wanted[index]!.name] = result.data;
+        else {
+          failed = true;
+          reportError(result.error);
+        }
+      });
+      setLoaded({ key: config.id, options: next, state: failed ? 'error' : 'ready' });
+    });
+    return () => {
+      live = false;
+    };
+  }, [config, reportError]);
+  const needed = config.fields.some((f) => f.source !== undefined && f.source.kind !== 'fixed');
+  if (!needed) return { options: {}, state: 'ready' };
+  return loaded.key === config.id ? loaded : { options: {}, state: 'loading' };
+}
 
 type Panel =
   | { readonly kind: 'none' }
@@ -44,6 +90,8 @@ export function MasterDataScreen({ config }: { config: EntityConfig }) {
   const [failure, setFailure] = useState<ApiError | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | undefined>(undefined);
+  const [reason, setReason] = useState('');
+  const choices = useOptions(config);
 
   const rows = paged.state.status === 'ready' ? paged.state.data : [];
   const rowOf = (id: string): MasterRow | undefined => rows.find((r) => r.id === id);
@@ -139,6 +187,8 @@ export function MasterDataScreen({ config }: { config: EntityConfig }) {
             errors={errors}
             failure={failure}
             busy={busy}
+            options={choices.options}
+            optionsState={choices.state}
             onChange={(name, value) => {
               setValues((v) => ({ ...v, [name]: value }));
             }}
@@ -155,10 +205,12 @@ export function MasterDataScreen({ config }: { config: EntityConfig }) {
           <MasterDetail
             config={config}
             row={row}
+            options={choices.options}
             onEdit={() => {
               open((n) => ({ kind: 'edit', id: row.id, opening: n }), initialValues(config, row));
             }}
             onToggle={() => {
+              setReason('');
               open((n) => ({ kind: 'confirm', id: row.id, opening: n }));
             }}
             onClose={() => {
@@ -177,6 +229,8 @@ export function MasterDataScreen({ config }: { config: EntityConfig }) {
             errors={errors}
             failure={failure}
             busy={busy}
+            options={choices.options}
+            optionsState={choices.state}
             onChange={(name, value) => {
               setValues((v) => ({ ...v, [name]: value }));
             }}
@@ -195,10 +249,28 @@ export function MasterDataScreen({ config }: { config: EntityConfig }) {
             row={row}
             busy={busy}
             failure={failure}
+            errors={errors}
+            reason={reason}
+            onReason={config.deactivateReason === true ? setReason : undefined}
             onConfirm={() => {
               const action = row.status === 'active' ? 'deactivate' : 'reactivate';
+              const needReason = action === 'deactivate' && config.deactivateReason === true;
+              if (needReason) {
+                const problem = reasonProblem(reason);
+                if (problem !== undefined) {
+                  setErrors({ reason: problem });
+                  return;
+                }
+              }
+              setErrors({});
               void write(
-                () => api.transition(row.id, action, row.row_version),
+                () =>
+                  api.transition(
+                    row.id,
+                    action,
+                    row.row_version,
+                    needReason ? reason.trim() : undefined,
+                  ),
                 `The ${config.singular} was ${action}d.`,
               );
             }}
@@ -212,6 +284,7 @@ export function MasterDataScreen({ config }: { config: EntityConfig }) {
       <MasterListView
         config={config}
         state={paged.state}
+        options={choices.options}
         onOpen={(id) => {
           open((n) => ({ kind: 'detail', id, opening: n }));
         }}

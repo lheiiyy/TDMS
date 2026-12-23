@@ -7,13 +7,25 @@ import { formatStamp, statusText } from '../admin/format';
 import { DataTable, FailedState, LoadMore, TITLE_CLASS } from '../admin/ScreenFrame';
 import type { LoadState } from '../admin/useLoad';
 import { TextField } from '../auth/fields';
-import { fieldsFor } from './formRules';
-import type { EntityConfig, FormErrors, FormValues, MasterRow, StatusFilter } from './types';
+import { fieldsFor, rowText } from './formRules';
+import type {
+  EntityConfig,
+  FieldDef,
+  FormErrors,
+  FormValues,
+  MasterRow,
+  Option,
+  OptionsByField,
+  StatusFilter,
+} from './types';
 
 const BUTTON = 'min-h-touch w-fit rounded-lg border border-input-line px-4 text-sm font-semibold';
 const PRIMARY = 'min-h-touch w-fit rounded-lg bg-accent px-4 text-sm font-extrabold text-on-accent';
 const CARD = 'flex flex-col gap-3 rounded-lg border border-card-line bg-surface p-4';
 
+export const OPTIONS_FAILED_TEXT =
+  'The choices for some entries could not be loaded. Close this form and open it again.';
+export const REASON_MAX = 500;
 export const CONFLICT_TEXT =
   'This record was changed by someone else. Reload to see the latest version, then try again.';
 export const STATUS_LABELS: Record<StatusFilter, string> = {
@@ -21,6 +33,30 @@ export const STATUS_LABELS: Record<StatusFilter, string> = {
   inactive: 'Inactive',
   all: 'All',
 };
+
+/** The state of the choices behind the select fields of one screen. */
+export type OptionsState = 'loading' | 'error' | 'ready';
+
+/** The choices of a field: a fixed list, or the ones loaded from the lookup or master data list. */
+export function optionsOf(field: FieldDef, loaded: OptionsByField): readonly Option[] {
+  if (field.source?.kind === 'fixed') return field.source.options;
+  return loaded[field.name] ?? [];
+}
+
+/** What a stored value looks like in a list or a detail: the label of a choice, or the text; none is "None". */
+export function displayValue(
+  field: FieldDef | undefined,
+  value: unknown,
+  loaded: OptionsByField,
+): string {
+  if (value === null || value === undefined || value === '') return 'None';
+  const text = field === undefined ? String(value) : rowText(field, value);
+  if (field?.source !== undefined) {
+    const match = optionsOf(field, loaded).find((option) => option.value === text);
+    if (match) return match.label;
+  }
+  return text;
+}
 
 /** The text of a failed write, from the code only. A VALIDATION error is shown by field instead. */
 export function writeFailureText(error: ApiError): string {
@@ -117,6 +153,7 @@ function cellText(value: unknown): string {
 export function MasterListView({
   config,
   state,
+  options = {},
   onOpen,
   onMore,
   loadingMore,
@@ -125,6 +162,8 @@ export function MasterListView({
 }: {
   config: EntityConfig;
   state: LoadState<MasterRow[]>;
+  /** The loaded choices, so a brand or region shows its name and not its id. */
+  options?: OptionsByField;
   onOpen: (id: string) => void;
   onMore: () => void;
   loadingMore: boolean;
@@ -150,7 +189,13 @@ export function MasterListView({
         caption={config.title}
         columns={[...config.columns.map((c) => c.label), 'Status', 'Last change', '']}
         rows={state.data.map((row) => [
-          ...config.columns.map((c) => cellText(row[c.name])),
+          ...config.columns.map((c) =>
+            displayValue(
+              config.fields.find((f) => f.name === c.name),
+              row[c.name],
+              options,
+            ),
+          ),
           statusText(row.status),
           formatStamp(row.updated_at),
           <button
@@ -192,12 +237,14 @@ export function openButtonId(id: string): string {
 export function MasterDetail({
   config,
   row,
+  options = {},
   onEdit,
   onToggle,
   onClose,
 }: {
   config: EntityConfig;
   row: MasterRow;
+  options?: OptionsByField;
   onEdit: () => void;
   onToggle: () => void;
   onClose: () => void;
@@ -205,7 +252,7 @@ export function MasterDetail({
   const name = cellText(row[config.nameField]);
   const active = row.status === 'active';
   const rows: [string, string][] = [
-    ...config.fields.map((f): [string, string] => [f.label, cellText(row[f.name])]),
+    ...config.fields.map((f): [string, string] => [f.label, displayValue(f, row[f.name], options)]),
     ['Status', statusText(row.status)],
     ['Last change', formatStamp(row.updated_at)],
     ['Changed by', cellText(row.updated_by_name)],
@@ -242,6 +289,70 @@ export function MasterDetail({
   );
 }
 
+/** A labelled select: label above, 16 px text, 44 px target, the message under it. */
+function SelectField({
+  id,
+  label,
+  value,
+  options,
+  loading,
+  allowNone,
+  error,
+  describedBy,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  options: readonly Option[];
+  loading: boolean;
+  allowNone: boolean;
+  error?: string;
+  describedBy?: string;
+  onChange: (value: string) => void;
+}) {
+  const errorId = `${id}-error`;
+  const described = [error === undefined ? undefined : errorId, describedBy]
+    .filter(Boolean)
+    .join(' ');
+  // A stored value that is no longer an active choice stays selectable so an edit does not drop it.
+  const known = options.some((option) => option.value === value);
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label
+        htmlFor={id}
+        className="text-[11.5px] font-extrabold tracking-[0.07em] text-secondary-ink uppercase"
+      >
+        {label}
+      </label>
+      <select
+        id={id}
+        value={value}
+        disabled={loading}
+        aria-invalid={error === undefined ? undefined : true}
+        aria-describedby={described === '' ? undefined : described}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+        className={`min-h-touch rounded-[13px] border-[1.5px] bg-surface px-3 text-base ${error === undefined ? 'border-input-line' : 'border-danger'}`}
+      >
+        {(allowNone || value === '') && <option value="">{loading ? 'Loading' : 'None'}</option>}
+        {!known && value !== '' && <option value={value}>{value}</option>}
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      {error !== undefined && (
+        <p id={errorId} className="text-[13px] font-semibold text-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** The create and edit form: one column, labels above the fields, a message under each invalid field. */
 export function MasterForm({
   config,
@@ -251,6 +362,8 @@ export function MasterForm({
   errors,
   failure,
   busy,
+  options = {},
+  optionsState = 'ready',
   onChange,
   onSubmit,
   onCancel,
@@ -264,6 +377,8 @@ export function MasterForm({
   /** The failed write, if any: a conflict shows the reload prompt, any other the fixed text. */
   failure?: ApiError;
   busy: boolean;
+  options?: OptionsByField;
+  optionsState?: OptionsState;
   onChange: (name: string, value: string) => void;
   onSubmit: () => void;
   onCancel: () => void;
@@ -302,39 +417,55 @@ export function MasterForm({
               {typeof row?.[field.name] === 'string' ? (row[field.name] as string) : 'None'}
             </p>
           ))}
+      {optionsState === 'error' && (
+        <p role="alert" className="text-sm font-semibold text-danger">
+          {OPTIONS_FAILED_TEXT}
+        </p>
+      )}
       {fieldsFor(config, mode).map((field) => (
-        <TextField
-          key={field.name}
-          id={`field-${field.name}`}
-          label={field.required ? field.label : `${field.label} (optional)`}
-          value={values[field.name] ?? ''}
-          mono={field.upper === true}
-          maxLength={field.max + 20}
-          autoComplete="off"
-          errors={errors[field.name] === undefined ? undefined : [errors[field.name]!]}
-          describedBy={field.help === undefined ? undefined : `help-${field.name}`}
-          onChange={(event) => {
-            onChange(field.name, event.target.value);
-          }}
-        />
-      ))}
-      {fieldsFor(config, mode).map(
-        (field) =>
-          field.help !== undefined && (
-            <p
-              key={field.name}
-              id={`help-${field.name}`}
-              className="-mt-2 text-sm text-ink-secondary"
-            >
+        <div key={field.name} className="flex flex-col gap-1">
+          {field.kind === 'select' || field.kind === 'bool' ? (
+            <SelectField
+              id={`field-${field.name}`}
+              label={field.required ? field.label : `${field.label} (optional)`}
+              value={values[field.name] ?? ''}
+              options={optionsOf(field, options)}
+              loading={optionsState === 'loading' && field.source?.kind !== 'fixed'}
+              allowNone={!field.required}
+              error={errors[field.name]}
+              describedBy={field.help === undefined ? undefined : `help-${field.name}`}
+              onChange={(value) => {
+                onChange(field.name, value);
+              }}
+            />
+          ) : (
+            <TextField
+              id={`field-${field.name}`}
+              label={field.required ? field.label : `${field.label} (optional)`}
+              value={values[field.name] ?? ''}
+              mono={field.upper === true}
+              inputMode={field.kind === 'int' ? 'numeric' : undefined}
+              maxLength={field.max + 20}
+              autoComplete="off"
+              errors={errors[field.name] === undefined ? undefined : [errors[field.name]!]}
+              describedBy={field.help === undefined ? undefined : `help-${field.name}`}
+              onChange={(event) => {
+                onChange(field.name, event.target.value);
+              }}
+            />
+          )}
+          {field.help !== undefined && (
+            <p id={`help-${field.name}`} className="text-sm text-ink-secondary">
               {field.help}
             </p>
-          ),
-      )}
+          )}
+        </div>
+      ))}
       <div className="flex flex-wrap gap-2">
         <button type="submit" disabled={busy} className={PRIMARY}>
           {busy ? 'Saving' : 'Save'}
         </button>
-        <button type="button" onClick={onCancel} className={BUTTON}>
+        <button type="button" onClick={onCancel} disabled={busy} className={BUTTON}>
           Cancel
         </button>
       </div>
@@ -348,6 +479,9 @@ export function ConfirmStep({
   row,
   busy,
   failure,
+  errors = {},
+  reason = '',
+  onReason,
   onConfirm,
   onCancel,
   onReload,
@@ -356,6 +490,11 @@ export function ConfirmStep({
   row: MasterRow;
   busy: boolean;
   failure?: ApiError;
+  /** Field messages of the write (a reactivate can fail on `name`; a deactivate on `reason`). */
+  errors?: FormErrors;
+  reason?: string;
+  /** Present only where the API needs a reason to deactivate (locations, WF-011). */
+  onReason?: (value: string) => void;
   onConfirm: () => void;
   onCancel: () => void;
   onReload: () => void;
@@ -372,9 +511,29 @@ export function ConfirmStep({
           ? `${name} will no longer be offered for new records. Existing records keep it. You can reactivate it later.`
           : `${name} will be offered for new records again.`}
       </p>
+      {deactivate && onReason !== undefined && (
+        <TextField
+          id="field-reason"
+          label="Reason"
+          value={reason}
+          maxLength={REASON_MAX + 20}
+          autoComplete="off"
+          errors={errors.reason === undefined ? undefined : [errors.reason]}
+          onChange={(event) => {
+            onReason(event.target.value);
+          }}
+        />
+      )}
       {failure !== undefined && (
         <div role="alert" className="flex flex-col gap-2">
           <p className="text-sm font-semibold text-danger">{writeFailureText(failure)}</p>
+          {Object.entries(errors)
+            .filter(([name]) => name !== 'reason')
+            .map(([name, message]) => (
+              <p key={name} className="text-sm font-semibold text-danger">
+                {message}
+              </p>
+            ))}
           {failure.code === 'CONFLICT' && (
             <button type="button" onClick={onReload} className={BUTTON}>
               Reload
@@ -386,7 +545,7 @@ export function ConfirmStep({
         <button type="button" onClick={onConfirm} disabled={busy} className={PRIMARY}>
           {busy ? 'Saving' : deactivate ? 'Deactivate' : 'Reactivate'}
         </button>
-        <button type="button" onClick={onCancel} className={BUTTON}>
+        <button type="button" onClick={onCancel} disabled={busy} className={BUTTON}>
           Cancel
         </button>
       </div>

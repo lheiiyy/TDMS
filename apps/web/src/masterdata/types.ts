@@ -12,12 +12,24 @@ export interface MasterRow {
 
 export type StatusFilter = 'active' | 'inactive' | 'all';
 
-/** A field of the create and edit form. PR 2 adds more kinds (select, number, date) with their entities. */
+/** One choice of a select field. */
+export interface Option {
+  readonly value: string;
+  readonly label: string;
+}
+
+/** Where the choices of a select field come from: a fixed list, a lookup category or a master data list. */
+export type OptionSource =
+  | { readonly kind: 'fixed'; readonly options: readonly Option[] }
+  | { readonly kind: 'lookup'; readonly category: string }
+  | { readonly kind: 'master'; readonly path: string };
+
+/** A field of the create and edit form. */
 export interface FieldDef {
   /** The JSON field name of the API body. */
   readonly name: string;
   readonly label: string;
-  readonly kind: 'text' | 'colour';
+  readonly kind: 'text' | 'colour' | 'select' | 'bool' | 'int' | 'date';
   readonly required: boolean;
   readonly max: number;
   /** A pattern the value must match (checked after trimming); the message says what is expected. */
@@ -28,6 +40,13 @@ export interface FieldDef {
   /** Set on create and permanent afterwards (a code): shown read-only on edit and never sent. */
   readonly createOnly?: boolean;
   readonly help?: string;
+  /** True when the API accepts none (null): an empty entry is sent as null on edit and left out on create. */
+  readonly nullable?: boolean;
+  /** The choices of a `select` field. */
+  readonly source?: OptionSource;
+  /** The allowed range of an `int` field (the shared rule). */
+  readonly min?: number;
+  readonly maxValue?: number;
 }
 
 /** Everything the pattern needs to know about one entity. */
@@ -47,7 +66,17 @@ export interface EntityConfig {
   readonly nameField: string;
   /** False where the entity has no write route: the screen is read only. */
   readonly writable: boolean;
+  /** True where the API requires a reason to deactivate (locations, WF-011): the confirm step asks for it. */
+  readonly deactivateReason?: boolean;
+  /** Rules that span fields (station validity, location dates); pure, on the entries as typed. */
+  readonly crossCheck?: (values: FormValues) => FormErrors;
 }
+
+/** The choices of each select field by field name; a field with no entry has none loaded yet. */
+export type OptionsByField = Readonly<Record<string, readonly Option[]>>;
+
+/** A value of a request body: text, a number, a yes/no or none (null clears an optional field). */
+export type BodyValue = string | number | boolean | null;
 
 /** Form values by field name; every value is the text as typed. */
 export type FormValues = Readonly<Record<string, string>>;

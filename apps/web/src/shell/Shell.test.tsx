@@ -159,9 +159,10 @@ describe('Shell protected paths and reduced navigation (FS-27b)', () => {
     expect(html).toContain('aria-label="Lookups"');
     expect(html).not.toContain('aria-label="Audit log"');
     expect(html).not.toContain('aria-label="Users"');
-    // Lookups, Holidays and (FS-30) Brands: the items of PERM-061.
-    expect(html).toContain('aria-label="Brands"');
-    expect(links(html)).toHaveLength(allItems().filter((i) => i.perm === undefined).length + 3);
+    // Lookups, Holidays and (FS-30) the six master data items: the items of PERM-061.
+    for (const label of ['Brands', 'Regions', 'Locations', 'Positions', 'Stations', 'Programs'])
+      expect(html).toContain(`aria-label="${label}"`);
+    expect(links(html)).toHaveLength(allItems().filter((i) => i.perm === undefined).length + 8);
   });
 
   it('FS-30: shows the Brands screen with PERM-061 (all scope) and permission-denied without it', () => {
@@ -176,6 +177,22 @@ describe('Shell protected paths and reduced navigation (FS-27b)', () => {
       <Shell path="#/brands" access={{ capabilities: [{ perm: 'PERM-061', scope: 'brand' }] }} />,
     );
     expect(narrow).toContain('You do not have access to this screen.');
+  });
+
+  it.each([
+    ['regions', 'Regions'],
+    ['locations', 'Locations'],
+    ['positions', 'Positions'],
+    ['stations', 'Stations'],
+    ['programs', 'Programs'],
+  ])('FS-30: %s opens its screen with PERM-061 (all scope), denied without it', (id, title) => {
+    const open = withAuth(
+      <Shell path={`#/${id}`} access={{ capabilities: [{ perm: 'PERM-061', scope: 'all' }] }} />,
+    );
+    expect(open).toMatch(new RegExp(`<h1[^>]*>${title}</h1>`));
+    expect(open).not.toContain('This module is not built yet.');
+    const denied = withAuth(<Shell path={`#/${id}`} access={{ capabilities: [] }} />);
+    expect(denied).toContain('You do not have access to this screen.');
   });
 
   it('the open More sheet lists only the allowed items', () => {

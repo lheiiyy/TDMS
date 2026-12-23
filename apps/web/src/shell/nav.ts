@@ -74,6 +74,11 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     label: 'Administration',
     items: [
       item('brands', 'Brands', 'MOD-001', PERM.masterData, true),
+      item('regions', 'Regions', 'MOD-001', PERM.masterData, true),
+      item('locations', 'Locations', 'MOD-001', PERM.masterData, true),
+      item('positions', 'Positions', 'MOD-001', PERM.masterData, true),
+      item('stations', 'Stations', 'MOD-001', PERM.masterData, true),
+      item('programs', 'Programs', 'MOD-001', PERM.masterData, true),
       item('people', 'People', 'MOD-002'),
       item('users', 'Users', 'MOD-003', PERM.users, true),
       item('lookups', 'Lookups', 'MOD-001', PERM.masterData),
