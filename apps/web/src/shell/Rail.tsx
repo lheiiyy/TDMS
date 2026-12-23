@@ -1,6 +1,6 @@
 import { Icon } from './icons';
 import { NavLink } from './NavLink';
-import { NAV_GROUPS, type NavGroup, type NavItem } from './nav';
+import { type NavGroup, type NavItem } from './nav';
 
 /**
  * The collapsed state of the navigation from 760 px: an icon rail. FS-15-EXACT2: the rail is shown
@@ -12,11 +12,11 @@ import { NAV_GROUPS, type NavGroup, type NavItem } from './nav';
 export function Rail({
   active,
   onExpand,
-  groups = NAV_GROUPS,
+  groups,
 }: {
   active: NavItem;
   onExpand: () => void;
-  groups?: readonly NavGroup[];
+  groups: readonly NavGroup[];
 }) {
   return (
     <nav

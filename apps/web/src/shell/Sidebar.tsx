@@ -1,6 +1,6 @@
 import { Icon } from './icons';
 import { NavLink } from './NavLink';
-import { NAV_GROUPS, type NavGroup, type NavItem } from './nav';
+import { type NavGroup, type NavItem } from './nav';
 
 /**
  * Navigation from 760 px: every item, under its group heading. FS-15-EXACT: 236 px wide, under the
@@ -10,12 +10,12 @@ import { NAV_GROUPS, type NavGroup, type NavItem } from './nav';
 export function Sidebar({
   active,
   onCollapse,
-  groups = NAV_GROUPS,
+  groups,
 }: {
   active: NavItem;
   onCollapse: () => void;
-  /** The groups to show (FS-27b: filtered by capability); every group by default. */
-  groups?: readonly NavGroup[];
+  /** The groups to show (FS-27b: filtered by capability); required so no caller shows an unfiltered list. */
+  groups: readonly NavGroup[];
 }) {
   return (
     <nav

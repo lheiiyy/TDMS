@@ -63,7 +63,9 @@ export function AuthGate({ path, startingDelayMs }: { path: string; startingDela
       );
     case 'signed-in':
       return (
+        // The key drops every screen, and the rows it holds, when a refresh changes the person.
         <Shell
+          key={state.user.user_id}
           path={path}
           account={{ shortName: state.user.short_name, onSignOut: signOut }}
           access={state.access}

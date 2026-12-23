@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allItems, findItem, NAV_GROUPS, PRIMARY_ITEMS } from './nav';
+import { allItems, canOpen, findItem, isAllowed, NAV_GROUPS, PRIMARY_ITEMS } from './nav';
 
 // MOD-001..MOD-016 from docs/MODULE-MAP.md (ids defined in PROTOTYPE-INVENTORY section 1).
 const MODULE_MAP_IDS = Array.from(
@@ -61,9 +61,32 @@ describe('navigation model', () => {
     const allowed = ['id', 'label', 'mod', 'path'];
     for (const item of allItems()) {
       const keys = Object.keys(item).sort();
-      expect(keys).toEqual(item.perm === undefined ? allowed : [...allowed, 'perm'].sort());
+      const extra = [
+        ...(item.perm === undefined ? [] : ['perm']),
+        ...(item.allScope === true ? ['allScope'] : []),
+      ];
+      expect(keys).toEqual([...allowed, ...extra].sort());
     }
     for (const group of NAV_GROUPS)
       expect(Object.keys(group).sort()).toEqual(['id', 'items', 'label']);
+  });
+});
+
+describe('canOpen (scope narrower than all)', () => {
+  const audit = findItem('#/audit');
+  const lookups = findItem('#/lookups');
+
+  it('opens an all-scope screen only with the all scope', () => {
+    expect(canOpen(audit, [{ perm: 'PERM-113', scope: 'all' }])).toBe(true);
+    expect(canOpen(audit, [{ perm: 'PERM-113', scope: 'stores' }])).toBe(false);
+    expect(canOpen(audit, [{ perm: 'PERM-113', scope: 'own' }])).toBe(false);
+  });
+  it('still lists the item for the narrower scope (the API decides), and denies a missing list', () => {
+    expect(isAllowed(audit, [{ perm: 'PERM-113', scope: 'brand' }])).toBe(true);
+    expect(canOpen(audit, undefined)).toBe(false);
+    expect(canOpen(audit, [])).toBe(false);
+  });
+  it('does not need the all scope for Lookups and Holidays', () => {
+    expect(canOpen(lookups, [{ perm: 'PERM-061', scope: 'brand' }])).toBe(true);
   });
 });

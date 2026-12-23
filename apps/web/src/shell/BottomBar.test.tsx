@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { BottomBar } from './BottomBar';
-import { findItem, PRIMARY_ITEMS } from './nav';
+import { findItem, NAV_GROUPS, PRIMARY_ITEMS } from './nav';
 
 describe('BottomBar', () => {
   it('lists the four primary items and a closed "More" button', () => {
-    const html = renderToString(<BottomBar active={findItem('')} />);
+    const html = renderToString(<BottomBar active={findItem('')} groups={NAV_GROUPS} />);
     const links = html.match(/<a href="#\/[^"]+"/g) ?? [];
     expect(links).toEqual(PRIMARY_ITEMS.map((item) => `<a href="${item.path}"`));
     expect(html).toMatch(/<button[^>]*aria-haspopup="dialog"[^>]*aria-expanded="false"/);
@@ -14,7 +14,9 @@ describe('BottomBar', () => {
   });
 
   it('opens the More sheet: a modal dialog with every module, active item marked', () => {
-    const html = renderToString(<BottomBar active={findItem('#/library')} initialOpen />);
+    const html = renderToString(
+      <BottomBar active={findItem('#/library')} initialOpen groups={NAV_GROUPS} />,
+    );
     expect(html).toMatch(/<button[^>]*aria-expanded="true"/);
     expect(html).toMatch(/role="dialog" aria-modal="true" aria-labelledby="more-sheet-title"/);
     expect(html).toContain('<nav aria-label="All modules">');

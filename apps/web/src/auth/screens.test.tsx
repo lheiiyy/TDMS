@@ -21,6 +21,7 @@ function gate(state: SessionState, startingDelayMs?: number): string {
     signOut: noop,
     retry: () => undefined,
     reportError: () => undefined,
+    refreshAccess: () => Promise.resolve(),
   };
   return renderToString(
     <AuthContext.Provider value={api}>
