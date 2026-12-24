@@ -134,7 +134,8 @@ export const PERMISSION_MATRIX: Readonly<Record<PermId, Row>> = {
   // Adjust one trainee's milestone dates
   'PERM-043': [A, A, A, A, D],
   // Submit import for verification
-  'PERM-044': [A, A, A, A, D],
+  // FS-31 plan L2 (A, Leo): Admin runs imports, so the Admin cell is Y (was `?`).
+  'PERM-044': [A, A, A, A, A],
   // Verify / commit / reject import
   'PERM-045': [
     q('FLAG-001 only', 'FS-22'),

@@ -18,6 +18,7 @@ import { HealthController } from './health.controller.js';
 import { AllExceptionsFilter } from './observability/all-exceptions.filter.js';
 import { ReadinessService } from './readiness.service.js';
 import { ReadyController } from './ready.controller.js';
+import { ImportsModule } from './imports/imports.module.js';
 import { HolidaysModule } from './holidays/holidays.module.js';
 import { JobsModule } from './jobs/jobs.module.js';
 import { LookupsModule } from './lookups/lookups.module.js';
@@ -54,6 +55,8 @@ import { WorkingDaysModule } from './working-days/working-days.module.js';
     FilesModule,
     // FS-26: backups, the restore drill and the integrity job (PERM-114; no restore route).
     BackupModule,
+    // FS-31: the import framework (PERM-044; the verify, commit and reject rule follows PERM-045).
+    ImportsModule,
   ],
   controllers: [HealthController, ReadyController],
   providers: [

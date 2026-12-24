@@ -23,10 +23,14 @@ export class UnitOfWork {
   constructor(private readonly prisma: PrismaService) {}
 
   /** Runs `fn` in a new transaction. A nested call joins the open one instead of starting another. */
-  run<T>(fn: (tx: Transaction) => Promise<T>): Promise<T> {
+  run<T>(fn: (tx: Transaction) => Promise<T>, options?: { timeoutMs?: number }): Promise<T> {
     const open = current.getStore();
     if (open) return fn(open.tx);
-    return this.prisma.$transaction((tx) => current.run({ tx }, () => fn(tx)));
+    const timeout = options?.timeoutMs;
+    return this.prisma.$transaction(
+      (tx) => current.run({ tx }, () => fn(tx)),
+      timeout === undefined ? undefined : { timeout, maxWait: 5_000 },
+    );
   }
 
   /** The transaction of the request being served; throws outside one (no silent root-client writes). */

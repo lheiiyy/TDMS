@@ -74,7 +74,7 @@ The SH and AM columns below are **provisional** (Handover text only; module list
 
 - The flag is orthogonal to role: **it grants exactly one capability** — verify, commit or reject a trainee import (D037, WF-009). It confers no view rights; trainee monitoring and EXECom visibility come from the role (TDD roles; never SH/AM).
 - Set and cleared only by A, with reason, audited; only on TDD users; at least one holder must exist (prototype rule, kept as a guard).
-- Not delegable (DL-07). Whether a submitter may verify their own import is not decided (AMB-12).
+- Not delegable (DL-07). A submitter may not verify their own import (AMB-12, decided in FS-31): the uploader cannot verify, commit or reject their own import, for any kind. FLAG-001 confers no view right beyond the trainee import it decides.
 
 ## 7. Audit requirements
 
@@ -95,7 +95,7 @@ Rule for Admin edits: D021 lets A edit/delete business data as a correction with
 | **Store Health** | O S M Sr A; SH AM (scope) | n/a (computed) | n/a | n/a | n/a | n/a | n/a | n/a | n/a | A (versioned settings) | n/a |
 | **CAPAR** | O S M Sr A; SH AM `?` | O S M Sr | findings/photos: O(asg) S M Sr; A(reason); schedule verification: S M Sr A, O `?` (AMB-05) | A(reason) | close case: S M Sr A | mark Verified; send to QA: O(asg) S M Sr A | n/a | n/a | A | A (stage targets, QA address, lists) | n/a |
 | **Trainees** | O S M Sr A; SH AM — | enroll: O(own) S M Sr; batch: S M Sr, O `?` (AMB-06) | grades/dates: O(own) S M Sr; A `?`; pass below mark or correct final status: `?` (AMB-06) | A(reason) | n/a | n/a | n/a (Passed follows the station rules) | n/a | A | A (durations, components, pass marks, station plans) | n/a |
-| **Trainee import / EXECom** | O S M Sr A; SH AM — | submit: O S M Sr; A `?` | fix rows before submit: submitter | n/a | n/a | verify, commit, reject: FLAG | n/a | n/a | n/a | n/a | set FLAG-001: A |
+| **Trainee import / EXECom** | O S M Sr A; SH AM — | submit: O S M Sr A | fix rows before submit: submitter | n/a | n/a | verify, commit, reject: FLAG | n/a | n/a | n/a | n/a | set FLAG-001: A |
 | **Team Leaders** | O S M Sr A; SH AM — | enroll, entry grades: O(own) S M Sr; A `?` | extend, close, quit: O S M Sr; return to probation: S M Sr; A `?` | A(reason) | n/a (no TL approval, D067) | n/a | O S M Sr; A `?` (AMB-02) | S M Sr; A `?` (AMB-02) | A | A (probation, pass mark, weights, quit reasons) | n/a |
 | **Proficiency / certification** | O S M Sr A; SH AM (scope) | record validation, cross-training: O S M Sr | A(reason) only (renewal = new record) | A(reason) | n/a | n/a | O S M Sr | n/a | A | A (validity, warning window) | n/a |
 | **Expiry tasks** | O(asg) S M Sr A | system | assign: S M Sr; A `?`; schedule: O(asg) S M Sr | n/a | n/a | n/a | n/a | n/a | n/a | A (windows, flag days) | n/a |
@@ -169,7 +169,7 @@ One shared authorization service (not per-module copies) must provide:
 | AMB-09 | Coaching survey import and team attendance log: who | Attendance log: S (§5.9 "a supervisor"); survey: S M after the source is decided | KPI slice |
 | AMB-10 | Who may close a month besides Supervisor; Senior reopen | Close: S M Sr; reopen: M A as §5.6, Sr per Leo | Month-close slice |
 | AMB-11 | SH/AM visible modules and the undefined "acknowledge" action | Defer to v2 | none in v1 |
-| AMB-12 | May the submitter of a trainee import also verify it | No (segregation) — not in the Handover | Import slice |
+| AMB-12 | May the submitter of a trainee import also verify it | **Decided (FS-31): No.** The uploader and the submitter cannot decide their own import (segregation; RULE-010) | Closed |
 | AMB-13 | LMS: who may ask a question | Any signed-in TDD user | LMS slice |
 | AMB-14 | Delegation: re-delegation and delegating FLAG-001 | **Decided by Leo: deny both.** Built in FS-20 | Delegation slice |
 | AMB-15 | Who may request a deactivation (Admin approves, E-03) | S M Sr request; A approves | Deactivation workflow (1E) |
@@ -216,7 +216,7 @@ Fine-grained codes used by `role_permissions`. The §8 matrix is the module view
 | PERM-041 | Enroll trainee / edit grades | Own | Y | Y | Y | ? | — | — | Roles spec; prototype `tCanEdit` |
 | PERM-042 | Create batch | ? | Y | Y | Y | ? | — | — | **Conflict** Roles spec (officer C) vs prototype (supervisor only) |
 | PERM-043 | Adjust one trainee's milestone dates | Y (logged) | Y | Y | Y | ? | — | — | §6.1 |
-| PERM-044 | Submit import for verification | Y | Y | Y | Y | ? | — | — | D022 |
+| PERM-044 | Submit import for verification | Y | Y | Y | Y | Y | — | — | D022 |
 | PERM-045 | Verify / commit / reject import | FLAG-001 only | FLAG-001 only | FLAG-001 only | FLAG-001 only | FLAG-001 only | — | — | D037 |
 | PERM-046 | Pass a trainee below the mark / correct a final status | ? | ? | ? | ? | ? | — | — | prototype only (supervisor); Handover: supervisor records "another result" at Training End |
 | **Proficiency** | | | | | | | | | |

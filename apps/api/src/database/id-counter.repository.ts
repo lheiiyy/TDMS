@@ -23,4 +23,16 @@ export class IdCounterRepository {
       returning last_value`;
     return rows[0]!.last_value;
   }
+
+  /** Takes `count` numbers in one statement and returns the last one (the numbers are last-count+1 .. last). */
+  async nextRange(tx: Transaction, prefix: string, year: number, count: number): Promise<number> {
+    assertTransaction(tx, 'IdCounterRepository.nextRange');
+    const rows = await tx.$queryRaw<{ last_value: number }[]>`
+      insert into id_counters (prefix, year, last_value)
+      values (${prefix}, ${year}::smallint, ${count}::int)
+      on conflict (prefix, year) do update
+        set last_value = id_counters.last_value + ${count}::int, updated_at = now()
+      returning last_value`;
+    return rows[0]!.last_value;
+  }
 }

@@ -32,6 +32,6 @@ export function fileStoreFor(config: FilesConfig): FileStore {
     FilesService,
     OrphanReportService,
   ],
-  exports: [FileOwnerRegistry, FileStore],
+  exports: [FileOwnerRegistry, FileStore, FilesRepository],
 })
 export class FilesModule {}

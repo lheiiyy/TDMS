@@ -23,6 +23,7 @@ describe('AuditWriter (unit)', () => {
       'ADMIN.RESTORED',
       'DELEGATION.APPROVED',
       'EMPLOYEE.DEACTIVATED',
+      'IMPORT.REJECTED',
       'MONTH.REOPENED',
     ]);
   });

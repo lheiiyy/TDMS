@@ -74,7 +74,6 @@ export const QUESTION_CELLS: readonly (readonly [PermId, MatrixRole])[] = [
   ['PERM-042', 'officer'],
   ['PERM-042', 'admin'],
   ['PERM-043', 'admin'],
-  ['PERM-044', 'admin'],
   ['PERM-046', 'officer'],
   ['PERM-046', 'supervisor'],
   ['PERM-046', 'manager'],
