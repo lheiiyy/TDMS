@@ -171,7 +171,7 @@ export function checkMasterRow(
   return out;
 }
 
-/** The unit separator between cells and the line feed between rows of the canonical text (neither can be in a cell). */
+/** The unit separator between cells (`parseCsv` rejects it in a file) and the line feed between rows of the canonical text (a quoted cell may hold a line feed, which the digest keeps as it is). */
 const CELL_SEP = '\u001f';
 
 /**

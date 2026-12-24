@@ -159,6 +159,33 @@ test('the real db/migrations: up from empty, a second up is a no-op, down return
   });
 });
 
+test('0022 down is refused while a master kind batch exists, and changes nothing', async () => {
+  await withEmptyDatabase(async (url) => {
+    await runMigrations({ url, dir: REAL_DIR, command: 'up' });
+    await query(
+      url,
+      "insert into users (id, hr_employee_no, short_name, role_code, password_hash) values ('USR-0001', '1', 'Synthetic', 'admin', 'x')",
+    );
+    await query(
+      url,
+      "insert into import_batches (id, kind, uploaded_by) values ('IMP-000001', 'brand', 'USR-0001')",
+    );
+    await assert.rejects(
+      runMigrations({ url, dir: REAL_DIR, command: 'down' }),
+      /import_batches_kind_values/,
+    );
+    const batches = await query(url, 'select id, kind from import_batches');
+    assert.deepEqual(batches.rows, [{ id: 'IMP-000001', kind: 'brand' }]);
+    const latest = await runMigrations({ url, dir: REAL_DIR, command: 'up' });
+    assert.deepEqual(latest.ran, []);
+    assert.equal(latest.applied.at(-1).version, '0022');
+    await query(
+      url,
+      "insert into import_batches (id, kind, uploaded_by) values ('IMP-000002', 'station', 'USR-0001')",
+    );
+  });
+});
+
 test('up applies every migration in order, with sequence default, CHECK and append-only table', async () => {
   await withEmptyDatabase(async (url) => {
     const result = await runMigrations({ url, dir: FIXTURES, command: 'up' });

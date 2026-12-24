@@ -414,7 +414,8 @@ export class ImportsService {
           seen.add(c.legacyKey);
         }
         // FS-32: two rows of one file that would take the same code or name (flagged on the later row).
-        if (c.errors.length === 0)
+        // A row that is already imported writes nothing, so it reserves no natural key.
+        if (c.errors.length === 0 && c.rowStatus !== 'already_imported')
           for (const nk of importer.naturalKeys?.(row.raw) ?? []) {
             if (seenNatural.has(nk.key)) {
               c.errors.push({ field: nk.field, code: 'DUPLICATE' });
@@ -482,14 +483,15 @@ export class ImportsService {
           c.rowStatus = 'invalid';
         }
         const importer = this.importerFor(b.kind);
-        if (c.errors.length === 0 && importer.naturalKeys) {
-          // FS-32: the same natural key as another row of this file (rows that are skipped or invalid do not count).
+        if (c.errors.length === 0 && c.rowStatus !== 'already_imported' && importer.naturalKeys) {
+          // FS-32: the same natural key as another row of this file (rows that are skipped, invalid or already imported do not count).
           const mine = new Set(importer.naturalKeys(raw ?? row.raw).map((k) => k.key));
           for (const other of await this.repo.allRows(tx, b.id)) {
             if (
               other.id === row.id ||
               other.row_status === 'skipped' ||
-              other.row_status === 'invalid'
+              other.row_status === 'invalid' ||
+              other.row_status === 'already_imported'
             )
               continue;
             const hit = importer.naturalKeys(other.raw).find((k) => mine.has(k.key));

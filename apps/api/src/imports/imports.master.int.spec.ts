@@ -316,6 +316,11 @@ describe('Master data importers (integration, real PostgreSQL; FS-32)', () => {
       const d = await dry(edited, 'region');
       expect(d.detail.report.summary).toMatchObject({ new: 1, unchanged: 1, rejected: 0 });
     });
+    it('an unchanged row writes nothing, so it does not reserve its source name for a new row', async () => {
+      const edited = ['legacy_ref,name', 'R-1,Alpha Zone', 'R-9,Alpha Zone'].join('\n');
+      const d = await dry(edited, 'region');
+      expect(d.detail.report.summary).toMatchObject({ new: 1, unchanged: 1, rejected: 0 });
+    });
   });
 
   describe('rejected rows and dependency order (items 1, 4)', () => {
