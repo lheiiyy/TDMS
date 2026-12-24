@@ -7,6 +7,8 @@ import { HistoryWriter } from '../database/history.writer.js';
 import { IdService } from '../database/id.service.js';
 import type { Transaction } from '../database/transaction.js';
 import { UnitOfWork } from '../database/unit-of-work.js';
+import { FileStore, storageKeyOf } from '../files/file-store.port.js';
+import { FilesRepository } from '../files/files.repository.js';
 import { Clock } from '../settings/clock.port.js';
 import { ImporterRegistry, type ImportActor, type ImporterPort } from './importer.port.js';
 import { ImportsRepository, type BatchRow, type ImportRowRow } from './imports.repository.js';
@@ -119,6 +121,8 @@ export class ImportsService {
     private readonly history: HistoryWriter,
     private readonly ids: IdService,
     private readonly clock: Clock,
+    private readonly files: FilesRepository,
+    private readonly store: FileStore,
   ) {}
 
   // ------------------------------------------------------------------------------------------ helpers
@@ -288,6 +292,9 @@ export class ImportsService {
         },
       ]);
     const csv = parsed.value;
+    // The FIL id comes from its own short transaction (as in FilesService.upload), so a stray object is never
+    // overwritten by a later upload if this transaction fails after the object was written.
+    const fileId = await this.uow.run((tx) => this.ids.allocate('FIL', undefined, tx));
     return this.uow.run(async (tx) => {
       const who = await this.decider(tx, actor);
       const b = await this.load(tx, id, who, true);
@@ -304,7 +311,8 @@ export class ImportsService {
             message: 'Column is missing.',
           })),
         );
-      const sha256 = createHash('sha256').update(checked.value.csv, 'utf8').digest('hex');
+      const csvBytes = new TextEncoder().encode(checked.value.csv);
+      const sha256 = createHash('sha256').update(csvBytes).digest('hex');
       const rowIds = await this.ids.allocateMany('IMR', undefined, csv.rows.length, tx);
       const rowNo = csv.rows.length;
       await this.repo.insertRows(
@@ -312,6 +320,21 @@ export class ImportsService {
         b.id,
         csv.rows.map((raw, i) => ({ id: rowIds[i]!, rowNo: i + 1, raw })),
       );
+      // The original CSV is kept through the FileStore (plan L3 A / T2). The batch link is the `files` row
+      // (owner_record_type 'import_batch', owner_record_id = the batch id); a row fix never touches it.
+      const storageKey = storageKeyOf(fileId);
+      await this.files.insert(tx, {
+        id: fileId,
+        storageKey,
+        ownerType: ENTITY,
+        ownerId: b.id,
+        kind: 'import_csv',
+        mime: 'text/csv',
+        size: csvBytes.length,
+        sha256,
+        userId: actor.userId,
+      });
+      await this.store.put(storageKey, csvBytes);
       await this.repo.setUpload(tx, b.id, {
         fileName: checked.value.fileName,
         sha256,

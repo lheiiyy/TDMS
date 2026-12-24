@@ -327,6 +327,42 @@ describe('Imports (integration, real PostgreSQL; FS-31)', () => {
   });
 
   describe('fix, skip and submit (item 2, RULE-091)', () => {
+    it('keeps the uploaded CSV in the FileStore, linked by a files row, and a row fix leaves it intact', async () => {
+      const { id } = await started(FILE);
+      const link = await q<{
+        id: string;
+        kind: string;
+        mime: string;
+        sha256: string;
+        size: number;
+      }>(
+        `select id, kind, mime, sha256, size::int as size from files where owner_record_type = 'import_batch' and owner_record_id = '${id}'`,
+      );
+      expect(link).toHaveLength(1);
+      expect(link[0]).toMatchObject({ kind: 'import_csv', mime: 'text/csv' });
+      const original = await store.get(`files/${link[0]!.id}`);
+      expect(original).not.toBeNull();
+      expect(new TextDecoder().decode(original!)).toBe(FILE);
+      expect(link[0]!.size).toBe(original!.length);
+      await call('POST', `/api/v1/imports/${id}/validate`);
+      const rows = (await call('GET', `/api/v1/imports/${id}/rows?status=invalid`)).body.data as {
+        id: string;
+        row_version: number;
+      }[];
+      const fix = await call('PATCH', `/api/v1/imports/${id}/rows/${rows[0]!.id}`, {
+        row_version: rows[0]!.row_version,
+        decision: 'fix',
+        values: { name: 'Changed Synthetic' },
+      });
+      expect(fix.status).toBe(200);
+      const after = await store.get(`files/${link[0]!.id}`);
+      expect(new TextDecoder().decode(after!)).toBe(FILE);
+      const audit = await q<{ new_value: unknown }>(
+        `select new_value from audit_log where record_id = '${id}'`,
+      );
+      expect(JSON.stringify(audit)).not.toContain(link[0]!.id);
+    });
+
     it('blocks submit until every row is valid or skipped, then submits', async () => {
       const { id } = await started(FILE);
       await call('POST', `/api/v1/imports/${id}/validate`);
