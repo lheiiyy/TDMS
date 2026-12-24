@@ -3,7 +3,14 @@ import { renderToString } from 'react-dom/server';
 import type { ApiError } from '../auth/client';
 import type { LoadState } from '../admin/useLoad';
 import { actionErrorText } from './errorText';
-import { actionsFor, kindText, statusText, type Batch, type BatchDetail } from './client';
+import {
+  actionsFor,
+  kindText,
+  mayDecideKind,
+  statusText,
+  type Batch,
+  type BatchDetail,
+} from './client';
 import { BatchActionsBar, BatchListView, isParty, ReportView } from './ImportsScreen';
 import { RowEditor } from './RowTable';
 
@@ -175,6 +182,43 @@ describe('review report and row editor', () => {
     expect(html).toContain('Save fix');
     expect(html).toContain('Skip row');
     expect(html).toContain('Ana Synthetic');
+  });
+});
+
+describe('who may decide, from /me (FS-32 follow-up)', () => {
+  it('needs FLAG-001 for a trainee import and the Admin role for any other kind', () => {
+    expect(mayDecideKind('trainee', 'admin', false)).toBe(false);
+    expect(mayDecideKind('trainee', 'trainer', true)).toBe(true);
+    expect(mayDecideKind('trainee', undefined, undefined)).toBe(false);
+    expect(mayDecideKind('brand', 'admin', false)).toBe(true);
+    expect(mayDecideKind('brand', 'trainer', true)).toBe(false);
+    expect(mayDecideKind('store', undefined, true)).toBe(false);
+  });
+  it('hides verify, commit and reject when the person may not decide this kind', () => {
+    const submitted = DETAIL({ status: 'submitted', submitted_by: 'USR-2' });
+    expect(actionsFor(submitted, true, true, false, false)).toMatchObject({
+      verify: false,
+      commit: false,
+      reject: false,
+    });
+    expect(actionsFor(submitted, true, true, false, true).verify).toBe(true);
+    expect(actionsFor(DETAIL({ status: 'verified' }), true, true, false, false).commit).toBe(false);
+  });
+  it('names a kind with no importer and an unreadable file', () => {
+    expect(
+      actionErrorText({
+        code: 'VALIDATION',
+        status: 422,
+        fields: [{ path: 'kind', code: 'VALUE', message: 'x' }],
+      } as ApiError),
+    ).toContain('No importer is installed for this kind');
+    expect(
+      actionErrorText({
+        code: 'VALIDATION',
+        status: 422,
+        fields: [{ path: 'csv', code: 'VALUE', message: 'x' }],
+      } as ApiError),
+    ).toContain('could not be read as CSV');
   });
 });
 

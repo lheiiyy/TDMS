@@ -58,7 +58,12 @@ function check(values: Record<string, string>, imported: Set<string>) {
 
 async function mockApi(
   context: BrowserContext,
-  options: { capabilities?: string[]; conflictOnce?: boolean } = {},
+  options: {
+    capabilities?: string[];
+    conflictOnce?: boolean;
+    roleCode?: string;
+    noImporter?: boolean;
+  } = {},
 ): Promise<{ sent: Sent[]; signInAs: (userId: string) => void }> {
   const sent: Sent[] = [];
   let me = 'USR-T';
@@ -130,7 +135,7 @@ async function mockApi(
               user_id: me,
               hr_employee_no: '9001',
               short_name: 'Test',
-              role_code: 'admin',
+              role_code: options.roleCode ?? 'admin',
             },
             must_change_password: false,
             capabilities: caps.map((perm) => ({ perm, scope: 'all' })),
@@ -144,6 +149,17 @@ async function mockApi(
       const batch = batches.find((b) => b.id === seg[2]);
       if (path === '/imports' && request.method() === 'GET')
         return answer(route, 200, { ok: true, data: batches.map(view), meta: { page: {} } });
+      if (path === '/imports' && request.method() === 'POST' && options.noImporter) {
+        return answer(route, 422, {
+          ok: false,
+          error: {
+            code: 'VALIDATION',
+            message: 'x',
+            fields: [{ path: 'kind', code: 'VALUE', message: 'x' }],
+          },
+          meta: {},
+        });
+      }
       if (path === '/imports' && request.method() === 'POST') {
         const created: Batch = {
           id: `IMP-00000${String(batches.length + 1)}`,
@@ -362,6 +378,44 @@ for (const { width, height } of WIDTHS) {
       await expect(page.getByLabel('Reason for rejecting')).toHaveCount(0);
       await expect(button(page, 'Confirm reject')).toHaveCount(0);
       await expect(button(page, 'Reject import')).toHaveCount(0);
+    });
+
+    test('a person whose role may not decide this kind sees no verify, commit or reject', async ({
+      page,
+      context,
+    }) => {
+      const api = await mockApi(context, { roleCode: 'trainer' });
+      await page.goto('/#/imports');
+      await newImportWithFile(page);
+      await page.getByLabel('Fix or skip row 2').click();
+      await page.getByLabel('ref', { exact: true }).fill('P-002');
+      await button(page, 'Save fix').click();
+      await page.getByLabel('Fix or skip row 3').click();
+      await button(page, 'Skip row').click();
+      await button(page, 'Submit for verification').click();
+      await expect(main(page)).toContainText('Submitted');
+      api.signInAs('USR-V');
+      await page.reload();
+      await page.getByLabel('Open import IMP-000001').click();
+      await expect(main(page)).toContainText('Submitted');
+      await expect(button(page, 'Verify')).toHaveCount(0);
+      await expect(button(page, 'Commit')).toHaveCount(0);
+      await expect(button(page, 'Reject import')).toHaveCount(0);
+    });
+
+    test('a kind with no importer says so in plain text', async ({ page, context }, testInfo) => {
+      await mockApi(context, { noImporter: true });
+      await page.goto('/#/imports');
+      await button(page, 'New import').click();
+      await expect(main(page)).toContainText('No importer is installed for this kind.');
+      await noHorizontalScroll(page);
+      if (testInfo.project.name === 'chromium') {
+        await page.screenshot({
+          path: UPDATE_SCREENS
+            ? `../../docs/screens/fs-32/no-importer-${String(width)}.png`
+            : testInfo.outputPath(`no-importer-${String(width)}.png`),
+        });
+      }
     });
 
     test('a role without the capability sees the denied page', async ({ page, context }) => {

@@ -118,6 +118,19 @@ export const kindText = (kind: string): string =>
   KIND_OPTIONS.find((o) => o.value === kind)?.label ?? kind;
 export const statusText = (status: string): string => STATUS_TEXT[status] ?? status;
 
+/**
+ * Who may verify, commit or reject by kind (the same rule as the API, import-rules mayDecide): a trainee import needs a
+ * FLAG-001 holder (`flags.execom_officer` from /me); any other kind needs the Admin role (`role_code` from /me).
+ * The API checks again on every call; this only hides buttons that would be refused.
+ */
+export function mayDecideKind(
+  kind: string,
+  roleCode: string | undefined,
+  execomOfficer: boolean | undefined,
+): boolean {
+  return kind === 'trainee' ? execomOfficer === true : roleCode === 'admin';
+}
+
 /** What the person may do with a batch in its status. Pure; the API checks the role again on every call. */
 export interface BatchActions {
   readonly upload: boolean;
@@ -133,6 +146,7 @@ export function actionsFor(
   canSubmitRows: boolean,
   hasPerm: boolean,
   isParty = false,
+  mayDecide = true,
 ): BatchActions {
   const none: BatchActions = {
     upload: false,
@@ -152,8 +166,8 @@ export function actionsFor(
     editRows: editable,
     submit: (s === 'validated' || s === 'previewed') && canSubmitRows,
     // The uploader and the submitter can never decide (RULE-010): the API refuses, so the screen hides them.
-    verify: s === 'submitted' && !isParty,
-    commit: s === 'verified' && !isParty,
-    reject: (editable || s === 'submitted' || s === 'verified') && !isParty,
+    verify: s === 'submitted' && !isParty && mayDecide,
+    commit: s === 'verified' && !isParty && mayDecide,
+    reject: (editable || s === 'submitted' || s === 'verified') && !isParty && mayDecide,
   };
 }
