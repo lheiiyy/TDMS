@@ -14,7 +14,7 @@ describe('Rail', () => {
     expect(html).toContain('Show full navigation');
     expect(html).toMatch(/\bw-rail\b/);
     const links = html.match(/<a [^>]*>/g) ?? [];
-    expect(links.length).toBe(28);
+    expect(links.length).toBe(29);
     for (const link of links) {
       const label = /aria-label="([^"]+)"/.exec(link)?.[1];
       expect(label, link).toBeTruthy();

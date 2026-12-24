@@ -14,4 +14,5 @@ export const PERM = {
   audit: 'PERM-113',
   matrix: 'PERM-118',
   masterData: 'PERM-061',
+  imports: 'PERM-044',
 } as const;

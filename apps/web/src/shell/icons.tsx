@@ -69,6 +69,7 @@ PATHS.lookups = PATHS['master-data'];
 // FS-30: the master data screens share the master data glyph.
 for (const id of ['brands', 'regions', 'locations', 'positions', 'stations', 'programs'])
   PATHS[id] = PATHS['master-data'];
+PATHS.imports = PATHS.library;
 PATHS.holidays = PATHS.calendar;
 PATHS.settings = PATHS.admin;
 PATHS.audit = PATHS.reports;
