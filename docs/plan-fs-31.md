@@ -89,7 +89,7 @@ APPROVED by Leo on 2026-12-24 (issue #203; L1 A to L6 A as recommended; L7 chang
 
 ## Status
 
-PR 1 of 2 (API, T1 to T3) merged (PR #204, 9fb77ff). PR 2 of 2 (web, T4 to T6) built on `claude/fs-31-web`: the Imports screen, nav item, unit tests (`imports.test.tsx`), e2e at three widths (`imports.e2e.ts`), the two NIT tests from the review of PR 1, and the status documents. Web unit 377 pass, Playwright Chromium 178 pass, `imports.int.spec.ts` 22 pass.
+PR 1 of 2 (API, T1 to T3) merged (PR #204, 9fb77ff). PR 2 of 2 (web, T4 to T6) built on `claude/fs-31-web`: the Imports screen, nav item, unit tests (`imports.test.tsx`), e2e at three widths (`imports.e2e.ts`), the two NIT tests from the review of PR 1, and the status documents. Web unit 380 pass, Playwright Chromium 181 pass after the review rounds (corrected in FS-32 PR 2; the screenshots are committed in `docs/screens/fs-31/`), `imports.int.spec.ts` 22 pass.
 
 Decisions applied:
 - L1 A: migration `0021_import_framework` (up and down), tables `import_batches` and `import_rows`.
