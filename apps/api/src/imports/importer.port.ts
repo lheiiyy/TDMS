@@ -16,6 +16,12 @@ export interface RowCheck {
   errors: importRules.RowError[];
 }
 
+/** A value that must be unique inside one file (for example a brand code); `field` is the CSV column to flag. */
+export interface NaturalKey {
+  field: string;
+  key: string;
+}
+
 export interface CreatedRecord {
   type: string;
   id: string;
@@ -30,6 +36,13 @@ export interface ImporterPort {
   readonly kind: importRules.ImportKind;
   /** Columns the file must have (checked once at upload). */
   readonly columns: readonly string[];
+  /** Columns read when the file has them (FS-32); a missing optional column is not an upload error. */
+  readonly optionalColumns?: readonly string[];
+  /**
+   * Keys that must be unique among the rows of one file besides `legacy_ref` (FS-32: the code and name a master
+   * record is unique by). The framework flags the later row with `DUPLICATE` on `field`. Pure, reads no database.
+   */
+  naturalKeys?(raw: Readonly<Record<string, string>>): NaturalKey[];
   /** Validates one row's raw text values. Reads only; a dry run runs this and nothing else. */
   validate(raw: Readonly<Record<string, string>>, tx: Transaction): Promise<RowCheck>;
   /** The record already created for this `legacy_ref` key (`<kind>:<ref>`), or null. Reads only. */

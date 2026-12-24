@@ -80,6 +80,7 @@ test('the real db/migrations: up from empty, a second up is a no-op, down return
       '0019_approval_requests',
       '0020_delegations',
       '0021_import_framework',
+      '0022_import_master_kinds',
     ]);
     assert.deepEqual(await userTables(url), [
       '_meta',
@@ -142,6 +143,7 @@ test('the real db/migrations: up from empty, a second up is a no-op, down return
         '0019',
         '0020',
         '0021',
+        '0022',
       ],
     );
 
@@ -154,6 +156,33 @@ test('the real db/migrations: up from empty, a second up is a no-op, down return
     assert.deepEqual(down.applied, []);
     assert.deepEqual(await userTables(url), ['_meta']);
     assert.equal(await publicFunctions(url), 0);
+  });
+});
+
+test('0022 down is refused while a master kind batch exists, and changes nothing', async () => {
+  await withEmptyDatabase(async (url) => {
+    await runMigrations({ url, dir: REAL_DIR, command: 'up' });
+    await query(
+      url,
+      "insert into users (id, hr_employee_no, short_name, role_code, password_hash) values ('USR-0001', '1', 'Synthetic', 'admin', 'x')",
+    );
+    await query(
+      url,
+      "insert into import_batches (id, kind, uploaded_by) values ('IMP-000001', 'brand', 'USR-0001')",
+    );
+    await assert.rejects(
+      runMigrations({ url, dir: REAL_DIR, command: 'down' }),
+      /import_batches_kind_values/,
+    );
+    const batches = await query(url, 'select id, kind from import_batches');
+    assert.deepEqual(batches.rows, [{ id: 'IMP-000001', kind: 'brand' }]);
+    const latest = await runMigrations({ url, dir: REAL_DIR, command: 'up' });
+    assert.deepEqual(latest.ran, []);
+    assert.equal(latest.applied.at(-1).version, '0022');
+    await query(
+      url,
+      "insert into import_batches (id, kind, uploaded_by) values ('IMP-000002', 'station', 'USR-0001')",
+    );
   });
 });
 

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { errors, importRules as rules } from '@tdms/shared';
+import { errors, importRules as rules, masterImportRules } from '@tdms/shared';
 import { BackupService } from '../backup/backup.service.js';
 import { AuditWriter } from '../database/audit.writer.js';
 import { HistoryWriter } from '../database/history.writer.js';
@@ -37,6 +37,21 @@ export interface ReportView {
   counts: rules.RowCounts;
   rejected: { row_no: number; errors: rules.RowError[] }[];
   can_submit: boolean;
+  /** FS-32: counts per outcome and the checksum of the source rows; null for a kind with no master contract. */
+  summary: ImportSummary | null;
+}
+
+/**
+ * FS-32 (S4 A): `new` rows would be (or were) created, `unchanged` rows already have their record (`legacy_ref`),
+ * `rejected` rows are invalid, `skipped` rows were set aside. `checksum` is the SHA-256 of the canonical rows
+ * (`masterImportRules.canonicalRowsText`), equal in the dry run and in the commit result.
+ */
+export interface ImportSummary {
+  new: number;
+  unchanged: number;
+  rejected: number;
+  skipped: number;
+  checksum: string;
 }
 
 export interface BatchDetail extends BatchView {
@@ -242,6 +257,27 @@ export class ImportsService {
       counts,
       rejected: await this.repo.rejectedRows(tx, b.id),
       can_submit: rules.canTransition(b.status, 'submitted') && rules.canSubmit(counts),
+      summary: await this.summary(tx, b, counts),
+    };
+  }
+
+  private async summary(
+    tx: Transaction,
+    b: BatchRow,
+    counts: rules.RowCounts,
+  ): Promise<ImportSummary | null> {
+    if (!masterImportRules.isMasterKind(b.kind) || b.row_count === 0) return null;
+    const rows = await this.repo.allRows(tx, b.id);
+    const text = masterImportRules.canonicalRowsText(
+      b.kind,
+      rows.map((r) => r.raw),
+    );
+    return {
+      new: counts.valid + counts.committed,
+      unchanged: counts.already_imported,
+      rejected: counts.invalid,
+      skipped: counts.skipped,
+      checksum: createHash('sha256').update(text, 'utf8').digest('hex'),
     };
   }
 
@@ -365,6 +401,7 @@ export class ImportsService {
         ]);
       const importer = this.importerFor(b.kind);
       const seen = new Set<string>();
+      const seenNatural = new Set<string>();
       const results: Parameters<ImportsRepository['updateRowChecks']>[1] = [];
       for (const row of await this.repo.allRows(tx, b.id)) {
         if (row.row_status === 'skipped') continue;
@@ -376,6 +413,15 @@ export class ImportsService {
           }
           seen.add(c.legacyKey);
         }
+        // FS-32: two rows of one file that would take the same code or name (flagged on the later row).
+        // A row that is already imported writes nothing, so it reserves no natural key.
+        if (c.errors.length === 0 && c.rowStatus !== 'already_imported')
+          for (const nk of importer.naturalKeys?.(row.raw) ?? []) {
+            if (seenNatural.has(nk.key)) {
+              c.errors.push({ field: nk.field, code: 'DUPLICATE' });
+              c.rowStatus = 'invalid';
+            } else seenNatural.add(nk.key);
+          }
         results.push({
           id: row.id,
           rowStatus: c.rowStatus,
@@ -435,6 +481,26 @@ export class ImportsService {
         ) {
           c.errors.push({ field: 'legacy_ref', code: 'DUPLICATE' });
           c.rowStatus = 'invalid';
+        }
+        const importer = this.importerFor(b.kind);
+        if (c.errors.length === 0 && c.rowStatus !== 'already_imported' && importer.naturalKeys) {
+          // FS-32: the same natural key as another row of this file (rows that are skipped, invalid or already imported do not count).
+          const mine = new Set(importer.naturalKeys(raw ?? row.raw).map((k) => k.key));
+          for (const other of await this.repo.allRows(tx, b.id)) {
+            if (
+              other.id === row.id ||
+              other.row_status === 'skipped' ||
+              other.row_status === 'invalid' ||
+              other.row_status === 'already_imported'
+            )
+              continue;
+            const hit = importer.naturalKeys(other.raw).find((k) => mine.has(k.key));
+            if (hit) {
+              c.errors.push({ field: hit.field, code: 'DUPLICATE' });
+              c.rowStatus = 'invalid';
+              break;
+            }
+          }
         }
         next = { rowStatus: c.rowStatus, errors: c.errors, legacyRef: c.legacyKey };
       }
@@ -594,6 +660,7 @@ export class ImportsService {
         created++;
       }
       await this.repo.markManyCommitted(tx, committed);
+      const summary = await this.summary(tx, b, await this.repo.counts(tx, b.id));
       await this.repo.setStatus(tx, b.id, {
         status: 'recorded',
         userId: actor.userId,
@@ -602,7 +669,12 @@ export class ImportsService {
       await this.note(tx, b, actor, {
         action: 'IMPORT.COMMITTED',
         to: 'recorded',
-        value: { created, already_imported: existing, backup_id: backup.backup_id },
+        value: {
+          created,
+          already_imported: existing,
+          backup_id: backup.backup_id,
+          ...(summary ? { checksum: summary.checksum } : {}),
+        },
       });
       return this.detail(tx, (await this.repo.getBatch(tx, b.id, false))!);
     }, BULK);

@@ -91,17 +91,28 @@ export class BrandsService {
 
   async create(body: unknown, actor: Actor): Promise<BrandRow> {
     const input = check(masterData.checkBrandCreate(body));
-    return this.uow.run(async (tx) => {
-      if (await this.repo.codeTaken(tx, input.code)) throw taken('code');
-      if (await this.repo.activeNameTaken(tx, input.name, null)) throw taken('name');
-      const saved = await this.repo.insert(
-        tx,
-        { id: await this.ids.allocate('BRD', undefined, tx), ...input },
-        actor.userId,
-      );
-      await this.writeAudit(tx, BRAND_EVENTS.created, saved.id, null, saved, actor, null);
-      return saved;
-    });
+    return this.uow.run((tx) => this.insertIn(tx, input, actor));
+  }
+
+  /** The same create inside the caller's transaction (FS-32 S3, the import commit); it opens none of its own. */
+  async createIn(tx: Transaction, body: unknown, actor: Actor): Promise<BrandRow> {
+    return this.insertIn(tx, check(masterData.checkBrandCreate(body)), actor);
+  }
+
+  private async insertIn(
+    tx: Transaction,
+    input: masterData.BrandCreateInput,
+    actor: Actor,
+  ): Promise<BrandRow> {
+    if (await this.repo.codeTaken(tx, input.code)) throw taken('code');
+    if (await this.repo.activeNameTaken(tx, input.name, null)) throw taken('name');
+    const saved = await this.repo.insert(
+      tx,
+      { id: await this.ids.allocate('BRD', undefined, tx), ...input },
+      actor.userId,
+    );
+    await this.writeAudit(tx, BRAND_EVENTS.created, saved.id, null, saved, actor, null);
+    return saved;
   }
 
   /** Edits name and colour; `code` is permanent and is not a field of the body. */
