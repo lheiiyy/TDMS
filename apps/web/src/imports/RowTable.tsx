@@ -188,6 +188,8 @@ export function RowTable({
                   onFix={(values) => void save(row, 'fix', values)}
                   onSkip={() => void save(row, 'skip')}
                   onCancel={() => {
+                    setStale(false);
+                    setError(undefined);
                     setEditing(undefined);
                   }}
                 />

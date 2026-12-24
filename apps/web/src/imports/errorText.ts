@@ -13,6 +13,12 @@ export function actionErrorText(error: ApiError): string {
     const columns = (error.fields ?? [])
       .filter((f) => f.path.startsWith('csv.'))
       .map((f) => f.path.slice('csv.'.length));
+    if (error.fields?.some((f) => f.path === 'kind'))
+      return 'No importer is installed for this kind. Choose another kind.';
+    if (error.fields?.some((f) => f.path === 'csv' && f.code === 'LENGTH'))
+      return 'The file has too many rows or is too long. Split it into smaller files and choose a file again.';
+    if (error.fields?.some((f) => f.path === 'csv'))
+      return 'The file could not be read as CSV. Check the file and choose it again.';
     if (columns.length > 0)
       return `The file is missing ${columns.length === 1 ? 'this column' : 'these columns'}: ${columns.join(', ')}. Add ${columns.length === 1 ? 'it' : 'them'} and choose the file again.`;
   }
