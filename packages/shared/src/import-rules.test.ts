@@ -130,6 +130,13 @@ describe('import rules: who may decide', () => {
     assert.ok(!flag.allowed && flag.ruleId === 'RULE-010');
     assert.equal(r.mayDecide('history', who(), null, 'USR-0001').allowed, true);
   });
+  it('never lets the submitter decide a non-trainee import', () => {
+    const own = r.mayDecide('history', who(), 'USR-0002');
+    assert.ok(!own.allowed && own.ruleId === 'RULE-010');
+  });
+  it('refuses a __proto__ header', () => {
+    assert.ok(!r.parseCsv('a,__proto__\n1,2\n').ok);
+  });
   it('leaves the other kinds to an Admin', () => {
     assert.equal(r.mayDecide('history', who(), 'USR-0001').allowed, true);
     assert.equal(

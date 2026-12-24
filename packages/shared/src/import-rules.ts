@@ -150,6 +150,7 @@ export function parseCsv(input: string): CsvResult {
   if (quoted) return { ok: false, code: 'FORMAT', line: startLine };
   if (lines.length === 0) return { ok: false, code: 'EMPTY', line: 0 };
   const header = lines[0]!.map((h) => h.trim());
+  if (header.includes('__proto__')) return { ok: false, code: 'FORMAT', line: 1 };
   if (
     header.length > MAX_COLUMNS ||
     header.some((h) => h === '' || h.length > 60) ||
@@ -255,18 +256,18 @@ export function mayDecide(
       ruleId: RULE_FLAG_VERIFY,
       message: 'You cannot decide an import you uploaded.',
     };
+  if (submittedBy !== null && submittedBy === who.userId)
+    return {
+      allowed: false,
+      ruleId: RULE_FLAG_VERIFY,
+      message: 'You cannot decide an import you submitted.',
+    };
   if (kind === 'trainee') {
     if (!who.execomOfficer)
       return {
         allowed: false,
         ruleId: null,
         message: 'A FLAG-001 holder must decide a trainee import.',
-      };
-    if (submittedBy !== null && submittedBy === who.userId)
-      return {
-        allowed: false,
-        ruleId: RULE_FLAG_VERIFY,
-        message: 'You cannot decide an import you submitted.',
       };
     return { allowed: true };
   }

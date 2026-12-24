@@ -237,7 +237,7 @@ export class ImportsService {
     return {
       counts,
       rejected: await this.repo.rejectedRows(tx, b.id),
-      can_submit: rules.isEditable(b.status) && rules.canSubmit(counts),
+      can_submit: rules.canTransition(b.status, 'submitted') && rules.canSubmit(counts),
     };
   }
 
