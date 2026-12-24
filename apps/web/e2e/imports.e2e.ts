@@ -32,6 +32,7 @@ interface Batch {
   id: string;
   status: string;
   file_name: string | null;
+  submitted_by: string | null;
   row_version: number;
   rows: Row[];
 }
@@ -58,8 +59,9 @@ function check(values: Record<string, string>, imported: Set<string>) {
 async function mockApi(
   context: BrowserContext,
   options: { capabilities?: string[]; conflictOnce?: boolean } = {},
-): Promise<{ sent: Sent[] }> {
+): Promise<{ sent: Sent[]; signInAs: (userId: string) => void }> {
   const sent: Sent[] = [];
+  let me = 'USR-T';
   const batches: Batch[] = [];
   const imported = new Set<string>();
   let conflict = options.conflictOnce ?? false;
@@ -83,7 +85,7 @@ async function mockApi(
     file_name: b.file_name,
     row_count: b.rows.length,
     uploaded_by: 'USR-T',
-    submitted_by: null,
+    submitted_by: b.submitted_by,
     verified_by: null,
     reject_reason: null,
     backup_id: null,
@@ -125,7 +127,7 @@ async function mockApi(
           ok: true,
           data: {
             user: {
-              user_id: 'USR-T',
+              user_id: me,
               hr_employee_no: '9001',
               short_name: 'Test',
               role_code: 'admin',
@@ -147,6 +149,7 @@ async function mockApi(
           id: `IMP-00000${String(batches.length + 1)}`,
           status: 'uploaded',
           file_name: null,
+          submitted_by: null,
           row_version: 1,
           rows: [],
         };
@@ -213,7 +216,10 @@ async function mockApi(
         }
         batch.status = 'validated';
         batch.row_version += 1;
-      } else if (seg[3] === 'submit') batch.status = 'submitted';
+      } else if (seg[3] === 'submit') {
+        batch.status = 'submitted';
+        batch.submitted_by = me;
+      } else if (seg[3] === 'reject') batch.status = 'rejected';
       else if (seg[3] === 'verify') batch.status = 'verified';
       else if (seg[3] === 'commit') {
         batch.status = 'recorded';
@@ -227,7 +233,12 @@ async function mockApi(
       return answer(route, 200, { ok: true, data: detail(batch), meta: {} });
     },
   );
-  return { sent };
+  return {
+    sent,
+    signInAs: (userId) => {
+      me = userId;
+    },
+  };
 }
 
 const main = (page: Page) => page.locator('main');
@@ -267,6 +278,7 @@ for (const { width, height } of WIDTHS) {
       // The review report: one valid row, two invalid rows with their codes, and submit is not offered yet.
       await expect(main(page)).toContainText('Row 2: legacy_ref REQUIRED');
       await expect(main(page)).toContainText('Row 3: score FORMAT');
+      await expect(page.getByText('Choose CSV file')).toHaveCount(0);
       await expect(button(page, 'Submit for verification')).toHaveCount(0);
       await noHorizontalScroll(page);
       if (testInfo.project.name === 'chromium') {
@@ -285,11 +297,23 @@ for (const { width, height } of WIDTHS) {
       await button(page, 'Skip row').click();
       await expect(button(page, 'Submit for verification')).toBeVisible();
       await button(page, 'Submit for verification').click();
-      await expect(button(page, 'Verify')).toBeVisible();
+      await expect(page.locator('h1').locator('xpath=following-sibling::p[1]')).toContainText(
+        'Submitted',
+      );
       await expect(page.getByLabel('Fix or skip row 1')).toHaveCount(0);
+      // The submitter cannot decide (RULE-010): the actions are hidden. A second person verifies and commits.
+      await expect(button(page, 'Verify')).toHaveCount(0);
+      await expect(button(page, 'Reject import')).toHaveCount(0);
+      api.signInAs('USR-V');
+      await page.reload();
+      await page.getByLabel('Open import IMP-000001').click();
       await button(page, 'Verify').click();
+      await expect(button(page, 'Commit')).toBeVisible();
       await button(page, 'Commit').click();
-      await expect(main(page)).toContainText('Committed');
+      await expect(page.locator('h1').locator('xpath=following-sibling::p[1]')).toContainText(
+        'Committed',
+      );
+      await expect(button(page, 'Commit')).toHaveCount(0);
       expect(api.sent.map((s) => s.path)).toEqual([
         '/imports',
         '/imports/IMP-000001/upload',
@@ -316,6 +340,28 @@ for (const { width, height } of WIDTHS) {
       await page.getByLabel('Fix or skip row 2').click();
       await button(page, 'Skip row').click();
       await expect(main(page)).toContainText('This import changed while you were working.');
+      await expect(button(page, 'Reload')).toBeVisible();
+      await button(page, 'Reload').click();
+      await expect(button(page, 'Reload')).toHaveCount(0);
+    });
+
+    test('the uploader cannot decide, and a rejected import shows no reject form', async ({
+      page,
+      context,
+    }) => {
+      const api = await mockApi(context);
+      await page.goto('/#/imports');
+      await newImportWithFile(page);
+      await expect(button(page, 'Reject import')).toHaveCount(0);
+      api.signInAs('USR-V');
+      await page.reload();
+      await page.getByLabel('Open import IMP-000001').click();
+      await button(page, 'Reject import').click();
+      await page.getByLabel('Reason for rejecting').fill('Wrong file.');
+      await button(page, 'Confirm reject').click();
+      await expect(page.getByLabel('Reason for rejecting')).toHaveCount(0);
+      await expect(button(page, 'Confirm reject')).toHaveCount(0);
+      await expect(button(page, 'Reject import')).toHaveCount(0);
     });
 
     test('a role without the capability sees the denied page', async ({ page, context }) => {

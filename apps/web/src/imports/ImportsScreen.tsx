@@ -185,24 +185,40 @@ export function ReportView({ batch }: { batch: BatchDetail }) {
   );
 }
 
+/** True when the person uploaded or submitted the batch. */
+export function isParty(
+  batch: Pick<Batch, 'uploaded_by' | 'submitted_by'>,
+  userId: string | undefined,
+): boolean {
+  return userId !== undefined && (batch.uploaded_by === userId || batch.submitted_by === userId);
+}
+
 export function BatchActionsBar({
   batch,
   hasPerm,
+  userId,
   busy,
   error,
+  stale,
+  onReload,
   onAction,
   onUpload,
   onReject,
 }: {
   batch: BatchDetail;
   hasPerm: boolean;
+  /** The signed-in person: the uploader and the submitter cannot verify, commit or reject (RULE-010). */
+  userId?: string;
   busy: boolean;
   error?: string;
+  /** True after a conflict: the batch on the screen is out of date. */
+  stale?: boolean;
+  onReload?: () => void;
   onAction: (action: 'validate' | 'submit' | 'verify' | 'commit') => void;
   onUpload: (name: string, csv: string) => void;
   onReject: (reason: string) => void;
 }) {
-  const a = actionsFor(batch, batch.report.can_submit, hasPerm);
+  const a = actionsFor(batch, batch.report.can_submit, hasPerm, isParty(batch, userId));
   const [reason, setReason] = useState('');
   const [rejecting, setRejecting] = useState(false);
   const [fileError, setFileError] = useState<string | undefined>(undefined);
@@ -210,7 +226,9 @@ export function BatchActionsBar({
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap gap-2">
         {a.upload && (
-          <label className={`${BTN} inline-flex cursor-pointer items-center`}>
+          <label
+            className={`${BTN} inline-flex cursor-pointer items-center focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand`}
+          >
             Choose CSV file
             <input
               type="file"
@@ -295,7 +313,7 @@ export function BatchActionsBar({
           </button>
         )}
       </div>
-      {rejecting && (
+      {a.reject && rejecting && (
         <form
           className="flex flex-col gap-2"
           onSubmit={(event) => {
@@ -337,6 +355,11 @@ export function BatchActionsBar({
           {error ?? fileError}
         </p>
       )}
+      {stale && onReload && (
+        <button type="button" disabled={busy} onClick={onReload} className={BTN}>
+          Reload
+        </button>
+      )}
     </div>
   );
 }
@@ -354,9 +377,11 @@ export function BatchDetailView({
   onChanged: (next: BatchDetail) => void;
   rowsSlot: (editable: boolean) => ReactNode;
 }) {
-  const { reportError, refreshAccess } = useAuth();
+  const { reportError, refreshAccess, state } = useAuth();
+  const userId = state.status === 'signed-in' ? state.user.user_id : undefined;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
+  const [stale, setStale] = useState(false);
   const run = useCallback(
     async (call: () => Promise<ApiResult<BatchDetail>>) => {
       setBusy(true);
@@ -364,16 +389,21 @@ export function BatchDetailView({
       const result = await call();
       setBusy(false);
       if (result.ok) {
+        setStale(false);
         onChanged(result.data);
         return;
       }
       reportError(result.error);
       if (result.error.status === 403) void refreshAccess();
+      setStale(
+        result.error.code !== 'BLOCKED_BY_RULE' &&
+          (result.error.code === 'CONFLICT' || result.error.status === 409),
+      );
       setError(actionErrorText(result.error));
     },
     [onChanged, reportError, refreshAccess],
   );
-  const a = actionsFor(batch, batch.report.can_submit, hasPerm);
+  const a = actionsFor(batch, batch.report.can_submit, hasPerm, isParty(batch, userId));
   return (
     <section aria-labelledby="page-title" className="flex flex-col gap-4">
       <button type="button" onClick={onBack} className={BTN}>
@@ -394,8 +424,11 @@ export function BatchDetailView({
       <BatchActionsBar
         batch={batch}
         hasPerm={hasPerm}
+        userId={userId}
         busy={busy}
         error={error}
+        stale={stale}
+        onReload={() => void run(() => importsApi.get(batch.id))}
         onAction={(action) =>
           void run(() =>
             action === 'validate'

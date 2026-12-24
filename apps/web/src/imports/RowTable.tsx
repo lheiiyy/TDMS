@@ -19,6 +19,7 @@ export function RowEditor({
   row,
   busy,
   error,
+  onReload,
   onFix,
   onSkip,
   onCancel,
@@ -26,6 +27,8 @@ export function RowEditor({
   row: ImportRow;
   busy: boolean;
   error?: string;
+  /** Set after a conflict: reads the row and the batch again. */
+  onReload?: () => void;
   onFix: (values: Record<string, string>) => void;
   onSkip: () => void;
   onCancel: () => void;
@@ -62,6 +65,11 @@ export function RowEditor({
         <button type="button" onClick={onCancel} className={BTN}>
           Cancel
         </button>
+        {onReload && (
+          <button type="button" onClick={onReload} className={BTN}>
+            Reload
+          </button>
+        )}
       </div>
       {error && (
         <p role="alert" className="text-sm font-semibold text-danger">
@@ -86,6 +94,7 @@ export function RowTable({
   const [editing, setEditing] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
+  const [stale, setStale] = useState(false);
   const { reportError, refreshAccess } = useAuth();
 
   const save = async (
@@ -102,6 +111,7 @@ export function RowTable({
     });
     setBusy(false);
     if (result.ok) {
+      setStale(false);
       setEditing(undefined);
       paged.reload();
       onRowChanged();
@@ -109,7 +119,15 @@ export function RowTable({
     }
     reportError(result.error);
     if (result.error.status === 403) void refreshAccess();
+    setStale(result.error.code === 'CONFLICT' || result.error.status === 409);
     setError(actionErrorText(result.error));
+  };
+  const reload = () => {
+    setStale(false);
+    setError(undefined);
+    setEditing(undefined);
+    paged.reload();
+    onRowChanged();
   };
 
   let body;
@@ -166,6 +184,7 @@ export function RowTable({
                   row={row}
                   busy={busy}
                   error={error}
+                  onReload={stale ? reload : undefined}
                   onFix={(values) => void save(row, 'fix', values)}
                   onSkip={() => void save(row, 'skip')}
                   onCancel={() => {

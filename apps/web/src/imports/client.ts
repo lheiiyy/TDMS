@@ -129,9 +129,10 @@ export interface BatchActions {
   readonly reject: boolean;
 }
 export function actionsFor(
-  batch: Pick<Batch, 'status'>,
+  batch: Pick<Batch, 'status'> & { readonly file_name?: string | null },
   canSubmitRows: boolean,
   hasPerm: boolean,
+  isParty = false,
 ): BatchActions {
   const none: BatchActions = {
     upload: false,
@@ -146,12 +147,13 @@ export function actionsFor(
   const s = batch.status;
   const editable = s === 'uploaded' || s === 'validated' || s === 'previewed';
   return {
-    upload: s === 'uploaded',
+    upload: s === 'uploaded' && (batch.file_name ?? null) === null,
     validate: editable,
     editRows: editable,
     submit: (s === 'validated' || s === 'previewed') && canSubmitRows,
-    verify: s === 'submitted',
-    commit: s === 'verified',
-    reject: editable || s === 'submitted' || s === 'verified',
+    // The uploader and the submitter can never decide (RULE-010): the API refuses, so the screen hides them.
+    verify: s === 'submitted' && !isParty,
+    commit: s === 'verified' && !isParty,
+    reject: (editable || s === 'submitted' || s === 'verified') && !isParty,
   };
 }

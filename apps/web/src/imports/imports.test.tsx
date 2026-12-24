@@ -4,7 +4,7 @@ import type { ApiError } from '../auth/client';
 import type { LoadState } from '../admin/useLoad';
 import { actionErrorText } from './errorText';
 import { actionsFor, kindText, statusText, type Batch, type BatchDetail } from './client';
-import { BatchActionsBar, BatchListView, ReportView } from './ImportsScreen';
+import { BatchActionsBar, BatchListView, isParty, ReportView } from './ImportsScreen';
 import { RowEditor } from './RowTable';
 
 const noop = () => undefined;
@@ -46,11 +46,14 @@ const listHtml = (state: LoadState<Batch[]>, canStart = true) =>
       starting={false}
     />,
   );
-const barHtml = (batch: BatchDetail, hasPerm = true) =>
+const barHtml = (batch: BatchDetail, hasPerm = true, userId?: string, stale = false) =>
   renderToString(
     <BatchActionsBar
       batch={batch}
       hasPerm={hasPerm}
+      userId={userId}
+      stale={stale}
+      onReload={noop}
       busy={false}
       onAction={noop}
       onUpload={noop}
@@ -108,6 +111,29 @@ describe('import actions by status and capability', () => {
     expect(at('recorded')).toMatchObject({ commit: false, reject: false, editRows: false });
     expect(at('rejected').reject).toBe(false);
   });
+  it('hides Choose CSV file once a file is stored', () => {
+    expect(barHtml(DETAIL({ status: 'uploaded', file_name: null }))).toContain('Choose CSV file');
+    expect(barHtml(DETAIL({ status: 'uploaded' }))).not.toContain('Choose CSV file');
+  });
+  it('hides verify, commit and reject from the uploader and the submitter (RULE-010)', () => {
+    const submitted = DETAIL({ status: 'submitted', submitted_by: 'USR-2' });
+    expect(isParty(submitted, 'USR-1')).toBe(true);
+    expect(isParty(submitted, 'USR-2')).toBe(true);
+    expect(isParty(submitted, 'USR-3')).toBe(false);
+    for (const who of ['USR-1', 'USR-2']) {
+      const html = barHtml(submitted, true, who);
+      expect(html).not.toContain('Verify');
+      expect(html).not.toContain('Reject import');
+    }
+    expect(barHtml(submitted, true, 'USR-3')).toContain('Verify');
+    expect(barHtml(DETAIL({ status: 'verified' }), true, 'USR-1')).not.toContain('Commit');
+    expect(barHtml(DETAIL(), true, 'USR-1')).not.toContain('Reject import');
+    expect(barHtml(DETAIL(), true, 'USR-3')).toContain('Reject import');
+  });
+  it('offers a Reload control only after a conflict', () => {
+    expect(barHtml(DETAIL(), true, 'USR-3', true)).toContain('Reload');
+    expect(barHtml(DETAIL(), true, 'USR-3', false)).not.toContain('Reload');
+  });
   it('offers nothing without the capability', () => {
     expect(Object.values(at('validated', true, false)).every((v) => v === false)).toBe(true);
   });
@@ -160,6 +186,19 @@ describe('text helpers', () => {
   });
   it('reads a conflict, a denial and other errors from the code only', () => {
     expect(actionErrorText({ code: 'CONFLICT', status: 409 } as ApiError)).toContain('changed');
+    expect(actionErrorText({ code: 'BLOCKED_BY_RULE', status: 409 } as ApiError)).toContain(
+      'another person',
+    );
+    expect(
+      actionErrorText({
+        code: 'VALIDATION',
+        status: 422,
+        fields: [
+          { path: 'csv.score', code: 'REQUIRED', message: 'x' },
+          { path: 'csv.name', code: 'REQUIRED', message: 'x' },
+        ],
+      } as ApiError),
+    ).toContain('missing these columns: score, name');
     expect(actionErrorText({ code: 'FORBIDDEN', status: 403 } as ApiError)).toBe(
       'You do not have access to this screen.',
     );
