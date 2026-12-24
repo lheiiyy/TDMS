@@ -31,6 +31,7 @@ export * as recycleRules from './recycle-rules.js';
 export * as queueRules from './queue-rules.js';
 export * as approvalRules from './approval-rules.js';
 export * as delegationRules from './delegation-rules.js';
+export * as importRules from './import-rules.js';
 export * as fileRules from './file-rules.js';
 export * as backupRules from './backup-rules.js';
 export * as integrityRules from './integrity-rules.js';
