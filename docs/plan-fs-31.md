@@ -98,7 +98,7 @@ Decisions applied:
 - L4 A: sync, at most 5,000 data rows per batch (more is refused with VALIDATION).
 - L5 A: the 11 routes (`/api/v1/imports`); row fix, skip and accept are one `PATCH .../rows/:rowId`.
 - L6 A, adjusted: nine `IMPORT.*` audit actions, ids, counts and codes only (never cell values). Only `IMPORT.REJECTED` joins the sensitive list (it has a user reason); the other eight carry no user reason, and the writer would refuse them with `VALIDATION` if they were listed. Reported as a deviation.
-- L7 B (Leo, 2026-12-24): the commit takes its backup with the existing `on_demand` trigger; `apps/api/src/files/` is untouched. The `pre_import` trigger is deferred to a small later slice (two file-store pattern lines plus `backup-rules.ts`).
+- L7 B (Leo, 2026-12-24): the commit takes its backup with the existing `on_demand` trigger; `apps/api/src/files/` is untouched except `files.module.ts`, which now exports `FilesRepository` (round 3). The `pre_import` trigger is deferred to a small later slice (two file-store pattern lines plus `backup-rules.ts`).
 
 Deviations (reported in the PR):
 1. `tools/migrate.int.test.mjs` (outside `Files in scope`) lists the migrations and tables, so it gained `0021` and the two tables; no logic change.
