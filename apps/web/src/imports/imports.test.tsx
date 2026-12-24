@@ -6,6 +6,7 @@ import { actionErrorText } from './errorText';
 import {
   actionsFor,
   kindText,
+  KIND_OPTIONS,
   mayDecideKind,
   statusText,
   type Batch,
@@ -222,10 +223,30 @@ describe('who may decide, from /me (FS-32 follow-up)', () => {
   });
 });
 
+describe('csv length error', () => {
+  it('names too many rows apart from an unreadable file', () => {
+    expect(
+      actionErrorText({
+        code: 'VALIDATION',
+        status: 422,
+        fields: [{ path: 'csv', code: 'LENGTH', message: 'x' }],
+      } as ApiError),
+    ).toContain('too many rows');
+  });
+});
+
 describe('text helpers', () => {
   it('names kinds and statuses, and falls back to the code', () => {
     expect(kindText('hr_employee')).toBe('HR employees');
     expect(kindText('x')).toBe('x');
+    expect(KIND_OPTIONS.map((o) => o.value).slice(0, 5)).toEqual([
+      'brand',
+      'region',
+      'store',
+      'position',
+      'station',
+    ]);
+    expect(kindText('store')).toBe('Stores');
     expect(statusText('recorded')).toBe('Committed');
   });
   it('reads a conflict, a denial and other errors from the code only', () => {

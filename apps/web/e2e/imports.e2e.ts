@@ -361,6 +361,18 @@ for (const { width, height } of WIDTHS) {
       await expect(button(page, 'Reload')).toHaveCount(0);
     });
 
+    test('Cancel clears a stale conflict', async ({ page, context }) => {
+      await mockApi(context, { conflictOnce: true });
+      await page.goto('/#/imports');
+      await newImportWithFile(page);
+      await page.getByLabel('Fix or skip row 2').click();
+      await button(page, 'Skip row').click();
+      await expect(button(page, 'Reload')).toBeVisible();
+      await button(page, 'Cancel').click();
+      await page.getByLabel('Fix or skip row 2').click();
+      await expect(button(page, 'Reload')).toHaveCount(0);
+    });
+
     test('the uploader cannot decide, and a rejected import shows no reject form', async ({
       page,
       context,

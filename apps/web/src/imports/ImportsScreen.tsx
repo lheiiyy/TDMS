@@ -157,7 +157,7 @@ const COUNT_LABELS: [keyof BatchDetail['report']['counts'], string][] = [
 ];
 
 export function ReportView({ batch }: { batch: BatchDetail }) {
-  const { counts, rejected } = batch.report;
+  const { counts, rejected, summary } = batch.report;
   return (
     <section aria-labelledby="report-title" className="flex flex-col gap-2">
       <h2 id="report-title" className="text-lg font-extrabold">
@@ -171,6 +171,12 @@ export function ReportView({ batch }: { batch: BatchDetail }) {
           </div>
         ))}
       </dl>
+      {summary && (
+        <p className="break-words text-sm text-ink-secondary">
+          New {summary.new} · Unchanged {summary.unchanged} · Rejected {summary.rejected} · Skipped{' '}
+          {summary.skipped} · Checksum {summary.checksum}
+        </p>
+      )}
       {rejected.length === 0 ? (
         <p className="text-sm text-ink-secondary">No rejected rows.</p>
       ) : (
@@ -413,6 +419,7 @@ export function BatchDetailView({
     [onChanged, reportError, refreshAccess],
   );
   const a = actionsFor(batch, batch.report.can_submit, hasPerm, isParty(batch, userId), mayDecide);
+  const meFailed = me.state.status === 'error';
   return (
     <section aria-labelledby="page-title" className="flex flex-col gap-4">
       <button type="button" onClick={onBack} className={BTN}>
@@ -430,6 +437,16 @@ export function BatchDetailView({
           <p className="text-sm font-semibold text-danger">Rejected: {batch.reject_reason}</p>
         )}
       </div>
+      {meFailed && (
+        <div role="alert" className="flex flex-col gap-2 text-sm font-semibold text-danger">
+          <p>
+            Your access could not be checked, so the verify, commit and reject buttons are hidden.
+          </p>
+          <button type="button" onClick={me.reload} className={BTN}>
+            Try again
+          </button>
+        </div>
+      )}
       <BatchActionsBar
         batch={batch}
         hasPerm={hasPerm}

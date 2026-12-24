@@ -41,6 +41,13 @@ export interface BatchDetail extends Batch {
     readonly counts: RowCounts;
     readonly rejected: readonly { row_no: number; errors: readonly RowError[] }[];
     readonly can_submit: boolean;
+    readonly summary?: {
+      readonly new: number;
+      readonly unchanged: number;
+      readonly rejected: number;
+      readonly skipped: number;
+      readonly checksum: string;
+    };
   };
 }
 export interface ImportRow {
@@ -92,6 +99,12 @@ export const importsApi = {
 };
 
 export const KIND_OPTIONS: readonly { value: string; label: string }[] = [
+  // The master data kinds, in load order (a store file needs its brands and regions first).
+  { value: 'brand', label: 'Brands' },
+  { value: 'region', label: 'Regions' },
+  { value: 'store', label: 'Stores' },
+  { value: 'position', label: 'Positions' },
+  { value: 'station', label: 'Stations' },
   { value: 'trainee', label: 'Trainees' },
   { value: 'hr_employee', label: 'HR employees' },
   { value: 'history', label: 'History' },
