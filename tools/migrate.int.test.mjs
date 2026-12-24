@@ -80,6 +80,7 @@ test('the real db/migrations: up from empty, a second up is a no-op, down return
       '0019_approval_requests',
       '0020_delegations',
       '0021_import_framework',
+      '0022_import_master_kinds',
     ]);
     assert.deepEqual(await userTables(url), [
       '_meta',
@@ -142,6 +143,7 @@ test('the real db/migrations: up from empty, a second up is a no-op, down return
         '0019',
         '0020',
         '0021',
+        '0022',
       ],
     );
 
