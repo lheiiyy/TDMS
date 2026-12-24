@@ -108,3 +108,13 @@ Deviations (reported in the PR):
 5. The JSON body limit of every route except the file upload is the Express default (100 kb); `apps/api/src/startup/upload-body-limit.ts` is outside the scope. A larger CSV is refused with the framework's error before it reaches the service. Raising the limit for the import upload route is an open item (PLAN section 15).
 
 Tests (PR 1): `import-rules.test.ts` (shared), `imports.int.spec.ts` (16 tests: upload, dry run with no target write, review report, fix and skip, RULE-091, commit with backup, re-run creates nothing, rollback, backup failure, roles and FLAG-001, visibility, reject, no raw values in the audit log), `schema-lint.int.spec.ts`, `tools/migrate.int.test.mjs`.
+
+## Review round 1 fixes (PR 1)
+
+- Row cap: upload, validate and commit now use bulk statements (rows in groups of 1,000, one counter statement for the row IDs) and an explicit 120 s transaction timeout (`UnitOfWork.run(fn, {timeoutMs})`). The cap stays at 5,000 rows; a test uploads, validates and commits 5,000 rows. Note: the upload route keeps the 100 kb JSON body limit, so a real 5,000-row file must average under about 20 bytes a row until the limit is raised (open item, `startup/` is outside this slice).
+- FLAG-001 sees only `kind = 'trainee'` batches (`canSee` and the list SQL), with tests.
+- The uploader cannot verify, commit or reject their own import (RULE-010), for any kind.
+- Concurrent commits: a per-kind advisory lock (`pg_advisory_xact_lock`) inside the commit transaction; a test holds the lock and shows the second commit waits, then finds the record.
+- `Object.hasOwn` replaces `in` for the unknown-column check.
+- Seeded databases: the Admin cell of PERM-044 changed in `permission-matrix.seed.ts` (only used on an empty database). On a database that is already seeded, an Admin applies the change with the matrix editor (`PUT /api/v1/admin/permission-matrix`, PERM-118): set PERM-044 for Admin to Allow, scope all, with a reason.
+- Documents: PERMISSIONS (row 98 cell, section 6 and AMB-12 now decided), API-CONTRACT (table row of 8.8 and the `import.validate` version column).
