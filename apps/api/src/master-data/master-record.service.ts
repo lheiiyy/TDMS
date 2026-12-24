@@ -142,16 +142,28 @@ export abstract class MasterRecordService<
   async create(body: unknown, actor: Actor): Promise<Row> {
     const input = check(this.spec.checkCreate(body));
     await this.checkInput(input);
-    return this.uow.run(async (tx) => {
-      if (await this.nameTaken(tx, input, null)) throw taken();
-      const saved = await this.repo.insert(
-        tx,
-        { ...input, id: await this.ids.allocate(this.spec.prefix, undefined, tx) },
-        actor.userId,
-      );
-      await this.writeAudit(tx, this.spec.events.created, saved.id, null, saved, actor, null);
-      return saved;
-    });
+    return this.uow.run((tx) => this.insertIn(tx, input, actor));
+  }
+
+  /**
+   * The same create inside the caller's transaction (FS-32 S3: the import commit writes a whole batch in one
+   * transaction). Same input rules, audit row and `row_version` as `create`; it opens no transaction of its own.
+   */
+  async createIn(tx: Transaction, body: unknown, actor: Actor): Promise<Row> {
+    const input = check(this.spec.checkCreate(body));
+    await this.checkInput(input);
+    return this.insertIn(tx, input, actor);
+  }
+
+  private async insertIn(tx: Transaction, input: C, actor: Actor): Promise<Row> {
+    if (await this.nameTaken(tx, input, null)) throw taken();
+    const saved = await this.repo.insert(
+      tx,
+      { ...input, id: await this.ids.allocate(this.spec.prefix, undefined, tx) },
+      actor.userId,
+    );
+    await this.writeAudit(tx, this.spec.events.created, saved.id, null, saved, actor, null);
+    return saved;
   }
 
   /** Edits the fields sent; `row_version` is required and at least one field. */
