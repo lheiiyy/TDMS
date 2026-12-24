@@ -216,7 +216,7 @@ Fine-grained codes used by `role_permissions`. The §8 matrix is the module view
 | PERM-041 | Enroll trainee / edit grades | Own | Y | Y | Y | ? | — | — | Roles spec; prototype `tCanEdit` |
 | PERM-042 | Create batch | ? | Y | Y | Y | ? | — | — | **Conflict** Roles spec (officer C) vs prototype (supervisor only) |
 | PERM-043 | Adjust one trainee's milestone dates | Y (logged) | Y | Y | Y | ? | — | — | §6.1 |
-| PERM-044 | Submit import for verification | Y | Y | Y | Y | ? | — | — | D022 |
+| PERM-044 | Submit import for verification | Y | Y | Y | Y | Y | — | — | D022 |
 | PERM-045 | Verify / commit / reject import | FLAG-001 only | FLAG-001 only | FLAG-001 only | FLAG-001 only | FLAG-001 only | — | — | D037 |
 | PERM-046 | Pass a trainee below the mark / correct a final status | ? | ? | ? | ? | ? | — | — | prototype only (supervisor); Handover: supervisor records "another result" at Training End |
 | **Proficiency** | | | | | | | | | |

@@ -85,4 +85,26 @@ Files in scope: apps/api/src/imports/, apps/api/src/app.module.ts, apps/api/src/
 
 Owner checklist: reply `APPROVED` to take every recommended option (L1 A to L7 A), or `REVISE:` with the letters you change.
 
-AWAITING APPROVAL
+APPROVED by Leo on 2026-12-24 (issue #203; L1 A to L6 A as recommended; L7 changed to B by Leo's CONTINUE on 2026-12-24, see Status).
+
+## Status
+
+PR 1 of 2 (API, T1 to T3) built on `claude/fs-31`; PR 2 (web, T4 to T6) follows after the PR 1 merge.
+
+Decisions applied:
+- L1 A: migration `0021_import_framework` (up and down), tables `import_batches` and `import_rows`.
+- L2 A: no new PERM id. PERM-044 Admin cell `?` is now `Y` (`permission-matrix.ts`, `matrix-admin-rules.ts` question cells, `PERMISSIONS.md`). Every import route carries PERM-044; PERM-045 (FLAG-001 only) is a matrix cell that is deny with a qualifier, so the service applies it to verify, commit and reject (trainee kind: FLAG-001 holder who did not submit; other kinds: Admin).
+- L3 A: CSV only, a small parser in `packages/shared`, no dependency. The body is JSON `{file_name, csv}`.
+- L4 A: sync, at most 5,000 data rows per batch (more is refused with VALIDATION).
+- L5 A: the 11 routes (`/api/v1/imports`); row fix, skip and accept are one `PATCH .../rows/:rowId`.
+- L6 A, adjusted: nine `IMPORT.*` audit actions, ids, counts and codes only (never cell values). Only `IMPORT.REJECTED` joins the sensitive list (it has a user reason); the other eight carry no user reason, and the writer would refuse them with `VALIDATION` if they were listed. Reported as a deviation.
+- L7 B (Leo, 2026-12-24): the commit takes its backup with the existing `on_demand` trigger; `apps/api/src/files/` is untouched. The `pre_import` trigger is deferred to a small later slice (two file-store pattern lines plus `backup-rules.ts`).
+
+Deviations (reported in the PR):
+1. `tools/migrate.int.test.mjs` (outside `Files in scope`) lists the migrations and tables, so it gained `0021` and the two tables; no logic change.
+2. `apps/api/src/database/schema-lint.int.spec.ts` (inside scope) lists the MUT tables, the foreign key columns and the trigger rule for the new tables.
+3. The CSV is not stored through the FileStore port: `apps/api/src/files/` is outside the scope and the FileStore keys are tied to `files` rows. The raw values are kept in `import_rows.raw`; the batch keeps the file name and the SHA-256 of the text; `file_id` is reserved (nullable, FK to `files`).
+4. The status `previewed` exists in the table and the rules but is not entered: the dry run answer is the preview, and the batch goes `uploaded` to `validated`.
+5. The JSON body limit of every route except the file upload is the Express default (100 kb); `apps/api/src/startup/upload-body-limit.ts` is outside the scope. A larger CSV is refused with the framework's error before it reaches the service. Raising the limit for the import upload route is an open item (PLAN section 15).
+
+Tests (PR 1): `import-rules.test.ts` (shared), `imports.int.spec.ts` (16 tests: upload, dry run with no target write, review report, fix and skip, RULE-091, commit with backup, re-run creates nothing, rollback, backup failure, roles and FLAG-001, visibility, reject, no raw values in the audit log), `schema-lint.int.spec.ts`, `tools/migrate.int.test.mjs`.

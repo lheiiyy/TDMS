@@ -18,6 +18,7 @@ export const SENSITIVE_ACTIONS: ReadonlySet<string> = new Set([
   'ADMIN.EDITED', // Admin correction of a record (API-CONTRACT 8.15 admin.edit; FS-23)
   'ADMIN.DELETED', // Admin delete to the Recycle bin (admin.delete; D021; FS-24)
   'ADMIN.RESTORED', // Admin restore from the Recycle bin (admin.restore; D021; FS-24)
+  'IMPORT.REJECTED', // an import decider rejects a batch (import.reject; WF-009; FS-31)
 ]);
 
 export function isSensitiveAction(action: string): boolean {

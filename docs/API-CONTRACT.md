@@ -359,6 +359,8 @@ Conventions: **K** = kind (R/W/J/F). **Conc** = `rv` (row_version), `sup` (super
 | `import.rows.fix` / `skip` | W | submitter before submit | rv | `IMPORT.ROW_FIXED` / `.ROW_SKIPPED` |
 | `import.submit` | W | PERM-044 | rv | `IMPORT.SUBMITTED` (trainee imports go to verification) |
 | `import.verify` / `commit` / `reject` | W/J | PERM-045 (FLAG-001 only) | rv | `IMPORT.VERIFIED` / `.COMMITTED` / `.REJECTED`; backup taken before commit (AD-14) |
+
+**As built in FS-31 PR 1 (plan `docs/plan-fs-31.md`):** `POST /api/v1/imports` `{kind}`; `POST /imports/{id}/upload` `{file_name, csv}` (UTF-8 CSV text, at most 5,000 data rows); `POST /imports/{id}/validate` (the dry run, writes no target record); `GET /imports`, `GET /imports/{id}` (with the review report: counts per row status and the rejected rows by row number and code), `GET /imports/{id}/rows` (`?status=&after=&limit=1..200`); `PATCH /imports/{id}/rows/{rowId}` `{row_version, decision: fix | skip | accept, values?}`; `POST /imports/{id}/submit | verify | commit` `{row_version}`; `POST /imports/{id}/reject` `{row_version, reason}`. Every route is on PERM-044; verify, commit and reject also apply the PERM-045 rule in the service (trainee kind: a FLAG-001 holder who did not submit, `BLOCKED_BY_RULE` RULE-010 for the submitter; other kinds: an Admin). Submit with a pending or invalid row answers `BLOCKED_BY_RULE` RULE-091. Batches are visible to the uploader, an Admin and a FLAG-001 holder; anyone else gets `NOT_FOUND`. The commit takes a backup first (trigger `on_demand`) and runs in one transaction.
 | `execom.report` | R | PERM-040 | — | Computed from status on the report date, never typed; summary-backed |
 
 ### 8.9 Team Leaders

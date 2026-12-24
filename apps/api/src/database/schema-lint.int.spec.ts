@@ -19,6 +19,8 @@ const MUT_TABLES = [
   'delegations',
   'files',
   'holidays',
+  'import_batches',
+  'import_rows',
   'job_schedule',
   'jobs',
   'locations',
@@ -50,6 +52,8 @@ const INSERT_GUARDS: Record<string, string> = {
  */
 const GUARDED_TABLES: Record<string, string> = { brands: 'brands_code_permanent' };
 // FS-24: recycle_bin allows only the one-time restore update; a row guard and a truncate guard, nothing else.
+// FS-31: import_rows refuses any DELETE and any change of a row that created a record (BEFORE UPDATE OR DELETE, per row).
+const IMPORT_ROWS_GUARD = 'import_rows_guard_trg';
 const BIN_GUARDED: Record<string, string[]> = {
   recycle_bin: ['recycle_bin_guard_row', 'recycle_bin_guard_truncate'],
 };
@@ -68,6 +72,11 @@ const RESOLVED_FK = [
   'delegations.created_by',
   'delegations.updated_by',
   'brands.updated_by',
+  'import_batches.created_by',
+  'import_batches.submitted_by',
+  'import_batches.updated_by',
+  'import_batches.uploaded_by',
+  'import_batches.verified_by',
   'locations.created_by',
   'locations.updated_by',
   'password_resets.user_id',
@@ -274,6 +283,7 @@ describe('schema lint (integration, real PostgreSQL)', () => {
         ...COUNTER_TABLES,
         ...Object.keys(GUARDED_TABLES),
         ...Object.keys(BIN_GUARDED),
+        'import_rows',
       ].sort(),
     );
   });
@@ -298,6 +308,14 @@ describe('schema lint (integration, real PostgreSQL)', () => {
       // tgtype bits: 1 row, 2 before, 16 update; nothing else (19)
       expect({ t, trg }).toEqual({ t, trg: [{ tgname: guard, tgtype: 19 }] });
     }
+  });
+
+  it('import_rows has exactly its BEFORE UPDATE OR DELETE row guard (FS-31)', async () => {
+    const trg = await q<{ tgname: string; tgtype: number }>(
+      `select tgname, tgtype from pg_trigger where tgrelid = 'public.import_rows'::regclass and not tgisinternal`,
+    );
+    // tgtype bits: 1 row, 2 before, 8 delete, 16 update (27)
+    expect(trg).toEqual([{ tgname: IMPORT_ROWS_GUARD, tgtype: 27 }]);
   });
 
   it('every counter table has its decrease and delete lock and its truncate lock', async () => {

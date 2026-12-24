@@ -328,6 +328,8 @@ session_id, **person_id** (trainees and employees both), attended, post_test_sco
 - **Row fields:** import_id, row_no, raw values (text columns), validation result, decision (accept/fix/skip), created_record_type/id, legacy_ref.
 - **FK:** file_id, uploaded_by, verified_by. **History:** S on batch; rows immutable after commit. **Owner:** ImportService (writes target records only through the owning service). **Deact/Delete:** X. **Version:** optimistic on batch.
 
+- **As built (FS-31, migration 0021):** `import_batches` columns: id, kind, file_name, file_sha256, file_id (reserved, FK files), status, row_count, uploaded_by, submitted_by, verified_by, reject_reason, backup_id, row_version and the MUT audit columns. `import_rows` columns: id (`IMR-`, global counter), import_id, row_no (unique per batch), raw (jsonb of text values), row_status (pending, valid, invalid, already_imported, skipped, committed), errors (list of field and code, never values), decision, legacy_ref (`<kind>:<ref>`, looked up by the importer, not a unique constraint), created_record_type, created_record_id, row_version. A row that created a record cannot change and no row is deleted (trigger `import_rows_guard_trg`). Status `previewed` is allowed but not entered.
+
 ### ENT-048 memo_templates / issued_memos — `MTP-`† / `MEM-` — **proposed (D051 pending)**
 
 Not part of the approved v1 model; kept as a placeholder, not to be built before approval.
