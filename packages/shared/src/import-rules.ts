@@ -247,7 +247,14 @@ export function mayDecide(
   kind: ImportKind,
   who: Decider,
   submittedBy: string | null,
+  uploadedBy: string | null = null,
 ): DecideVerdict {
+  if (uploadedBy !== null && uploadedBy === who.userId)
+    return {
+      allowed: false,
+      ruleId: RULE_FLAG_VERIFY,
+      message: 'You cannot decide an import you uploaded.',
+    };
   if (kind === 'trainee') {
     if (!who.execomOfficer)
       return {

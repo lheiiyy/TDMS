@@ -24,6 +24,7 @@ import {
   type ImporterPort,
   type RowCheck,
 } from './importer.port.js';
+import { ImportsRepository } from './imports.repository.js';
 
 const GOOD = 'Synthetic-pass-1';
 type Who = 'officer' | 'supervisor' | 'flag' | 'flag2' | 'admin' | 'admin2';
@@ -591,7 +592,7 @@ describe('Imports (integration, real PostgreSQL; FS-31)', () => {
           { row_version: b.row_version },
           who,
         );
-        expect([403, 404]).toContain(r.status);
+        expect([403, 404, 409]).toContain(r.status); // 409: the officer uploaded it (RULE-010)
       }
       expect(
         (
@@ -648,6 +649,27 @@ describe('Imports (integration, real PostgreSQL; FS-31)', () => {
         ).status,
       ).toBe(200);
     });
+    it('never lets the uploader verify their own import, even an Admin', async () => {
+      const b = await submitted('history', 'admin');
+      const own = await call(
+        'POST',
+        `/api/v1/imports/${b.id}/verify`,
+        { row_version: b.row_version },
+        'admin',
+      );
+      expect(own.status).toBe(409);
+      expect(own.body.error).toMatchObject({ code: 'BLOCKED_BY_RULE', rule_id: 'RULE-010' });
+      expect(
+        (
+          await call(
+            'POST',
+            `/api/v1/imports/${b.id}/verify`,
+            { row_version: b.row_version },
+            'admin2',
+          )
+        ).status,
+      ).toBe(200);
+    });
     it('hides a batch from other uploaders but shows all to an Admin and a FLAG-001 holder', async () => {
       const { id } = await started(GOOD_FILE, 'history', 'officer');
       expect((await call('GET', `/api/v1/imports/${id}`, undefined, 'supervisor')).status).toBe(
@@ -660,11 +682,27 @@ describe('Imports (integration, real PostgreSQL; FS-31)', () => {
         (await call('POST', `/api/v1/imports/${id}/validate`, undefined, 'supervisor')).status,
       ).toBe(404);
       expect((await call('GET', `/api/v1/imports/${id}`, undefined, 'admin')).status).toBe(200);
-      expect((await call('GET', `/api/v1/imports/${id}`, undefined, 'flag')).status).toBe(200);
-      // a FLAG-001 holder may read it but not change another person's rows
-      expect((await call('POST', `/api/v1/imports/${id}/validate`, undefined, 'flag')).status).toBe(
-        403,
-      );
+      // FLAG-001 confers no view right over a history import (PERMISSIONS section 6)
+      expect((await call('GET', `/api/v1/imports/${id}`, undefined, 'flag')).status).toBe(404);
+      const flagList = await call('GET', '/api/v1/imports', undefined, 'flag');
+      expect(flagList.body.data.some((b: { id: string }) => b.id === id)).toBe(false);
+      expect(
+        flagList.body.data.every(
+          (b: { kind: string; uploaded_by: string }) =>
+            b.kind === 'trainee' || b.uploaded_by === users.flag.id,
+        ),
+      ).toBe(true);
+      // ... but it does let the holder read, and not change, a trainee import (the one it decides)
+      const t = await started(GOOD_FILE.replace(/G-/g, 'T-'), 'trainee', 'officer');
+      expect((await call('GET', `/api/v1/imports/${t.id}`, undefined, 'flag')).status).toBe(200);
+      expect(
+        (await call('GET', '/api/v1/imports', undefined, 'flag')).body.data.some(
+          (b: { id: string }) => b.id === t.id,
+        ),
+      ).toBe(true);
+      expect(
+        (await call('POST', `/api/v1/imports/${t.id}/validate`, undefined, 'flag')).status,
+      ).toBe(403);
       const mine = await call('GET', '/api/v1/imports', undefined, 'supervisor');
       expect(
         mine.body.data.every((b: { uploaded_by: string }) => b.uploaded_by === users.supervisor.id),
@@ -680,6 +718,78 @@ describe('Imports (integration, real PostgreSQL; FS-31)', () => {
       );
       expect(next.status).toBe(200);
       expect(next.body.data[0].id).not.toBe(all.body.data[0].id);
+    });
+  });
+
+  describe('the 5,000-row cap and concurrent commits (review round 1)', () => {
+    it('uploads, validates and commits 5,000 rows inside one transaction', async () => {
+      const rows = ['ref,name,score'];
+      for (let i = 1; i <= 5000; i++) rows.push(`C${i},N,5`); // short rows: the upload body limit is 100 kb (open item)
+      const { id, upload } = await started(rows.join('\n'));
+      expect(upload.row_count).toBe(5000);
+      expect((await call('POST', `/api/v1/imports/${id}/validate`)).status).toBe(200);
+      const d = await detail(id);
+      expect(d.report.counts.valid).toBe(5000);
+      const s = await call('POST', `/api/v1/imports/${id}/submit`, { row_version: d.row_version });
+      const v = await call(
+        'POST',
+        `/api/v1/imports/${id}/verify`,
+        { row_version: s.body.data.row_version },
+        'admin2',
+      );
+      expect(v.status).toBe(200);
+      tick();
+      const c = await call(
+        'POST',
+        `/api/v1/imports/${id}/commit`,
+        { row_version: v.body.data.row_version },
+        'admin2',
+      );
+      expect(c.status).toBe(200);
+      expect(c.body.data.status).toBe('recorded');
+      expect(await count(`synthetic_people where legacy_key like 'history:C%'`)).toBe(5000);
+    }, 180_000);
+
+    it('makes a second commit wait for the first of the same kind, then finds the record it made', async () => {
+      const { id } = await started(['ref,name,score', 'RACE-1,Race Synthetic,60'].join('\n'));
+      await call('POST', `/api/v1/imports/${id}/validate`);
+      const d = await detail(id);
+      const s = await call('POST', `/api/v1/imports/${id}/submit`, { row_version: d.row_version });
+      const v = await call(
+        'POST',
+        `/api/v1/imports/${id}/verify`,
+        { row_version: s.body.data.row_version },
+        'admin2',
+      );
+      tick();
+      // Another commit of the same kind is in progress: it holds the per-kind lock and has just made the record.
+      let release!: () => void;
+      const held = new Promise<void>((r) => (release = r));
+      let locked!: () => void;
+      const gotLock = new Promise<void>((r) => (locked = r));
+      const other = db.prisma.$transaction(async (tx) => {
+        await new ImportsRepository().lockKind(tx, 'history');
+        await tx.$executeRaw`insert into synthetic_people (id, legacy_key, name, score)
+          values ('SYN-RACE1', 'history:RACE-1', 'Race Synthetic', 60)`;
+        locked();
+        await held;
+      });
+      await gotLock;
+      let done = false;
+      const mine = call(
+        'POST',
+        `/api/v1/imports/${id}/commit`,
+        { row_version: v.body.data.row_version },
+        'admin2',
+      ).then((r) => ((done = true), r));
+      await new Promise((r) => setTimeout(r, 700));
+      expect(done).toBe(false);
+      release();
+      await other;
+      const res = await mine;
+      expect(res.status).toBe(200);
+      expect(res.body.data.report.counts).toMatchObject({ already_imported: 1, committed: 0 });
+      expect(await count(`synthetic_people where legacy_key = 'history:RACE-1'`)).toBe(1);
     });
   });
 

@@ -78,11 +78,17 @@ export class ImportsRepository {
   /** Newest first; `userId` limits the list to one uploader (null: every batch). */
   async listBatches(
     tx: Transaction,
-    q: { userId: string | null; limit: number; after: { at: string; id: string } | null },
+    q: {
+      userId: string | null;
+      /** A FLAG-001 holder also sees every `trainee` batch (and nothing of another kind). */
+      traineeToo: boolean;
+      limit: number;
+      after: { at: string; id: string } | null;
+    },
   ): Promise<BatchRow[]> {
     assertTransaction(tx, 'ImportsRepository.listBatches');
     const sql = `select ${BATCH_COLUMNS} from import_batches
-      where ($1::text is null or uploaded_by = $1)
+      where ($1::text is null or uploaded_by = $1 or ($5::boolean and kind = 'trainee'))
         and ($2::timestamptz is null or (created_at, id) < ($2::timestamptz, $3::text))
       order by created_at desc, id desc limit $4`;
     return tx.$queryRawUnsafe<BatchRow[]>(
@@ -91,6 +97,7 @@ export class ImportsRepository {
       q.after?.at ?? null,
       q.after?.id ?? null,
       q.limit,
+      q.traineeToo,
     );
   }
 
@@ -146,6 +153,78 @@ export class ImportsRepository {
     await tx.$executeRaw`
       insert into import_rows (id, import_id, row_no, raw)
       values (${r.id}, ${r.importId}, ${r.rowNo}, ${JSON.stringify(r.raw)}::jsonb)`;
+  }
+
+  /** Bulk insert (one statement per 1,000 rows): the 5,000-row cap must fit one transaction. */
+  async insertRows(
+    tx: Transaction,
+    importId: string,
+    rows: { id: string; rowNo: number; raw: Record<string, string> }[],
+  ): Promise<void> {
+    assertTransaction(tx, 'ImportsRepository.insertRows');
+    for (let i = 0; i < rows.length; i += 1000) {
+      const part = rows.slice(i, i + 1000);
+      await tx.$executeRawUnsafe(
+        `insert into import_rows (id, import_id, row_no, raw)
+         select t.id, $1, t.row_no, t.raw::jsonb
+         from unnest($2::text[], $3::int[], $4::text[]) as t(id, row_no, raw)`,
+        importId,
+        part.map((r) => r.id),
+        part.map((r) => r.rowNo),
+        part.map((r) => JSON.stringify(r.raw)),
+      );
+    }
+  }
+
+  /** Bulk result of a check on many rows (one statement per 1,000 rows). `raw` is never replaced here. */
+  async updateRowChecks(
+    tx: Transaction,
+    rows: {
+      id: string;
+      rowStatus: importRules.RowStatus;
+      errors: importRules.RowError[];
+      legacyRef: string | null;
+    }[],
+  ): Promise<void> {
+    assertTransaction(tx, 'ImportsRepository.updateRowChecks');
+    for (let i = 0; i < rows.length; i += 1000) {
+      const part = rows.slice(i, i + 1000);
+      await tx.$executeRawUnsafe(
+        `update import_rows r set row_status = t.row_status, errors = t.errors::jsonb,
+           legacy_ref = t.legacy_ref, row_version = r.row_version + 1, updated_at = now()
+         from unnest($1::text[], $2::text[], $3::text[], $4::text[]) as t(id, row_status, errors, legacy_ref)
+         where r.id = t.id`,
+        part.map((r) => r.id),
+        part.map((r) => r.rowStatus),
+        part.map((r) => JSON.stringify(r.errors)),
+        part.map((r) => r.legacyRef),
+      );
+    }
+  }
+
+  /** Bulk `markCommitted` (one statement per 1,000 rows). */
+  async markManyCommitted(
+    tx: Transaction,
+    rows: { id: string; rec: { type: string; id: string } }[],
+  ): Promise<void> {
+    assertTransaction(tx, 'ImportsRepository.markManyCommitted');
+    for (let i = 0; i < rows.length; i += 1000) {
+      const part = rows.slice(i, i + 1000);
+      await tx.$executeRawUnsafe(
+        `update import_rows r set row_status = 'committed', created_record_type = t.rtype,
+           created_record_id = t.rid, row_version = r.row_version + 1, updated_at = now()
+         from unnest($1::text[], $2::text[], $3::text[]) as t(id, rtype, rid) where r.id = t.id`,
+        part.map((r) => r.id),
+        part.map((r) => r.rec.type),
+        part.map((r) => r.rec.id),
+      );
+    }
+  }
+
+  /** Serialises commits of one kind, so two batches with the same `legacy_ref` cannot both create a record. */
+  async lockKind(tx: Transaction, kind: string): Promise<void> {
+    assertTransaction(tx, 'ImportsRepository.lockKind');
+    await tx.$executeRaw`select pg_advisory_xact_lock(hashtext(${'import-commit:' + kind}))`;
   }
 
   async allRows(tx: Transaction, importId: string): Promise<ImportRowRow[]> {

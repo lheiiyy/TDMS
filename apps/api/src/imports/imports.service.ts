@@ -105,6 +105,9 @@ interface Checked {
  * (AD-14). Re-running a file creates nothing: a row whose `legacy_ref` key already has a record is reported as
  * already imported. Every change has its audit row (ids and counts only, never cell values) in the same transaction.
  */
+/** An explicit transaction timeout for the 5,000-row cap (the default of 5 s is too short for a full batch). */
+const BULK = { timeoutMs: 120_000 } as const;
+
 @Injectable()
 export class ImportsService {
   constructor(
@@ -137,7 +140,12 @@ export class ImportsService {
   }
 
   private canSee(b: BatchRow, who: rules.Decider): boolean {
-    return who.roleCode === 'admin' || who.execomOfficer || b.uploaded_by === who.userId;
+    // FLAG-001 confers no view right beyond the trainee import it decides (PERMISSIONS §6).
+    return (
+      who.roleCode === 'admin' ||
+      b.uploaded_by === who.userId ||
+      (who.execomOfficer && b.kind === 'trainee')
+    );
   }
 
   /** Loads (and locks) a batch the caller may see; anyone else gets NOT_FOUND (no hint that it exists). */
@@ -297,16 +305,13 @@ export class ImportsService {
           })),
         );
       const sha256 = createHash('sha256').update(checked.value.csv, 'utf8').digest('hex');
-      let rowNo = 0;
-      for (const raw of csv.rows) {
-        rowNo++;
-        await this.repo.insertRow(tx, {
-          id: await this.ids.allocate('IMR', undefined, tx),
-          importId: b.id,
-          rowNo,
-          raw,
-        });
-      }
+      const rowIds = await this.ids.allocateMany('IMR', undefined, csv.rows.length, tx);
+      const rowNo = csv.rows.length;
+      await this.repo.insertRows(
+        tx,
+        b.id,
+        csv.rows.map((raw, i) => ({ id: rowIds[i]!, rowNo: i + 1, raw })),
+      );
       await this.repo.setUpload(tx, b.id, {
         fileName: checked.value.fileName,
         sha256,
@@ -318,7 +323,7 @@ export class ImportsService {
         value: { rows: rowNo, columns: csv.header.length, file_sha256: sha256 },
       });
       return this.detail(tx, (await this.repo.getBatch(tx, b.id, false))!);
-    });
+    }, BULK);
   }
 
   /**
@@ -337,6 +342,7 @@ export class ImportsService {
         ]);
       const importer = this.importerFor(b.kind);
       const seen = new Set<string>();
+      const results: Parameters<ImportsRepository['updateRowChecks']>[1] = [];
       for (const row of await this.repo.allRows(tx, b.id)) {
         if (row.row_status === 'skipped') continue;
         const c = await this.check(tx, importer, row.raw);
@@ -347,13 +353,14 @@ export class ImportsService {
           }
           seen.add(c.legacyKey);
         }
-        await this.repo.updateRow(tx, row.id, {
+        results.push({
+          id: row.id,
           rowStatus: c.rowStatus,
           errors: c.errors,
-          decision: row.decision,
           legacyRef: c.legacyKey,
         });
       }
+      await this.repo.updateRowChecks(tx, results);
       await this.repo.setStatus(tx, b.id, { status: 'validated', userId: actor.userId });
       const counts = await this.repo.counts(tx, b.id);
       await this.note(tx, b, actor, {
@@ -362,7 +369,7 @@ export class ImportsService {
         value: { counts },
       });
       return this.detail(tx, (await this.repo.getBatch(tx, b.id, false))!);
-    });
+    }, BULK);
   }
 
   /** `import.rows.fix` / `skip` / `accept`: `{row_version, decision, values?}` on one row, before submit. */
@@ -386,7 +393,7 @@ export class ImportsService {
         next = { rowStatus: 'skipped', errors: row.errors, legacyRef: row.legacy_ref };
       } else {
         if (patch.decision === 'fix') {
-          const unknown = Object.keys(patch.values).filter((k) => !(k in row.raw));
+          const unknown = Object.keys(patch.values).filter((k) => !Object.hasOwn(row.raw, k));
           if (unknown.length > 0)
             throw errors.validation(
               unknown.map((k) => ({
@@ -454,7 +461,7 @@ export class ImportsService {
   }
 
   private assertMayDecide(b: BatchRow, who: rules.Decider): void {
-    const v = rules.mayDecide(b.kind, who, b.submitted_by);
+    const v = rules.mayDecide(b.kind, who, b.submitted_by, b.uploaded_by);
     if (v.allowed) return;
     throw v.ruleId === null
       ? errors.forbidden(v.message)
@@ -536,8 +543,11 @@ export class ImportsService {
       if (b.status !== 'verified')
         throw errors.conflict(batchView(b), 'The import is not verified.');
       const importer = this.importerFor(b.kind);
+      // One commit at a time per kind: two batches with the same legacy_ref cannot both create a record.
+      await this.repo.lockKind(tx, b.kind);
       let created = 0;
       let existing = 0;
+      const committed: { id: string; rec: { type: string; id: string } }[] = [];
       for (const row of await this.repo.allRows(tx, b.id)) {
         if (row.row_status === 'already_imported') {
           existing++;
@@ -557,9 +567,10 @@ export class ImportsService {
           continue;
         }
         const rec = await importer.create(row.raw, { legacyKey: row.legacy_ref, actor }, tx);
-        await this.repo.markCommitted(tx, row.id, rec);
+        committed.push({ id: row.id, rec });
         created++;
       }
+      await this.repo.markManyCommitted(tx, committed);
       await this.repo.setStatus(tx, b.id, {
         status: 'recorded',
         userId: actor.userId,
@@ -571,7 +582,7 @@ export class ImportsService {
         value: { created, already_imported: existing, backup_id: backup.backup_id },
       });
       return this.detail(tx, (await this.repo.getBatch(tx, b.id, false))!);
-    });
+    }, BULK);
   }
 
   // ---------------------------------------------------------------------------------------------- reads
@@ -585,9 +596,9 @@ export class ImportsService {
     const { limit, after } = checked.value;
     return this.uow.run(async (tx) => {
       const who = await this.decider(tx, actor);
-      const all = who.roleCode === 'admin' || who.execomOfficer;
       const rows = await this.repo.listBatches(tx, {
-        userId: all ? null : who.userId,
+        userId: who.roleCode === 'admin' ? null : who.userId,
+        traineeToo: who.execomOfficer,
         limit: limit + 1,
         after,
       });

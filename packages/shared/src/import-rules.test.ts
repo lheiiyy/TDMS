@@ -123,6 +123,13 @@ describe('import rules: who may decide', () => {
     const own = r.mayDecide('trainee', who({ execomOfficer: true }), 'USR-0002');
     assert.ok(!own.allowed && own.ruleId === 'RULE-010');
   });
+  it('never lets the uploader decide their own import', () => {
+    const own = r.mayDecide('history', who(), null, 'USR-0002');
+    assert.ok(!own.allowed && own.ruleId === 'RULE-010');
+    const flag = r.mayDecide('trainee', who({ execomOfficer: true }), 'USR-0001', 'USR-0002');
+    assert.ok(!flag.allowed && flag.ruleId === 'RULE-010');
+    assert.equal(r.mayDecide('history', who(), null, 'USR-0001').allowed, true);
+  });
   it('leaves the other kinds to an Admin', () => {
     assert.equal(r.mayDecide('history', who(), 'USR-0001').allowed, true);
     assert.equal(
