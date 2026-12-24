@@ -6,6 +6,7 @@ import { ActingBanner } from './ActingBanner';
 import { AccountControls, type Account } from './AccountControls';
 import { BottomBar } from './BottomBar';
 import { adminScreen } from '../admin/screens';
+import { ImportsScreen } from '../imports/ImportsScreen';
 import { canOpen, findItem, visibleGroups } from './nav';
 import { Rail } from './Rail';
 import { Sidebar } from './Sidebar';
@@ -127,7 +128,11 @@ export function Shell({
           )}
           <ActingBanner actingAs={access?.actingAs} />
           {allowed ? (
-            (adminScreen(active.id) ?? <PlaceholderPage item={active} />)
+            active.id === 'imports' ? (
+              <ImportsScreen capabilities={capabilities} />
+            ) : (
+              (adminScreen(active.id) ?? <PlaceholderPage item={active} />)
+            )
           ) : (
             <DeniedPage item={active} />
           )}

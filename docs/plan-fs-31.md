@@ -89,7 +89,7 @@ APPROVED by Leo on 2026-12-24 (issue #203; L1 A to L6 A as recommended; L7 chang
 
 ## Status
 
-PR 1 of 2 (API, T1 to T3) built on `claude/fs-31`; PR 2 (web, T4 to T6) follows after the PR 1 merge.
+PR 1 of 2 (API, T1 to T3) merged (PR #204, 9fb77ff). PR 2 of 2 (web, T4 to T6) built on `claude/fs-31-web`: the Imports screen, nav item, unit tests (`imports.test.tsx`), e2e at three widths (`imports.e2e.ts`), the two NIT tests from the review of PR 1, and the status documents. Web unit 377 pass, Playwright Chromium 178 pass, `imports.int.spec.ts` 22 pass.
 
 Decisions applied:
 - L1 A: migration `0021_import_framework` (up and down), tables `import_batches` and `import_rows`.
@@ -107,7 +107,7 @@ Deviations (reported in the PR):
 4. The status `previewed` exists in the table and the rules but is not entered: the dry run answer is the preview, and the batch goes `uploaded` to `validated`.
 5. The JSON body limit of every route except the file upload is the Express default (100 kb); `apps/api/src/startup/upload-body-limit.ts` is outside the scope. A larger CSV is refused with the framework's error before it reaches the service. Raising the limit for the import upload route is an open item (PLAN section 15).
 
-Tests (PR 1): `import-rules.test.ts` (shared), `imports.int.spec.ts` (16 tests: upload, dry run with no target write, review report, fix and skip, RULE-091, commit with backup, re-run creates nothing, rollback, backup failure, roles and FLAG-001, visibility, reject, no raw values in the audit log), `schema-lint.int.spec.ts`, `tools/migrate.int.test.mjs`.
+Tests (PR 1): `import-rules.test.ts` (shared), `imports.int.spec.ts` (22 tests: upload, dry run with no target write, review report, fix and skip, RULE-091, commit with backup, re-run creates nothing, rollback, backup failure, roles and FLAG-001, visibility, reject, no raw values in the audit log), `schema-lint.int.spec.ts`, `tools/migrate.int.test.mjs`.
 
 ## Review round 1 fixes (PR 1)
 

@@ -269,6 +269,30 @@ describe('Imports (integration, real PostgreSQL; FS-31)', () => {
         await count(`status_history where entity = 'import_batch' and record_id = '${id}'`),
       ).toBe(1);
     });
+    it('leaves the batch empty and creates no file link when the FileStore write fails', async () => {
+      const s = await call('POST', '/api/v1/imports', { kind: 'history' });
+      const id = s.body.data.id as string;
+      const put = jest.spyOn(store, 'put').mockRejectedValue(new Error('Synthetic store failure.'));
+      const failed = await call('POST', `/api/v1/imports/${id}/upload`, {
+        file_name: 'synthetic.csv',
+        csv: GOOD_FILE,
+      });
+      expect(put).toHaveBeenCalled();
+      expect(failed.status).toBeGreaterThanOrEqual(500);
+      jest.restoreAllMocks();
+      expect(await count(`import_rows where import_id = '${id}'`)).toBe(0);
+      expect(
+        await count(`files where owner_record_type = 'import_batch' and owner_record_id = '${id}'`),
+      ).toBe(0);
+      const d = (await call('GET', `/api/v1/imports/${id}`)).body.data;
+      expect(d).toMatchObject({ status: 'uploaded', row_count: 0, file_name: null });
+      const again = await call('POST', `/api/v1/imports/${id}/upload`, {
+        file_name: 'synthetic.csv',
+        csv: GOOD_FILE,
+      });
+      expect(again.status).toBe(200);
+    });
+
     it('refuses a kind with no importer, a bad body, a bad file and a second file', async () => {
       const none = await call('POST', '/api/v1/imports', { kind: 'other' });
       expect(none.status).toBe(400);
@@ -701,6 +725,36 @@ describe('Imports (integration, real PostgreSQL; FS-31)', () => {
             'POST',
             `/api/v1/imports/${b.id}/verify`,
             { row_version: b.row_version },
+            'admin2',
+          )
+        ).status,
+      ).toBe(200);
+    });
+    it('does not let an Admin who submitted an Officer batch also verify it', async () => {
+      const { id } = await started(GOOD_FILE.replace(/G-/g, 'os-'), 'history', 'officer');
+      await call('POST', `/api/v1/imports/${id}/validate`, undefined, 'officer');
+      const d = await detail(id, 'admin');
+      const sub = await call(
+        'POST',
+        `/api/v1/imports/${id}/submit`,
+        { row_version: d.row_version },
+        'admin',
+      );
+      expect(sub.status).toBe(200);
+      const own = await call(
+        'POST',
+        `/api/v1/imports/${id}/verify`,
+        { row_version: sub.body.data.row_version },
+        'admin',
+      );
+      expect(own.status).toBe(409);
+      expect(own.body.error).toMatchObject({ code: 'BLOCKED_BY_RULE', rule_id: 'RULE-010' });
+      expect(
+        (
+          await call(
+            'POST',
+            `/api/v1/imports/${id}/verify`,
+            { row_version: sub.body.data.row_version },
             'admin2',
           )
         ).status,
