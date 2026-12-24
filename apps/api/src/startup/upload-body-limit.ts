@@ -10,6 +10,15 @@ export const UPLOAD_ROUTE = '/api/v1/files';
 const UPLOAD_PATH = /^\/api\/v1\/files\/?$/;
 export const UPLOAD_BODY_LIMIT = '16mb';
 
+/**
+ * FS-32 (plan L(a) A): the import upload route takes a 2 MB JSON body (about 400 bytes a row at the 5,000-row cap of
+ * `importRules.MAX_ROWS`; the largest master list is far smaller). Only `POST /api/v1/imports/:id/upload`: every
+ * other import route and every other route keeps the 100 kb default.
+ */
+export const IMPORT_UPLOAD_ROUTE = '/api/v1/imports';
+const IMPORT_UPLOAD_PATH = /^\/api\/v1\/imports\/IMP-[0-9]{6}\/upload\/?$/;
+export const IMPORT_UPLOAD_BODY_LIMIT = '2mb';
+
 type Next = (err?: unknown) => void;
 type Handler = (req: unknown, res: unknown, next: Next) => void;
 type JsonParser = (options: { limit: string }) => Handler;
@@ -31,6 +40,13 @@ export function configureBodyParsers(app: NestExpressApplication): void {
     const r = req as { method?: string; baseUrl?: string; path?: string };
     if (r.method === 'POST' && UPLOAD_PATH.test(`${r.baseUrl ?? ''}${r.path ?? ''}`))
       return large(req, res, next);
+    return next();
+  });
+  const importLarge = express.json({ limit: IMPORT_UPLOAD_BODY_LIMIT });
+  app.use(IMPORT_UPLOAD_ROUTE, (req: unknown, res: unknown, next: Next) => {
+    const r = req as { method?: string; baseUrl?: string; path?: string };
+    if (r.method === 'POST' && IMPORT_UPLOAD_PATH.test(`${r.baseUrl ?? ''}${r.path ?? ''}`))
+      return importLarge(req, res, next);
     return next();
   });
   app.useBodyParser('json');

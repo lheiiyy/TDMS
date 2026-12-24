@@ -82,4 +82,11 @@ Files in scope: apps/api/src/imports/, apps/api/src/master-data/, apps/api/src/s
 
 Owner checklist: reply `APPROVED` to take every recommended option (S1 A, S2 A, S3 A, S4 A, L(a) A, L(b) A), or `REVISE:` with the letters you change.
 
-AWAITING APPROVAL
+APPROVED by lheiiyy on 2026-12-24 (Proxy decision on issue #206: S1 A, S2 A, S3 A, S4 A, L(a) A, L(b) A).
+
+## Status
+
+- PR 1 of 2 (T1 to T4): built on `claude/fs-32`. T1 shared rules, checksum text and migration 0022; T2 `createIn`; T3 five importers, `summary`, natural-key duplicate check; T4 2 MB upload limit and the contract docs.
+- Decisions made while building: (1) the SHA-256 is computed in the API from the canonical text built in `packages/shared`, because ESLint forbids `crypto` in `packages/shared` (S4 otherwise as planned; Leo reproduces the figure from the dry run of his copy, a stand-alone script would need a file outside the scope); (2) `ImporterPort` gained two optional members, `optionalColumns` and `naturalKeys`, so the framework can flag two rows of one file that take the same code or name (`DUPLICATE`); (3) the checksum covers the rows as they stand in the batch, so a fixed row changes it; (4) a row whose `legacy_ref` already made a record is `unchanged` even if its name is now taken by that record.
+- Tests: shared 360 pass; `imports.master.int.spec.ts` 16, `create-in.int.spec.ts` 6, `upload-body-limit.spec.ts` 3, `imports.int.spec.ts` 22, `migrate.int.test.mjs` 8, all pass. Full acceptance list in the PR.
+- PR 2 of 2 (T5, T6) not started: it branches from `main` after Leo merges PR 1.

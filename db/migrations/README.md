@@ -21,6 +21,11 @@ FS-03 shipped the tool; the tables arrive from FS-08 on, each slice with Leo's s
 - `locations_name_active_unique` is unique on `(brand_id, lower(name))` where `status = 'active'`; `locations_region_idx` serves the region filter.
 - The `down` drops the table (and its indexes); the `LOC` counter row stays.
 
+## Notes on `0022_import_master_kinds` (FS-32 PR 1)
+
+- Schema OK: Leo, issue #206 (plan S1 option A of `docs/plan-fs-32.md`). Only the CHECK `import_batches_kind_values` is replaced: it adds `brand`, `region`, `store`, `position` and `station` to `trainee`, `hr_employee`, `history` and `other`. No new table or column; the five master tables get no `legacy_ref` column (S2 A).
+- `down` restores the four FS-31 kinds. It fails, and changes nothing, while a batch of a master kind exists, because import batches are never deleted (ENT-047). Local development and tests only.
+
 ## Notes on `0009_brands`
 
 - DATA-MODEL ENT-010. Schema OK: Leo, issue #158 (plan L1 of `docs/plan-fs-28.md`, recommended option). The `id_counters` CHECK already lists `BRD` (0005, no year part), so it is not changed.
