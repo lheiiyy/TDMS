@@ -92,6 +92,8 @@ test('the real db/migrations: up from empty, a second up is a no-op, down return
       'files',
       'holidays',
       'id_counters',
+      'import_batches',
+      'import_rows',
       'job_schedule',
       'jobs',
       'locations',
@@ -139,6 +141,7 @@ test('the real db/migrations: up from empty, a second up is a no-op, down return
         '0018',
         '0019',
         '0020',
+        '0021',
       ],
     );
 

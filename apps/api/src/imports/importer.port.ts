@@ -1,0 +1,64 @@
+import { Injectable } from '@nestjs/common';
+import type { importRules } from '@tdms/shared';
+import type { Transaction } from '../database/transaction.js';
+
+/** The signed-in user who commits: the owning service writes with this user's authority (WORKFLOWS rule 6, SL-12). */
+export interface ImportActor {
+  userId: string;
+  hrEmployeeNo: string;
+  roleCode: string;
+}
+
+export interface RowCheck {
+  /** The source system's own reference for the row (every imported row carries one); null when the row has none. */
+  legacyRef: string | null;
+  /** Problems found, by column and stable code. Never the cell values. */
+  errors: importRules.RowError[];
+}
+
+export interface CreatedRecord {
+  type: string;
+  id: string;
+}
+
+/**
+ * One importer per kind (FS-31; FS-32 and FS-37 add the real ones). The framework owns batches, rows, review, the
+ * dry run, the `legacy_ref` lookup, the backup and the transaction; an importer owns the field rules and the write
+ * to the target record, which it makes only through its owning service.
+ */
+export interface ImporterPort {
+  readonly kind: importRules.ImportKind;
+  /** Columns the file must have (checked once at upload). */
+  readonly columns: readonly string[];
+  /** Validates one row's raw text values. Reads only; a dry run runs this and nothing else. */
+  validate(raw: Readonly<Record<string, string>>, tx: Transaction): Promise<RowCheck>;
+  /** The record already created for this `legacy_ref` key (`<kind>:<ref>`), or null. Reads only. */
+  findExisting(legacyKey: string, tx: Transaction): Promise<CreatedRecord | null>;
+  /** Creates the target record inside the commit transaction, with the acting user. */
+  create(
+    raw: Readonly<Record<string, string>>,
+    ctx: { legacyKey: string; actor: ImportActor },
+    tx: Transaction,
+  ): Promise<CreatedRecord>;
+}
+
+/** The importers that are installed. Empty in FS-31 (only tests register one); a module registers its importer at start. */
+@Injectable()
+export class ImporterRegistry {
+  private readonly byKind = new Map<string, ImporterPort>();
+
+  register(importer: ImporterPort): void {
+    if (this.byKind.has(importer.kind))
+      throw new Error(`An importer for ${importer.kind} is already registered.`);
+    this.byKind.set(importer.kind, importer);
+  }
+
+  get(kind: string): ImporterPort | null {
+    return this.byKind.get(kind) ?? null;
+  }
+
+  /** Removes an importer (tests only). */
+  unregister(kind: string): void {
+    this.byKind.delete(kind);
+  }
+}

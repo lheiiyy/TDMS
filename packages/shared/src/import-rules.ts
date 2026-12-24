@@ -85,7 +85,11 @@ export interface ParsedCsv {
 }
 export type CsvResult =
   | { ok: true; value: ParsedCsv }
-  | { ok: false; code: 'EMPTY' | 'ENCODING' | 'FORMAT' | 'TOO_MANY_ROWS' | 'TOO_LONG'; line: number };
+  | {
+      ok: false;
+      code: 'EMPTY' | 'ENCODING' | 'FORMAT' | 'TOO_MANY_ROWS' | 'TOO_LONG';
+      line: number;
+    };
 
 /**
  * A small RFC 4180 parser: comma separated, double quotes with `""` as an escaped quote, CRLF or LF, an optional
@@ -231,24 +235,36 @@ export interface Decider {
   roleCode: string;
   execomOfficer: boolean;
 }
+/** `ruleId` is set when a business rule blocks the decision (BLOCKED_BY_RULE); null means the person lacks permission (FORBIDDEN). */
 export type DecideVerdict =
-  | { allowed: true }
-  | { allowed: false; ruleId: string; message: string };
+  { allowed: true } | { allowed: false; ruleId: string | null; message: string };
 
 /**
  * L2 (A): verify, commit and reject (PERM-045 intent). A trainee batch needs a FLAG-001 holder who is not the
  * submitter (D037; AMB-12 as decided: no self-verification). Any other kind is decided by an Admin after review.
  */
-export function mayDecide(kind: ImportKind, who: Decider, submittedBy: string | null): DecideVerdict {
+export function mayDecide(
+  kind: ImportKind,
+  who: Decider,
+  submittedBy: string | null,
+): DecideVerdict {
   if (kind === 'trainee') {
     if (!who.execomOfficer)
-      return { allowed: false, ruleId: RULE_FLAG_VERIFY, message: 'A FLAG-001 holder must decide a trainee import.' };
+      return {
+        allowed: false,
+        ruleId: null,
+        message: 'A FLAG-001 holder must decide a trainee import.',
+      };
     if (submittedBy !== null && submittedBy === who.userId)
-      return { allowed: false, ruleId: RULE_FLAG_VERIFY, message: 'You cannot decide an import you submitted.' };
+      return {
+        allowed: false,
+        ruleId: RULE_FLAG_VERIFY,
+        message: 'You cannot decide an import you submitted.',
+      };
     return { allowed: true };
   }
   if (who.roleCode !== 'admin')
-    return { allowed: false, ruleId: RULE_REVIEW_FIRST, message: 'Only an Admin decides this import.' };
+    return { allowed: false, ruleId: null, message: 'Only an Admin decides this import.' };
   return { allowed: true };
 }
 

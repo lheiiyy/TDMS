@@ -35,7 +35,10 @@ describe('import rules: CSV parser', () => {
     return x;
   };
   it('reads a plain file with LF, CRLF, BOM and no final newline', () => {
-    eq(ok('a,b\n1,2\n3,4').rows, [{ a: '1', b: '2' }, { a: '3', b: '4' }]);
+    eq(ok('a,b\n1,2\n3,4').rows, [
+      { a: '1', b: '2' },
+      { a: '3', b: '4' },
+    ]);
     eq(ok('a,b\r\n1,2\r\n').rows, [{ a: '1', b: '2' }]);
     eq(ok('\uFEFFa,b\n1,2\n').header, ['a', 'b']);
   });
@@ -80,9 +83,15 @@ describe('import rules: legacy_ref and row status', () => {
   });
   it('picks the row status', () => {
     assert.equal(r.rowStatusAfterValidation({ errors: [], alreadyImported: false }), 'valid');
-    assert.equal(r.rowStatusAfterValidation({ errors: [], alreadyImported: true }), 'already_imported');
     assert.equal(
-      r.rowStatusAfterValidation({ errors: [{ field: 'a', code: 'REQUIRED' }], alreadyImported: true }),
+      r.rowStatusAfterValidation({ errors: [], alreadyImported: true }),
+      'already_imported',
+    );
+    assert.equal(
+      r.rowStatusAfterValidation({
+        errors: [{ field: 'a', code: 'REQUIRED' }],
+        alreadyImported: true,
+      }),
       'invalid',
     );
   });
@@ -108,15 +117,22 @@ describe('import rules: who may decide', () => {
     ...over,
   });
   it('needs a FLAG-001 holder who did not submit a trainee import (D037)', () => {
-    assert.equal(r.mayDecide('trainee', who(), 'USR-0001').allowed, false);
+    const none = r.mayDecide('trainee', who(), 'USR-0001');
+    assert.ok(!none.allowed && none.ruleId === null);
     assert.equal(r.mayDecide('trainee', who({ execomOfficer: true }), 'USR-0001').allowed, true);
     const own = r.mayDecide('trainee', who({ execomOfficer: true }), 'USR-0002');
     assert.ok(!own.allowed && own.ruleId === 'RULE-010');
   });
   it('leaves the other kinds to an Admin', () => {
     assert.equal(r.mayDecide('history', who(), 'USR-0001').allowed, true);
-    assert.equal(r.mayDecide('history', who({ roleCode: 'supervisor' }), 'USR-0001').allowed, false);
-    assert.equal(r.mayDecide('history', who({ execomOfficer: true, roleCode: 'manager' }), null).allowed, false);
+    assert.equal(
+      r.mayDecide('history', who({ roleCode: 'supervisor' }), 'USR-0001').allowed,
+      false,
+    );
+    assert.equal(
+      r.mayDecide('history', who({ execomOfficer: true, roleCode: 'manager' }), null).allowed,
+      false,
+    );
   });
 });
 

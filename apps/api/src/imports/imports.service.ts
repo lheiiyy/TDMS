@@ -1,0 +1,647 @@
+import { createHash } from 'node:crypto';
+import { Injectable } from '@nestjs/common';
+import { errors, importRules as rules } from '@tdms/shared';
+import { BackupService } from '../backup/backup.service.js';
+import { AuditWriter } from '../database/audit.writer.js';
+import { HistoryWriter } from '../database/history.writer.js';
+import { IdService } from '../database/id.service.js';
+import type { Transaction } from '../database/transaction.js';
+import { UnitOfWork } from '../database/unit-of-work.js';
+import { Clock } from '../settings/clock.port.js';
+import { ImporterRegistry, type ImportActor, type ImporterPort } from './importer.port.js';
+import { ImportsRepository, type BatchRow, type ImportRowRow } from './imports.repository.js';
+
+const ENTITY = 'import_batch';
+const SEE_ALL = 'Only the uploader, an Admin or a FLAG-001 holder can open this import.';
+
+export interface BatchView {
+  id: string;
+  kind: rules.ImportKind;
+  status: rules.BatchStatus;
+  file_name: string | null;
+  row_count: number;
+  uploaded_by: string;
+  submitted_by: string | null;
+  verified_by: string | null;
+  reject_reason: string | null;
+  backup_id: string | null;
+  row_version: number;
+  created_at: string;
+  updated_at: string;
+}
+
+/** The review report: counts per row status and the rejected rows (row number and codes, never cell values). */
+export interface ReportView {
+  counts: rules.RowCounts;
+  rejected: { row_no: number; errors: rules.RowError[] }[];
+  can_submit: boolean;
+}
+
+export interface BatchDetail extends BatchView {
+  report: ReportView;
+}
+
+export interface RowView {
+  id: string;
+  row_no: number;
+  values: Record<string, string>;
+  row_status: rules.RowStatus;
+  errors: rules.RowError[];
+  decision: rules.Decision | null;
+  legacy_ref: string | null;
+  created_record_type: string | null;
+  created_record_id: string | null;
+  row_version: number;
+}
+
+export interface CursorPage {
+  mode: 'cursor';
+  page: null;
+  page_size: number;
+  total: null;
+  has_more: boolean;
+  next_cursor: string | null;
+}
+
+const batchView = (b: BatchRow): BatchView => ({
+  id: b.id,
+  kind: b.kind,
+  status: b.status,
+  file_name: b.file_name,
+  row_count: b.row_count,
+  uploaded_by: b.uploaded_by,
+  submitted_by: b.submitted_by,
+  verified_by: b.verified_by,
+  reject_reason: b.reject_reason,
+  backup_id: b.backup_id,
+  row_version: b.row_version,
+  created_at: b.created_at,
+  updated_at: b.updated_at,
+});
+
+const rowView = (r: ImportRowRow): RowView => ({
+  id: r.id,
+  row_no: r.row_no,
+  values: r.raw,
+  row_status: r.row_status,
+  errors: r.errors,
+  decision: r.decision,
+  legacy_ref: r.legacy_ref,
+  created_record_type: r.created_record_type,
+  created_record_id: r.created_record_id,
+  row_version: r.row_version,
+});
+
+interface Checked {
+  rowStatus: rules.RowStatus;
+  errors: rules.RowError[];
+  legacyKey: string | null;
+}
+
+/**
+ * The import owner (FS-31; ENT-047; WF-009). A batch is started, a CSV is uploaded into rows, the dry run validates
+ * each row through the kind's importer and writes only `import_rows`, the owner fixes or skips rows, submits, a
+ * decider verifies, and the commit writes the records through the importer in one transaction after a backup
+ * (AD-14). Re-running a file creates nothing: a row whose `legacy_ref` key already has a record is reported as
+ * already imported. Every change has its audit row (ids and counts only, never cell values) in the same transaction.
+ */
+@Injectable()
+export class ImportsService {
+  constructor(
+    private readonly uow: UnitOfWork,
+    private readonly repo: ImportsRepository,
+    private readonly importers: ImporterRegistry,
+    private readonly backups: BackupService,
+    private readonly audit: AuditWriter,
+    private readonly history: HistoryWriter,
+    private readonly ids: IdService,
+    private readonly clock: Clock,
+  ) {}
+
+  // ------------------------------------------------------------------------------------------ helpers
+
+  private importerFor(kind: rules.ImportKind): ImporterPort {
+    const importer = this.importers.get(kind);
+    if (!importer)
+      throw errors.validation([
+        { path: 'kind', code: 'VALUE', message: 'No importer is installed for this kind.' },
+      ]);
+    return importer;
+  }
+
+  private async decider(tx: Transaction, actor: ImportActor): Promise<rules.Decider> {
+    const u = await this.repo.getUser(tx, actor.userId);
+    if (!u || u.status !== 'active')
+      throw errors.forbidden('You do not have permission to do this.');
+    return { userId: u.id, roleCode: u.role_code, execomOfficer: u.execom_officer };
+  }
+
+  private canSee(b: BatchRow, who: rules.Decider): boolean {
+    return who.roleCode === 'admin' || who.execomOfficer || b.uploaded_by === who.userId;
+  }
+
+  /** Loads (and locks) a batch the caller may see; anyone else gets NOT_FOUND (no hint that it exists). */
+  private async load(
+    tx: Transaction,
+    id: string,
+    who: rules.Decider,
+    lock: boolean,
+  ): Promise<BatchRow> {
+    if (!rules.IMPORT_ID_PATTERN.test(id)) throw errors.notFound();
+    const b = await this.repo.getBatch(tx, id, lock);
+    if (!b || !this.canSee(b, who)) throw errors.notFound();
+    return b;
+  }
+
+  /** The uploader or an Admin may change a batch before it is submitted (WORKFLOWS: submitter before submit). */
+  private assertOwner(b: BatchRow, who: rules.Decider): void {
+    if (who.roleCode !== 'admin' && b.uploaded_by !== who.userId) throw errors.forbidden(SEE_ALL);
+  }
+
+  private assertVersion(b: BatchRow, rowVersion: number): void {
+    if (b.row_version !== rowVersion) throw errors.conflict(batchView(b));
+  }
+
+  private assertMove(b: BatchRow, to: rules.BatchStatus): void {
+    if (!rules.canTransition(b.status, to))
+      throw errors.conflict(batchView(b), `The import is ${b.status}; it cannot move to ${to}.`);
+  }
+
+  private async note(
+    tx: Transaction,
+    b: BatchRow,
+    actor: ImportActor,
+    a: { action: string; to?: rules.BatchStatus; value?: Record<string, unknown>; reason?: string },
+  ): Promise<void> {
+    if (a.to !== undefined)
+      await this.history.writeStatus(tx, {
+        id: await this.ids.allocate('HIS', undefined, tx),
+        entity: ENTITY,
+        recordId: b.id,
+        fromStatus: b.status,
+        toStatus: a.to,
+        effectiveDate: this.clock.today(),
+        remark: a.reason ?? null,
+        userId: actor.userId,
+      });
+    await this.audit.write(tx, {
+      id: await this.ids.allocate('AUD', undefined, tx),
+      action: a.action,
+      entity: ENTITY,
+      recordId: b.id,
+      newValue: { kind: b.kind, ...(a.to ? { status: a.to } : {}), ...a.value },
+      userId: actor.userId,
+      hrEmployeeNo: actor.hrEmployeeNo,
+      reason: a.reason ?? null,
+    });
+  }
+
+  /** Runs the importer on one row's raw values. Reads only. */
+  private async check(
+    tx: Transaction,
+    importer: ImporterPort,
+    raw: Record<string, string>,
+  ): Promise<Checked> {
+    const res = await importer.validate(raw, tx);
+    if (!res.errors.every(rules.isRowError))
+      throw errors.server('An importer returned a malformed row problem.');
+    const found = [...res.errors];
+    let legacyKey: string | null = null;
+    if (res.legacyRef === null) found.push({ field: 'legacy_ref', code: 'REQUIRED' });
+    else {
+      legacyKey = rules.legacyRefKey(importer.kind, res.legacyRef);
+      if (legacyKey === null) found.push({ field: 'legacy_ref', code: 'FORMAT' });
+    }
+    const existing =
+      found.length === 0 && legacyKey !== null ? await importer.findExisting(legacyKey, tx) : null;
+    return {
+      rowStatus: rules.rowStatusAfterValidation({
+        errors: found,
+        alreadyImported: existing !== null,
+      }),
+      errors: found,
+      legacyKey,
+    };
+  }
+
+  private async report(tx: Transaction, b: BatchRow): Promise<ReportView> {
+    const counts = await this.repo.counts(tx, b.id);
+    return {
+      counts,
+      rejected: await this.repo.rejectedRows(tx, b.id),
+      can_submit: rules.isEditable(b.status) && rules.canSubmit(counts),
+    };
+  }
+
+  private async detail(tx: Transaction, b: BatchRow): Promise<BatchDetail> {
+    return { ...batchView(b), report: await this.report(tx, b) };
+  }
+
+  // ------------------------------------------------------------------------------------------- actions
+
+  /** `import.start`: creates an empty batch for a kind that has an importer. Audit `IMPORT.STARTED`. */
+  async start(body: unknown, actor: ImportActor): Promise<BatchDetail> {
+    const checked = rules.checkStartBody(body);
+    if (!checked.ok) throw errors.validation(checked.fields);
+    this.importerFor(checked.value.kind);
+    return this.uow.run(async (tx) => {
+      await this.decider(tx, actor);
+      const id = await this.ids.allocate('IMP', undefined, tx);
+      await this.repo.insertBatch(tx, { id, kind: checked.value.kind, userId: actor.userId });
+      const b = (await this.repo.getBatch(tx, id, true))!;
+      await this.history.writeStatus(tx, {
+        id: await this.ids.allocate('HIS', undefined, tx),
+        entity: ENTITY,
+        recordId: id,
+        fromStatus: null,
+        toStatus: 'uploaded',
+        effectiveDate: this.clock.today(),
+        userId: actor.userId,
+      });
+      await this.note(tx, { ...b, status: 'uploaded' }, actor, { action: 'IMPORT.STARTED' });
+      return this.detail(tx, b);
+    });
+  }
+
+  /**
+   * `import.upload`: `{file_name, csv}`. Parses the text (L3 A: CSV only), checks the importer's columns and stores
+   * the rows as raw text with status `pending`. One file per batch. Audit `IMPORT.UPLOADED` (counts only).
+   */
+  async upload(id: string, body: unknown, actor: ImportActor): Promise<BatchDetail> {
+    const checked = rules.checkUploadBody(body);
+    if (!checked.ok) throw errors.validation(checked.fields);
+    const parsed = rules.parseCsv(checked.value.csv);
+    if (!parsed.ok)
+      throw errors.validation([
+        {
+          path: 'csv',
+          code: parsed.code === 'TOO_MANY_ROWS' || parsed.code === 'TOO_LONG' ? 'LENGTH' : 'FORMAT',
+          message: `The file cannot be read (${parsed.code.toLowerCase()}${parsed.line ? `, line ${parsed.line}` : ''}).`,
+        },
+      ]);
+    const csv = parsed.value;
+    return this.uow.run(async (tx) => {
+      const who = await this.decider(tx, actor);
+      const b = await this.load(tx, id, who, true);
+      this.assertOwner(b, who);
+      if (b.status !== 'uploaded' || b.file_sha256 !== null)
+        throw errors.conflict(batchView(b), 'This import already has a file.');
+      const importer = this.importerFor(b.kind);
+      const missing = importer.columns.filter((c) => !csv.header.includes(c));
+      if (missing.length > 0)
+        throw errors.validation(
+          missing.map((c) => ({
+            path: `csv.${c}`,
+            code: 'REQUIRED',
+            message: 'Column is missing.',
+          })),
+        );
+      const sha256 = createHash('sha256').update(checked.value.csv, 'utf8').digest('hex');
+      let rowNo = 0;
+      for (const raw of csv.rows) {
+        rowNo++;
+        await this.repo.insertRow(tx, {
+          id: await this.ids.allocate('IMR', undefined, tx),
+          importId: b.id,
+          rowNo,
+          raw,
+        });
+      }
+      await this.repo.setUpload(tx, b.id, {
+        fileName: checked.value.fileName,
+        sha256,
+        rowCount: rowNo,
+        userId: actor.userId,
+      });
+      await this.note(tx, b, actor, {
+        action: 'IMPORT.UPLOADED',
+        value: { rows: rowNo, columns: csv.header.length, file_sha256: sha256 },
+      });
+      return this.detail(tx, (await this.repo.getBatch(tx, b.id, false))!);
+    });
+  }
+
+  /**
+   * `import.validate` (the dry run): checks every row that is not skipped through the importer and records the result
+   * on `import_rows` only. No target table is written. May be run again after fixes. Audit `IMPORT.VALIDATED`.
+   */
+  async validate(id: string, actor: ImportActor): Promise<BatchDetail> {
+    return this.uow.run(async (tx) => {
+      const who = await this.decider(tx, actor);
+      const b = await this.load(tx, id, who, true);
+      this.assertOwner(b, who);
+      this.assertMove(b, 'validated');
+      if (b.row_count === 0)
+        throw errors.validation([
+          { path: 'file', code: 'REQUIRED', message: 'Upload a file first.' },
+        ]);
+      const importer = this.importerFor(b.kind);
+      const seen = new Set<string>();
+      for (const row of await this.repo.allRows(tx, b.id)) {
+        if (row.row_status === 'skipped') continue;
+        const c = await this.check(tx, importer, row.raw);
+        if (c.legacyKey !== null) {
+          if (seen.has(c.legacyKey) && c.errors.length === 0) {
+            c.errors.push({ field: 'legacy_ref', code: 'DUPLICATE' });
+            c.rowStatus = 'invalid';
+          }
+          seen.add(c.legacyKey);
+        }
+        await this.repo.updateRow(tx, row.id, {
+          rowStatus: c.rowStatus,
+          errors: c.errors,
+          decision: row.decision,
+          legacyRef: c.legacyKey,
+        });
+      }
+      await this.repo.setStatus(tx, b.id, { status: 'validated', userId: actor.userId });
+      const counts = await this.repo.counts(tx, b.id);
+      await this.note(tx, b, actor, {
+        action: 'IMPORT.VALIDATED',
+        to: 'validated',
+        value: { counts },
+      });
+      return this.detail(tx, (await this.repo.getBatch(tx, b.id, false))!);
+    });
+  }
+
+  /** `import.rows.fix` / `skip` / `accept`: `{row_version, decision, values?}` on one row, before submit. */
+  async patchRow(id: string, rowId: string, body: unknown, actor: ImportActor): Promise<RowView> {
+    const checked = rules.checkRowPatchBody(body);
+    if (!checked.ok) throw errors.validation(checked.fields);
+    const patch = checked.value;
+    if (!rules.ROW_ID_PATTERN.test(rowId)) throw errors.notFound();
+    return this.uow.run(async (tx) => {
+      const who = await this.decider(tx, actor);
+      const b = await this.load(tx, id, who, true);
+      this.assertOwner(b, who);
+      if (!rules.isEditable(b.status))
+        throw errors.conflict(batchView(b), 'The rows of a submitted import cannot change.');
+      const row = await this.repo.getRow(tx, b.id, rowId, true);
+      if (!row) throw errors.notFound();
+      if (row.row_version !== patch.rowVersion) throw errors.conflict(rowView(row));
+      let next: { rowStatus: rules.RowStatus; errors: rules.RowError[]; legacyRef: string | null };
+      let raw: Record<string, string> | undefined;
+      if (patch.decision === 'skip') {
+        next = { rowStatus: 'skipped', errors: row.errors, legacyRef: row.legacy_ref };
+      } else {
+        if (patch.decision === 'fix') {
+          const unknown = Object.keys(patch.values).filter((k) => !(k in row.raw));
+          if (unknown.length > 0)
+            throw errors.validation(
+              unknown.map((k) => ({
+                path: `values.${k.slice(0, 40)}`,
+                code: 'VALUE',
+                message: 'Not a column of this file.',
+              })),
+            );
+          raw = { ...row.raw, ...patch.values };
+        }
+        const c = await this.check(tx, this.importerFor(b.kind), raw ?? row.raw);
+        if (
+          c.legacyKey !== null &&
+          c.errors.length === 0 &&
+          (await this.repo.keyTaken(tx, b.id, c.legacyKey, row.id))
+        ) {
+          c.errors.push({ field: 'legacy_ref', code: 'DUPLICATE' });
+          c.rowStatus = 'invalid';
+        }
+        next = { rowStatus: c.rowStatus, errors: c.errors, legacyRef: c.legacyKey };
+      }
+      await this.repo.updateRow(tx, row.id, { ...next, raw, decision: patch.decision });
+      await this.repo.bumpBatch(tx, b.id, actor.userId);
+      await this.note(tx, b, actor, {
+        action: patch.decision === 'skip' ? 'IMPORT.ROW_SKIPPED' : 'IMPORT.ROW_FIXED',
+        value: {
+          row_no: row.row_no,
+          row_id: row.id,
+          decision: patch.decision,
+          ...(patch.decision === 'fix' ? { columns: Object.keys(patch.values) } : {}),
+        },
+      });
+      return rowView((await this.repo.getRow(tx, b.id, row.id, false))!);
+    });
+  }
+
+  /** `import.submit`: RULE-091, every row valid, already imported or skipped. Audit `IMPORT.SUBMITTED`. */
+  async submit(id: string, body: unknown, actor: ImportActor): Promise<BatchDetail> {
+    const checked = rules.checkVersionBody(body);
+    if (!checked.ok) throw errors.validation(checked.fields);
+    return this.uow.run(async (tx) => {
+      const who = await this.decider(tx, actor);
+      const b = await this.load(tx, id, who, true);
+      this.assertOwner(b, who);
+      this.assertVersion(b, checked.value.rowVersion);
+      this.assertMove(b, 'submitted');
+      const counts = await this.repo.counts(tx, b.id);
+      if (!rules.canSubmit(counts))
+        throw errors.blockedByRule(
+          rules.RULE_REVIEW_FIRST,
+          'Every row must be valid, already imported or skipped before the import is submitted.',
+        );
+      await this.repo.setStatus(tx, b.id, {
+        status: 'submitted',
+        userId: actor.userId,
+        submittedBy: actor.userId,
+      });
+      await this.note(tx, b, actor, {
+        action: 'IMPORT.SUBMITTED',
+        to: 'submitted',
+        value: { counts },
+      });
+      return this.detail(tx, (await this.repo.getBatch(tx, b.id, false))!);
+    });
+  }
+
+  private assertMayDecide(b: BatchRow, who: rules.Decider): void {
+    const v = rules.mayDecide(b.kind, who, b.submitted_by);
+    if (v.allowed) return;
+    throw v.ruleId === null
+      ? errors.forbidden(v.message)
+      : errors.blockedByRule(v.ruleId, v.message);
+  }
+
+  /** `import.verify`: a trainee import by a FLAG-001 holder who did not submit it; any other kind by an Admin. */
+  async verify(id: string, body: unknown, actor: ImportActor): Promise<BatchDetail> {
+    const checked = rules.checkVersionBody(body);
+    if (!checked.ok) throw errors.validation(checked.fields);
+    return this.uow.run(async (tx) => {
+      const who = await this.decider(tx, actor);
+      const b = await this.load(tx, id, who, true);
+      this.assertMayDecide(b, who);
+      this.assertVersion(b, checked.value.rowVersion);
+      this.assertMove(b, 'verified');
+      await this.repo.setStatus(tx, b.id, {
+        status: 'verified',
+        userId: actor.userId,
+        verifiedBy: actor.userId,
+      });
+      await this.note(tx, b, actor, { action: 'IMPORT.VERIFIED', to: 'verified' });
+      return this.detail(tx, (await this.repo.getBatch(tx, b.id, false))!);
+    });
+  }
+
+  /** `import.reject`: `{row_version, reason}`; a rejected batch is closed and writes nothing. Audit `IMPORT.REJECTED`. */
+  async reject(id: string, body: unknown, actor: ImportActor): Promise<BatchDetail> {
+    const checked = rules.checkRejectBody(body);
+    if (!checked.ok) throw errors.validation(checked.fields);
+    return this.uow.run(async (tx) => {
+      const who = await this.decider(tx, actor);
+      const b = await this.load(tx, id, who, true);
+      this.assertMayDecide(b, who);
+      this.assertVersion(b, checked.value.rowVersion);
+      this.assertMove(b, 'rejected');
+      await this.repo.setStatus(tx, b.id, {
+        status: 'rejected',
+        userId: actor.userId,
+        rejectReason: checked.value.reason,
+      });
+      await this.note(tx, b, actor, {
+        action: 'IMPORT.REJECTED',
+        to: 'rejected',
+        reason: checked.value.reason,
+      });
+      return this.detail(tx, (await this.repo.getBatch(tx, b.id, false))!);
+    });
+  }
+
+  /**
+   * `import.commit`: AD-14, a backup first (no backup, no commit), then one transaction: every `valid` row is created
+   * through the importer with the acting user, a row whose key already has a record is left alone, the batch becomes
+   * `recorded`. Any failure rolls the whole batch back. Audit `IMPORT.COMMITTED` (counts and the backup id).
+   */
+  async commit(id: string, body: unknown, actor: ImportActor): Promise<BatchDetail> {
+    const checked = rules.checkVersionBody(body);
+    if (!checked.ok) throw errors.validation(checked.fields);
+    // First look (no lock): refuse early, before a backup is taken for a commit that cannot happen.
+    await this.uow.run(async (tx) => {
+      const who = await this.decider(tx, actor);
+      const b = await this.load(tx, id, who, false);
+      this.assertMayDecide(b, who);
+      this.assertVersion(b, checked.value.rowVersion);
+      this.assertMove(b, 'recorded');
+      if (b.status !== 'verified')
+        throw errors.conflict(batchView(b), 'The import is not verified.');
+    });
+    // plan L7 B (Leo, issue #203): the existing `on_demand` trigger; a failure here stops the commit.
+    const backup = await this.backups.take('on_demand', {
+      userId: actor.userId,
+      hrEmployeeNo: actor.hrEmployeeNo,
+    });
+    return this.uow.run(async (tx) => {
+      const who = await this.decider(tx, actor);
+      const b = await this.load(tx, id, who, true);
+      this.assertMayDecide(b, who);
+      this.assertVersion(b, checked.value.rowVersion);
+      if (b.status !== 'verified')
+        throw errors.conflict(batchView(b), 'The import is not verified.');
+      const importer = this.importerFor(b.kind);
+      let created = 0;
+      let existing = 0;
+      for (const row of await this.repo.allRows(tx, b.id)) {
+        if (row.row_status === 'already_imported') {
+          existing++;
+          continue;
+        }
+        if (row.row_status !== 'valid') continue;
+        if (row.legacy_ref === null) throw errors.server('A valid import row has no legacy_ref.');
+        const found = await importer.findExisting(row.legacy_ref, tx);
+        if (found) {
+          await this.repo.updateRow(tx, row.id, {
+            rowStatus: 'already_imported',
+            errors: [],
+            decision: row.decision,
+            legacyRef: row.legacy_ref,
+          });
+          existing++;
+          continue;
+        }
+        const rec = await importer.create(row.raw, { legacyKey: row.legacy_ref, actor }, tx);
+        await this.repo.markCommitted(tx, row.id, rec);
+        created++;
+      }
+      await this.repo.setStatus(tx, b.id, {
+        status: 'recorded',
+        userId: actor.userId,
+        backupId: backup.backup_id,
+      });
+      await this.note(tx, b, actor, {
+        action: 'IMPORT.COMMITTED',
+        to: 'recorded',
+        value: { created, already_imported: existing, backup_id: backup.backup_id },
+      });
+      return this.detail(tx, (await this.repo.getBatch(tx, b.id, false))!);
+    });
+  }
+
+  // ---------------------------------------------------------------------------------------------- reads
+
+  async list(
+    query: unknown,
+    actor: ImportActor,
+  ): Promise<{ items: BatchView[]; page: CursorPage }> {
+    const checked = rules.checkListQuery(query);
+    if (!checked.ok) throw errors.validation(checked.fields);
+    const { limit, after } = checked.value;
+    return this.uow.run(async (tx) => {
+      const who = await this.decider(tx, actor);
+      const all = who.roleCode === 'admin' || who.execomOfficer;
+      const rows = await this.repo.listBatches(tx, {
+        userId: all ? null : who.userId,
+        limit: limit + 1,
+        after,
+      });
+      const more = rows.length > limit;
+      const items = rows.slice(0, limit);
+      const last = items[items.length - 1];
+      return {
+        items: items.map(batchView),
+        page: {
+          mode: 'cursor' as const,
+          page: null,
+          page_size: limit,
+          total: null,
+          has_more: more,
+          next_cursor:
+            more && last ? rules.encodeCursor({ at: last.created_at, id: last.id }) : null,
+        },
+      };
+    });
+  }
+
+  async get(id: string, actor: ImportActor): Promise<BatchDetail> {
+    return this.uow.run(async (tx) => {
+      const who = await this.decider(tx, actor);
+      return this.detail(tx, await this.load(tx, id, who, false));
+    });
+  }
+
+  async rows(
+    id: string,
+    query: unknown,
+    actor: ImportActor,
+  ): Promise<{ items: RowView[]; page: CursorPage }> {
+    const checked = rules.checkRowListQuery(query);
+    if (!checked.ok) throw errors.validation(checked.fields);
+    const q = checked.value;
+    return this.uow.run(async (tx) => {
+      const who = await this.decider(tx, actor);
+      const b = await this.load(tx, id, who, false);
+      const rows = await this.repo.listRows(tx, b.id, { ...q, limit: q.limit + 1 });
+      const more = rows.length > q.limit;
+      const items = rows.slice(0, q.limit);
+      const last = items[items.length - 1];
+      return {
+        items: items.map(rowView),
+        page: {
+          mode: 'cursor' as const,
+          page: null,
+          page_size: q.limit,
+          total: null,
+          has_more: more,
+          next_cursor: more && last ? String(last.row_no) : null,
+        },
+      };
+    });
+  }
+}
