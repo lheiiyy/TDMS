@@ -18,6 +18,9 @@ export const SENSITIVE_ACTIONS: ReadonlySet<string> = new Set([
   'ADMIN.EDITED', // Admin correction of a record (API-CONTRACT 8.15 admin.edit; FS-23)
   'ADMIN.DELETED', // Admin delete to the Recycle bin (admin.delete; D021; FS-24)
   'ADMIN.RESTORED', // Admin restore from the Recycle bin (admin.restore; D021; FS-24)
+  'USER.ROLE_CHANGED', // Admin changes a role (users.update; PERM-110; FS-21)
+  'USER.DEACTIVATED', // Admin deactivates a user (users.deactivate; PERM-115; WF-012; FS-21)
+  'USER.REACTIVATED', // Admin reactivates a user (users.reactivate; PERM-110; FS-21)
   'IMPORT.REJECTED', // an import decider rejects a batch (import.reject; WF-009; FS-31)
 ]);
 
