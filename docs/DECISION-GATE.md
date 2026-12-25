@@ -138,9 +138,9 @@ Checked against: Handover (D1–D68, §3, §9, §10, §11), Plan Audit, and the 
 
 ### B5. Added 2026-10-08 (live environment on a personal account, D069)
 
-**G-08 · Second admin and recovery path for the new stack (restated 2026-11-11, Leo's OK; open)**
+**G-08 · Second admin and recovery path for the new stack (restated 2026-11-11, Leo's OK; answered 2026-12-25)**
 - Decision: a second admin, or a written recovery path, exists with 2-step verification turned on for GitHub, Render, Neon and Cloudflare, so the project survives if Leo's account is lost.
-- Status: **open.** Staging and the pilot run under Leo's personal Gmail (D082); this is resolved before FS-21 and re-confirmed in the FS-33 gate (PLAN §13 item 9).
+- Status: **Answered 2026-12-25 (Leo, D095).** Leo confirmed that 2-step verification is on for GitHub, Render, Neon and Cloudflare and that a second admin or a written recovery path is in place. Both gates are re-confirmed in the FS-33 gate (PLAN §13 item 9). Earlier status, kept as history: open; staging and the pilot run under Leo's personal Gmail (D082); resolved before FS-21.
 - The earlier Google wording is kept below as history.
 
 <details><summary>History: G-08 for Google (Apps Script), superseded by D079</summary>
@@ -157,9 +157,9 @@ Checked against: Handover (D1–D68, §3, §9, §10, §11), Plan Audit, and the 
 
 </details>
 
-**G-09 · No Claude access to real personal data (restated 2026-11-11, Leo's OK; open)**
+**G-09 · No Claude access to real personal data (restated 2026-11-11, Leo's OK; answered 2026-12-25)**
 - Decision: no Claude connector, Claude Code session or Autopilot run can reach a database or file store that holds real personal data. Production values live only in the host settings.
-- Status: **open.** Resolved before FS-21 and re-confirmed in the FS-33 gate (PLAN §13 item 9). Development and staging never hold real personal data (CLAUDE.md).
+- Status: **Answered 2026-12-25 (Leo, D095).** Leo confirmed the four points: only staging and dev exist and hold no real personal data; the production `DATABASE_URL` is set only by Leo in the Render settings; the Lead, Code and night routines know staging only; no connector (Drive, Sheets, Gmail, Cash Trail) is attached to a production database or file store. Re-confirmed in the FS-33 gate (PLAN §13 item 9). Development and staging never hold real personal data (CLAUDE.md). Earlier status, kept as history: open; resolved before FS-21.
 - The earlier Google wording is kept below as history.
 
 <details><summary>History: G-09 for the Claude Drive and Sheets connectors, superseded by D079</summary>
