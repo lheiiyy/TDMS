@@ -212,11 +212,21 @@ describe('PERM registry (FS-18 request item 3)', () => {
       [
         'GET /api/v1/admin/users perm PERM-110',
         'GET /api/v1/admin/users/:id perm PERM-110',
+        'POST /api/v1/admin/users perm PERM-110', // FS-21 create
         'GET /api/v1/settings perm PERM-112',
         'GET /api/v1/settings/:key perm PERM-112',
         'GET /api/v1/lookups perm PERM-061',
         'GET /api/v1/lookups/:group perm PERM-061',
         'GET /api/v1/holidays perm PERM-061',
+      ].sort(),
+    );
+    // FS-21: the role and status routes carry PERM-110 (the deactivate direction also checks PERM-115 in the
+    // handler); none is public.
+    const fs21 = routes.filter((r) => /\/api\/v1\/admin\/users\/:id\/(role|status)$/.test(r.key));
+    expect(fs21.map((r) => `${r.key} ${r.meta?.kind} ${r.meta?.perm}`).sort()).toEqual(
+      [
+        'PUT /api/v1/admin/users/:id/role perm PERM-110',
+        'PUT /api/v1/admin/users/:id/status perm PERM-110',
       ].sort(),
     );
     await moduleRef.close();

@@ -16,6 +16,17 @@ export interface AuthUserRow {
   email: string | null;
 }
 
+/** FS-21: the columns of the user administration view (no hash, e-mail or throttle counter). */
+export interface AdminUserRow {
+  id: string;
+  hr_employee_no: string;
+  short_name: string;
+  role_code: string;
+  status: 'active' | 'deactivated';
+  must_change_password: boolean;
+  row_version: number;
+}
+
 const COLUMNS = `id, hr_employee_no, short_name, role_code, password_hash, must_change_password,
   failed_attempts, cooldown_until, status, email`;
 
@@ -118,5 +129,115 @@ export class UsersRepository {
     await tx.$executeRaw`
       insert into users (id, hr_employee_no, short_name, role_code, password_hash, must_change_password)
       values (${row.id}, ${row.hrEmployeeNo}, ${row.shortName}, 'admin', ${row.passwordHash}, true)`;
+  }
+
+  // ---- FS-21: user administration (PERM-110, PERM-115). The password hash is only ever written, never read here.
+
+  /** A user for administration, locked; no hash, e-mail or throttle data. */
+  async lockAdminView(tx: Transaction, id: string): Promise<AdminUserRow | null> {
+    assertTransaction(tx, 'UsersRepository.lockAdminView');
+    const rows = await tx.$queryRaw<AdminUserRow[]>`
+      select id, hr_employee_no, short_name, role_code, status, must_change_password, row_version
+      from users where id = ${id} for update`;
+    return rows[0] ?? null;
+  }
+
+  /**
+   * The ids of the active System Admins and of the active EXECom holders (FLAG-001), locked together in id order
+   * so two changes cannot both pass the last-Admin or the last-holder rule.
+   */
+  async lockGuardedUsers(tx: Transaction): Promise<{ admins: string[]; execomHolders: string[] }> {
+    assertTransaction(tx, 'UsersRepository.lockGuardedUsers');
+    const rows = await tx.$queryRaw<{ id: string; is_admin: boolean; execom_officer: boolean }[]>`
+      select id, role_code = 'admin' as is_admin, execom_officer from users
+      where status = 'active' and (role_code = 'admin' or execom_officer) order by id for update`;
+    return {
+      admins: rows.filter((r) => r.is_admin).map((r) => r.id),
+      execomHolders: rows.filter((r) => r.execom_officer).map((r) => r.id),
+    };
+  }
+
+  /** Which of the two unique keys of a new user is taken (the short name only among active users). */
+  async findTaken(
+    tx: Transaction,
+    hrEmployeeNo: string,
+    shortName: string,
+  ): Promise<{ employeeNo: boolean; shortName: boolean }> {
+    assertTransaction(tx, 'UsersRepository.findTaken');
+    const rows = await tx.$queryRaw<{ employee_no: boolean; short_name: boolean }[]>`
+      select exists (select 1 from users where hr_employee_no = ${hrEmployeeNo}) as employee_no,
+             exists (select 1 from users where short_name = ${shortName} and status = 'active') as short_name`;
+    return { employeeNo: rows[0]?.employee_no ?? false, shortName: rows[0]?.short_name ?? false };
+  }
+
+  /** Which active-only unique keys of a deactivated user another active user holds now (reactivation). */
+  async findTakenForReactivation(
+    tx: Transaction,
+    id: string,
+  ): Promise<{ shortName: boolean; email: boolean }> {
+    assertTransaction(tx, 'UsersRepository.findTakenForReactivation');
+    const rows = await tx.$queryRaw<{ short_name: boolean; email: boolean }[]>`
+      select exists (select 1 from users o where o.id <> u.id and o.status = 'active'
+                       and o.short_name = u.short_name) as short_name,
+             exists (select 1 from users o where o.id <> u.id and o.status = 'active'
+                       and o.email = u.email) as email
+      from users u where u.id = ${id}`;
+    return { shortName: rows[0]?.short_name ?? false, email: rows[0]?.email ?? false };
+  }
+
+  /** A new user with a forced password change; returns the stored view (row_version 1). */
+  async insertUser(
+    tx: Transaction,
+    row: {
+      id: string;
+      hrEmployeeNo: string;
+      shortName: string;
+      roleCode: string;
+      passwordHash: string;
+      createdBy: string;
+    },
+  ): Promise<AdminUserRow> {
+    assertTransaction(tx, 'UsersRepository.insertUser');
+    const rows = await tx.$queryRaw<AdminUserRow[]>`
+      insert into users (id, hr_employee_no, short_name, role_code, password_hash, must_change_password,
+                         created_by, updated_by)
+      values (${row.id}, ${row.hrEmployeeNo}, ${row.shortName}, ${row.roleCode}, ${row.passwordHash}, true,
+              ${row.createdBy}, ${row.createdBy})
+      returning id, hr_employee_no, short_name, role_code, status, must_change_password, row_version`;
+    return rows[0]!;
+  }
+
+  /** Sets the role when the row version still matches; returns the new version, or null when stale. */
+  async setRole(
+    tx: Transaction,
+    id: string,
+    roleCode: string,
+    rowVersion: number,
+    actorId: string,
+  ): Promise<number | null> {
+    assertTransaction(tx, 'UsersRepository.setRole');
+    const rows = await tx.$queryRaw<{ row_version: number }[]>`
+      update users set role_code = ${roleCode}, row_version = row_version + 1, updated_at = now(),
+        updated_by = ${actorId}
+      where id = ${id} and row_version = ${rowVersion}
+      returning row_version`;
+    return rows[0]?.row_version ?? null;
+  }
+
+  /** Sets the status when the row version still matches; returns the new version, or null when stale. */
+  async setStatus(
+    tx: Transaction,
+    id: string,
+    status: 'active' | 'deactivated',
+    rowVersion: number,
+    actorId: string,
+  ): Promise<number | null> {
+    assertTransaction(tx, 'UsersRepository.setStatus');
+    const rows = await tx.$queryRaw<{ row_version: number }[]>`
+      update users set status = ${status}, row_version = row_version + 1, updated_at = now(),
+        updated_by = ${actorId}
+      where id = ${id} and row_version = ${rowVersion}
+      returning row_version`;
+    return rows[0]?.row_version ?? null;
   }
 }

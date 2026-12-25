@@ -241,14 +241,14 @@ Conventions: **K** = kind (R/W/J/F). **Conc** = `rv` (row_version), `sup` (super
 | --- | --- | --- | --- | --- |
 | `auth.signIn` / `signOut` / `me` / `changePassword` / `requestReset` / `completeReset` | W/R | §5 | — | AUTH.* |
 | `users.list` / `get` | R | PERM-110 | — | none. FS-27a: `GET /api/v1/admin/users?cursor&limit` (1..50, newest first) and `GET /api/v1/admin/users/:id`; fields only `id, hr_employee_no, short_name, role_code, status, execom_officer, must_change_password, last_login_at, created_at, updated_at, row_version`; no hash, e-mail, throttle counter or token; unknown id `NOT_FOUND` |
-| `users.create` | W | PERM-110 | — | `USER.CREATED` (temporary password issued once, shown once) |
-| `users.update` | W | PERM-110 (no self-role-change) | rv | `USER.UPDATED` |
+| `users.create` | W | PERM-110 | — | `USER.CREATED` (temporary password issued once, shown once). FS-21: `POST /api/v1/admin/users` with `{hr_employee_no, short_name, role_code, reason?}`; `role_code` is one of the five T&D roles; the response is the user view plus `temporary_password` (16 characters, in this response only; stored as an argon2id hash, never logged, never in an audit row); `must_change_password` is true; a duplicate employee number or active short name answers `VALIDATION` (`DUPLICATE`); the response is sent with `Cache-Control: no-store` |
+| `users.update` | W | PERM-110 (no self-role-change) | rv | `USER.ROLE_CHANGED` (FS-21, role only). `PUT /api/v1/admin/users/:id/role` with `{role_code, reason, row_version}`; own role or the last active Admin answers `BLOCKED_BY_RULE` (`RULE-006`); the user's sessions stay open and the next request reads the new role |
 | `users.setBrands` | W | PERM-110 | rv | `USER.BRANDS_SET` (assigned brands, D005) |
 | `users.resetPassword` | W | PERM-111 | rv | `USER.PASSWORD_RESET` (new temporary password; forces change) |
 | `users.clearCooldown` | W | PERM-111 | rv | `USER.COOLDOWN_CLEARED` |
 | `users.setExecomFlag` | W | PERM-117 | rv | `USER.FLAG_SET`, reason required; at least one active holder |
-| `users.deactivate` | W | PERM-115 (Admin approves; requester ⛔ AMB-15) | rv | `USER.DEACTIVATED`, `SESSION.ENDED_BY_ADMIN`; last-Admin guard; opens queue items (WF-012) |
-| `users.reactivate` | W | PERM-110 | rv | `USER.REACTIVATED` |
+| `users.deactivate` | W | PERM-115 (Admin approves; requester ⛔ AMB-15) | rv | `USER.DEACTIVATED`, `SESSION.ENDED_BY_ADMIN`; last-Admin guard; opens queue items (WF-012). FS-21: `PUT /api/v1/admin/users/:id/status` with `{status: "deactivated", reason, row_version}`; not self; the last active EXECom holder answers `BLOCKED_BY_RULE` (`RULE-010`); ends every open session in the same transaction; the queue items, approval request (AMB-15) and delegation end stay with FS-36 and FS-24 |
+| `users.reactivate` | W | PERM-110 | rv | `USER.REACTIVATED`. FS-21: the same route with `{status: "active", reason, row_version}`; a short name or e-mail that an active user now holds answers `VALIDATION` (`DUPLICATE`) |
 | `perms.matrix.get` | R | PERM-112 / Admin | — | none |
 | `perms.matrix.set` | W | PERM-118 ⛔ (editor undecided, G-06; proposed Admin) | sup | `PERM.CHANGED`, reason required; last-Admin lockout guard |
 | `delegation.request` | W | PERM-101 | — | `DELEGATION.REQUESTED`; `POST /api/v1/delegations` `{to_user_id, role_code?, start_date, end_date, reason}` (FS-20; length at most CFG-105) |

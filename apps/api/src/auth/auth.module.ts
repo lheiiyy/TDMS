@@ -29,6 +29,13 @@ import { UsersRepository } from './users.repository.js';
     ResetRateLimiter,
     { provide: TRUSTED_PROXY_HOPS, useFactory: () => proxyHopsFromEnv() },
   ],
-  exports: [AuthService, SessionGuard, PasswordHasher, UsersRepository, PasswordResetsRepository],
+  exports: [
+    AuthService,
+    SessionGuard,
+    PasswordHasher,
+    UsersRepository,
+    SessionsRepository,
+    PasswordResetsRepository,
+  ],
 })
 export class AuthModule {}
