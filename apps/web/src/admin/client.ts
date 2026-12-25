@@ -1,5 +1,4 @@
-// The Admin read calls (FS-27b). Existing `/api/v1` routes only (FS-27a, FS-22, FS-23); no write
-// route exists for these screens. Every call goes through the FS-16 client, so errors are the
+// The Admin calls (FS-27b reads; FS-21 Users writes). Existing `/api/v1` routes only (FS-27a, FS-22, FS-23, FS-21). Every call goes through the FS-16 client, so errors are the
 // failure envelope and no value is logged.
 import { request, type ApiResult } from '../auth/client';
 
@@ -15,6 +14,18 @@ export interface UserRow {
   readonly created_at: string;
   readonly updated_at: string;
   readonly row_version: number;
+}
+
+/** FS-21: the create reply is the user view plus the temporary password, sent once. */
+export interface CreatedUser {
+  readonly id: string;
+  readonly hr_employee_no: string;
+  readonly short_name: string;
+  readonly role_code: string;
+  readonly status: string;
+  readonly must_change_password: boolean;
+  readonly row_version: number;
+  readonly temporary_password: string;
 }
 
 export interface AuditRow {
@@ -102,6 +113,12 @@ export function queryString(params: Readonly<Record<string, string | undefined>>
 export const adminApi = {
   users: (cursor?: string): Promise<ApiResult<UserRow[]>> =>
     request('GET', `/admin/users${queryString({ limit: '25', cursor })}`),
+  createUser: (body: unknown): Promise<ApiResult<CreatedUser>> =>
+    request('POST', '/admin/users', { body }),
+  changeRole: (id: string, body: unknown): Promise<ApiResult<unknown>> =>
+    request('PUT', `/admin/users/${encodeURIComponent(id)}/role`, { body }),
+  setStatus: (id: string, body: unknown): Promise<ApiResult<unknown>> =>
+    request('PUT', `/admin/users/${encodeURIComponent(id)}/status`, { body }),
   user: (id: string): Promise<ApiResult<UserRow>> =>
     request('GET', `/admin/users/${encodeURIComponent(id)}`),
   audit: (filters: AuditFilters, cursor?: string): Promise<ApiResult<AuditRow[]>> =>

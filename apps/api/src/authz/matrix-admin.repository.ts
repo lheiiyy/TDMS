@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { matrixAdminRules, permissionRules } from '@tdms/shared';
+import { lockGuardedUsers } from '../auth/guarded-users.repository.js';
 import { assertTransaction, type Transaction } from '../database/transaction.js';
 
 interface RawRow {
@@ -115,12 +116,13 @@ export class MatrixAdminRepository {
       : null;
   }
 
-  /** The ids of the active FLAG-001 holders, locked so two clears cannot both pass the last-holder rule. */
+  /**
+   * The ids of the active FLAG-001 holders, locked so two clears cannot both pass the last-holder rule. It uses
+   * the one lock order shared with user administration (the active Admins and holders together, in id order).
+   */
   async lockActiveHolders(tx: Transaction): Promise<string[]> {
     assertTransaction(tx, 'MatrixAdminRepository.lockActiveHolders');
-    const r = await tx.$queryRaw<{ id: string }[]>`
-      select id from users where execom_officer and status = 'active' order by id for update`;
-    return r.map((x) => x.id);
+    return (await lockGuardedUsers(tx)).execomHolders;
   }
 
   /** Sets the flag when the row version still matches; returns the new version, or null when it is stale. */

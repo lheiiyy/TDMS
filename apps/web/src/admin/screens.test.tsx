@@ -113,8 +113,8 @@ describe('Users', () => {
     expect(out).toContain('Load more');
     expect(out).toContain('Senior');
   });
-  it('has no create or deactivate control, and shows no e-mail, password or token', () => {
-    expect(out).not.toMatch(/Create|Deactivate|E-mail|Email|Password hash|Token/i);
+  it('has no write control without the toolbar, and shows no e-mail, password or token (FS-21: the buttons need the screen)', () => {
+    expect(out).not.toMatch(/>New user<|>Deactivate<|E-mail|Email|Password hash|Token/i);
   });
   it('has no Load more without a cursor, and reports a failed next page', () => {
     const last = html(
