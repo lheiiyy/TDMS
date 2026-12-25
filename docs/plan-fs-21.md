@@ -68,4 +68,4 @@ Repo access, labels, CI, merge method, open PRs (0): READY (readiness.py). G-08 
 
 ## Status
 
-AWAITING APPROVAL
+APPROVED by lheiiyy on 2026-12-25 (picks (a) to (f) as written). PR 1 of 2 (API) built: tasks 1 to 5. Tests: shared 368 pass, api unit and `test:db` 1111 pass (74 suites), lint, typecheck, lint:layers green locally. PR 2 (web, tasks 6 to 8) is next, after PR 1 merges.
