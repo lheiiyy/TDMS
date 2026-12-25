@@ -57,6 +57,6 @@ Repo access, labels, CI and merge method READY (readiness.py). Secrets, hosting,
 
 ## Status
 
-Phase 1 plan written, not yet approved.
+Approved by lheiiyy (Proxy audit) on 2026-12-25 with D095. Built; awaiting review.
 
-AWAITING APPROVAL
+APPROVED by lheiiyy on 2026-12-25
