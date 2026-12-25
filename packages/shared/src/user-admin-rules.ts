@@ -2,6 +2,7 @@
 // Pure: no I/O, no clock. Field codes and fixed messages follow the validation kernel; a message never echoes
 // the submitted value.
 import type { FieldProblem } from './envelope.js';
+import { CONTROL } from './rules-common.js';
 
 export type Checked<T> = { ok: true; value: T } | { ok: false; fields: FieldProblem[] };
 
@@ -53,6 +54,7 @@ function reasonOf(b: Record<string, unknown>, f: FieldProblem[], optional: boole
     if (t === '') {
       if (!optional) f.push(problem('reason', 'REQUIRED'));
     } else if (t.length < REASON_MIN || t.length > REASON_MAX) f.push(problem('reason', 'LENGTH'));
+    else if (CONTROL.test(t)) f.push(problem('reason', 'FORMAT'));
     else return t;
   }
   return '';
@@ -101,6 +103,7 @@ export function checkCreateBody(body: unknown): Checked<CreateRequest> {
     const t = b.short_name.trim();
     if (t === '') f.push(problem('short_name', 'REQUIRED'));
     else if (t.length > SHORT_NAME_MAX) f.push(problem('short_name', 'LENGTH'));
+    else if (CONTROL.test(t)) f.push(problem('short_name', 'FORMAT'));
     else shortName = t;
   }
   const roleCode = roleOf(b, f);

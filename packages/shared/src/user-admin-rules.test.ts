@@ -46,6 +46,32 @@ test('checkCreateBody: refuses store roles, unknown roles, bad employee numbers 
   ]);
 });
 
+test('checkCreateBody: refuses control characters, NUL included, in short_name and reason', () => {
+  for (const c of ['\u0000', '\u0007', '\n', '\t', '\u001f', '\u007f'])
+    assert.deepEqual(
+      paths(
+        rules.checkCreateBody({
+          hr_employee_no: '950001',
+          short_name: `Syn${c}thetic`,
+          role_code: 'officer',
+          reason: `Joined${c}the team.`,
+        }),
+      ),
+      ['short_name:FORMAT', 'reason:FORMAT'],
+    );
+});
+
+test('checkRoleBody and checkStatusBody: refuse control characters in the reason', () => {
+  const reason = 'Moved\u0000 teams.';
+  assert.deepEqual(paths(rules.checkRoleBody({ role_code: 'manager', reason, row_version: 1 })), [
+    'reason:FORMAT',
+  ]);
+  assert.deepEqual(
+    paths(rules.checkStatusBody({ status: 'deactivated', reason, row_version: 1 })),
+    ['reason:FORMAT'],
+  );
+});
+
 test('checkCreateBody: refuses a non-object body', () => {
   assert.equal(rules.checkCreateBody(null).ok, false);
   assert.equal(rules.checkCreateBody([]).ok, false);

@@ -68,4 +68,8 @@ Repo access, labels, CI, merge method, open PRs (0): READY (readiness.py). G-08 
 
 ## Status
 
-APPROVED by lheiiyy on 2026-12-25 (picks (a) to (f) as written). PR 1 of 2 (API) built: tasks 1 to 5. Tests: shared 368 pass, api unit and `test:db` 1111 pass (74 suites), lint, typecheck, lint:layers green locally. PR 2 (web, tasks 6 to 8) is next, after PR 1 merges.
+APPROVED by lheiiyy on 2026-12-25 (picks (a) to (f) as written). PR 1 of 2 (API) built: tasks 1 to 5. The round 1 claim that `npm test` passed was wrong: `apps/api/src/database/audit.writer.spec.ts` failed (1 of 362) because its `SENSITIVE_ACTIONS` list was not updated.
+
+Review round 1 fixes (PR #212): the `SENSITIVE_ACTIONS` list assertion; reactivation answers `VALIDATION` (`DUPLICATE`) for a taken short name or e-mail; the last active EXECom holder cannot be deactivated (`RULE-010`, the FS-22 guard `canClearExecomFlag`); control characters refused in `short_name` and `reason`; `Cache-Control: no-store` on the create response; the missing tests. History (addition to pick (c), no schema change): besides the audit row, a role change writes a `record_history` row (ENT-024) and a deactivation or reactivation writes a `status_history` row (WF-012) through the existing `HistoryWriter`. Files outside the scope line, test only: `apps/api/src/database/audit.writer.spec.ts` and `apps/api/src/authz/perm-registry.spec.ts`. Local results after the fixes: `npm test` exit 0 (shared 370, api 362, web 384 pass), `npm run test:db` exit 0 (74 suites, 1117 pass), lint and typecheck exit 0.
+
+PR 2 (web, tasks 6 to 8) is next, after PR 1 merges.

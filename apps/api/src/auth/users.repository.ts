@@ -142,12 +142,19 @@ export class UsersRepository {
     return rows[0] ?? null;
   }
 
-  /** The ids of the active System Admins, locked in id order so two changes cannot both pass the last-Admin rule. */
-  async lockActiveAdmins(tx: Transaction): Promise<string[]> {
-    assertTransaction(tx, 'UsersRepository.lockActiveAdmins');
-    const rows = await tx.$queryRaw<{ id: string }[]>`
-      select id from users where role_code = 'admin' and status = 'active' order by id for update`;
-    return rows.map((r) => r.id);
+  /**
+   * The ids of the active System Admins and of the active EXECom holders (FLAG-001), locked together in id order
+   * so two changes cannot both pass the last-Admin or the last-holder rule.
+   */
+  async lockGuardedUsers(tx: Transaction): Promise<{ admins: string[]; execomHolders: string[] }> {
+    assertTransaction(tx, 'UsersRepository.lockGuardedUsers');
+    const rows = await tx.$queryRaw<{ id: string; is_admin: boolean; execom_officer: boolean }[]>`
+      select id, role_code = 'admin' as is_admin, execom_officer from users
+      where status = 'active' and (role_code = 'admin' or execom_officer) order by id for update`;
+    return {
+      admins: rows.filter((r) => r.is_admin).map((r) => r.id),
+      execomHolders: rows.filter((r) => r.execom_officer).map((r) => r.id),
+    };
   }
 
   /** Which of the two unique keys of a new user is taken (the short name only among active users). */
@@ -161,6 +168,21 @@ export class UsersRepository {
       select exists (select 1 from users where hr_employee_no = ${hrEmployeeNo}) as employee_no,
              exists (select 1 from users where short_name = ${shortName} and status = 'active') as short_name`;
     return { employeeNo: rows[0]?.employee_no ?? false, shortName: rows[0]?.short_name ?? false };
+  }
+
+  /** Which active-only unique keys of a deactivated user another active user holds now (reactivation). */
+  async findTakenForReactivation(
+    tx: Transaction,
+    id: string,
+  ): Promise<{ shortName: boolean; email: boolean }> {
+    assertTransaction(tx, 'UsersRepository.findTakenForReactivation');
+    const rows = await tx.$queryRaw<{ short_name: boolean; email: boolean }[]>`
+      select exists (select 1 from users o where o.id <> u.id and o.status = 'active'
+                       and o.short_name = u.short_name) as short_name,
+             exists (select 1 from users o where o.id <> u.id and o.status = 'active'
+                       and o.email = u.email) as email
+      from users u where u.id = ${id}`;
+    return { shortName: rows[0]?.short_name ?? false, email: rows[0]?.email ?? false };
   }
 
   /** A new user with a forced password change; returns the stored view (row_version 1). */

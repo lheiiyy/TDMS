@@ -1,4 +1,4 @@
-import { Body, Controller, Param, Post, Put, Req } from '@nestjs/common';
+import { Body, Controller, Header, Param, Post, Put, Req } from '@nestjs/common';
 import { envelope, errors } from '@tdms/shared';
 import type { AuthRequest } from '../auth/auth-http.js';
 import { Perm } from '../authz/perm.decorator.js';
@@ -21,8 +21,9 @@ export class UsersAdminController {
     private readonly clock: Clock,
   ) {}
 
-  /** `users.create`: the response carries `temporary_password` once; it is never stored or logged. */
+  /** `users.create`: the response carries `temporary_password` once; it is never stored, logged or cached. */
   @Post()
+  @Header('Cache-Control', 'no-store')
   @Perm('PERM-110')
   async create(@Req() req: AuthRequest, @Body() body: unknown) {
     const actor = this.actor(req);

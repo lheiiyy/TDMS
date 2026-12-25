@@ -1,9 +1,13 @@
 import 'reflect-metadata';
+import { jest } from '@jest/globals';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { matrixAdminRules } from '@tdms/shared';
 import { AppModule } from '../app.module.js';
 import { Argon2idHasher } from '../auth/password-hasher.js';
+import { PermissionService } from '../authz/permission.service.js';
 import { permissionMatrixSeed } from '../authz/permission-matrix.seed.js';
+import { AuditWriter } from '../database/audit.writer.js';
 import { IdCounterRepository } from '../database/id-counter.repository.js';
 import { IdService } from '../database/id.service.js';
 import { PrismaService } from '../database/prisma.service.js';
@@ -60,7 +64,8 @@ describe('Users administration (integration, real PostgreSQL; FS-21)', () => {
     if (role) headers.cookie = cookies[role]!;
     const res = await fetch(`${base}${path}`, { method, headers, body: JSON.stringify(body) });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return { status: res.status, body: (await res.json().catch(() => null)) as any };
+    const json = (await res.json().catch(() => null)) as any;
+    return { status: res.status, body: json, headers: res.headers };
   }
   const create = (b: unknown, role: Role | null = 'admin') =>
     call('POST', '/api/v1/admin/users', b, role);
@@ -91,13 +96,38 @@ describe('Users administration (integration, real PostgreSQL; FS-21)', () => {
        where entity = 'users' and record_id = '${id}' and id > '${baseline}'
          and (action like 'USER.%' or action like 'SESSION.%') order by id`,
     );
+  const statusHistory = (id: string) =>
+    q<Record<string, unknown>>(
+      `select from_status, to_status, effective_date::text as effective_date, remark, user_id
+       from status_history
+       where entity = 'users' and record_id = '${id}' and id > '${historyBaseline}' order by id`,
+    );
+  const fieldHistory = (id: string) =>
+    q<Record<string, unknown>>(
+      `select field, old_value, new_value, user_id from record_history
+       where entity = 'users' and record_id = '${id}' and id > '${historyBaseline}' order by id`,
+    );
+  /** status_history and record_history share the HIS counter and are append-only too. */
+  let historyBaseline = 'HIS-00000000';
   /** audit_log is append-only, so each test reads only the rows written after it started. */
   let baseline = 'AUD-000000';
   const reset = async (): Promise<void> => {
     baseline =
       (await q<{ m: string | null }>(`select max(id) as m from audit_log`))[0]!.m ?? 'AUD-000000';
+    historyBaseline =
+      (
+        await q<{ m: string | null }>(
+          `select max(id) as m from (select id from status_history union all select id from record_history) h`,
+        )
+      )[0]!.m ?? 'HIS-00000000';
+    // Deactivated first, so restoring the names never meets the active-only unique index.
     await db.prisma.$executeRawUnsafe(
-      `update users set role_code = 'officer', status = 'active', row_version = 1 where id like 'USR-01%'`,
+      `update users set status = 'deactivated' where id like 'USR-01%'`,
+    );
+    await db.prisma.$executeRawUnsafe(
+      `update users set role_code = 'officer', status = 'active', execom_officer = false,
+         short_name = 'Synthetic target ' || right(id, 1), email = null, row_version = 1
+       where id like 'USR-01%'`,
     );
     await db.prisma.$executeRawUnsafe(`delete from sessions where user_id like 'USR-01%'`);
   };
@@ -128,7 +158,7 @@ describe('Users administration (integration, real PostgreSQL; FS-21)', () => {
     for (const [i, id] of targets.entries())
       await db.prisma.$executeRaw`
         insert into users (id, hr_employee_no, short_name, role_code, password_hash)
-        values (${id}, ${'98' + String(i).padStart(4, '0')}, ${'Synthetic target ' + i}, 'officer', ${hash})`;
+        values (${id}, ${'98' + String(i).padStart(4, '0')}, ${'Synthetic target ' + (i + 1)}, 'officer', ${hash})`;
     const uow = new UnitOfWork(db.prisma);
     await new SeedRunner('test', (fn) => uow.run(fn)).run([
       permissionMatrixSeed(new IdService(new IdCounterRepository())),
@@ -174,6 +204,7 @@ describe('Users administration (integration, real PostgreSQL; FS-21)', () => {
         cap.stop();
       }
       expect(r.status).toBe(201);
+      expect(r.headers.get('cache-control')).toBe('no-store');
       const d = r.body.data;
       expect(d).toMatchObject({
         hr_employee_no: '990001',
@@ -235,7 +266,32 @@ describe('Users administration (integration, real PostgreSQL; FS-21)', () => {
         short_name: 'Synthetic Dup',
         role_code: 'officer',
       });
+      expect(dup.status).toBe(400);
       expect(dup.body.error.code).toBe('VALIDATION');
+      expect(dup.body.error.fields).toEqual([
+        { path: 'hr_employee_no', code: 'DUPLICATE', message: 'Already in use.' },
+      ]);
+      const dupName = await create({
+        hr_employee_no: '990003',
+        short_name: 'Synthetic admin',
+        role_code: 'officer',
+      });
+      expect(dupName.status).toBe(400);
+      expect(dupName.body.error.code).toBe('VALIDATION');
+      expect(dupName.body.error.fields).toEqual([
+        { path: 'short_name', code: 'DUPLICATE', message: 'Already in use.' },
+      ]);
+    });
+
+    it('answers VALIDATION, not a server error, for a NUL character in short_name or reason', async () => {
+      const r = await create({
+        hr_employee_no: '990004',
+        short_name: 'Synthetic\u0000Nul',
+        role_code: 'officer',
+        reason: 'Joined\u0000the team.',
+      });
+      expect(r.status).toBe(400);
+      expect(r.body.error.code).toBe('VALIDATION');
     });
   });
 
@@ -252,6 +308,15 @@ describe('Users administration (integration, real PostgreSQL; FS-21)', () => {
           old_value: { role_code: 'officer' },
           new_value: { role_code: 'manager' },
           reason: REASON,
+          user_id: users.admin!.id,
+        },
+      ]);
+      // ENT-024: a role change is kept as field history too
+      expect(await fieldHistory(t!)).toEqual([
+        {
+          field: 'role_code',
+          old_value: 'officer',
+          new_value: 'manager',
           user_id: users.admin!.id,
         },
       ]);
@@ -338,6 +403,16 @@ describe('Users administration (integration, real PostgreSQL; FS-21)', () => {
         reason: REASON,
       });
       expect(a[1]!.new_value).toMatchObject({ sessions_ended: 2 });
+      // WF-012: one status_history row
+      expect(await statusHistory(t!)).toEqual([
+        {
+          from_status: 'active',
+          to_status: 'deactivated',
+          effective_date: '2026-12-25',
+          remark: REASON,
+          user_id: users.admin!.id,
+        },
+      ]);
       // history stays
       expect((await q(`select id from users where id = '${t!}'`)).length).toBe(1);
     });
@@ -360,6 +435,94 @@ describe('Users administration (integration, real PostgreSQL; FS-21)', () => {
         new_value: { status: 'active' },
         reason: 'Back from leave.',
       });
+      expect((await statusHistory(t!)).at(-1)).toMatchObject({
+        from_status: 'deactivated',
+        to_status: 'active',
+        remark: 'Back from leave.',
+      });
+    });
+
+    it('reactivation is refused with DUPLICATE when an active user took the short name or e-mail meanwhile', async () => {
+      const [a, b] = targets;
+      await db.prisma.$executeRaw`update users set email = 'taken@example.test' where id = ${a!}`;
+      await putStatus(a!, { status: 'deactivated', reason: REASON, row_version: 1 });
+      await db.prisma.$executeRaw`
+        update users set short_name = 'Synthetic target 1', email = 'taken@example.test' where id = ${b!}`;
+      const before = (await audits(a!)).length;
+      const r = await putStatus(a!, { status: 'active', reason: REASON, row_version: 2 });
+      expect(r.status).toBe(400);
+      expect(r.body.error.code).toBe('VALIDATION');
+      expect(r.body.error.fields).toEqual([
+        { path: 'short_name', code: 'DUPLICATE', message: 'Already in use.' },
+        { path: 'email', code: 'DUPLICATE', message: 'Already in use.' },
+      ]);
+      expect(await q(`select status, row_version from users where id = '${a!}'`)).toEqual([
+        { status: 'deactivated', row_version: 2 },
+      ]);
+      expect((await audits(a!)).length).toBe(before);
+    });
+
+    it('RULE-010: the last active EXECom holder cannot be deactivated; with a second active holder it works', async () => {
+      const [a, b] = targets;
+      const flag = (id: string) =>
+        db.prisma.$executeRaw`update users set execom_officer = true where id = ${id}`;
+      await flag(a!);
+      // a deactivated holder does not count
+      await flag(b!);
+      await db.prisma.$executeRaw`update users set status = 'deactivated' where id = ${b!}`;
+      const off = { status: 'deactivated', reason: REASON, row_version: 1 };
+      const r = await putStatus(a!, off);
+      expect(r.status).toBe(409);
+      expect(r.body.error).toMatchObject({
+        code: 'BLOCKED_BY_RULE',
+        rule_id: matrixAdminRules.RULE_LAST_HOLDER,
+      });
+      expect(await q(`select status, row_version from users where id = '${a!}'`)).toEqual([
+        { status: 'active', row_version: 1 },
+      ]);
+      expect(await audits(a!)).toEqual([]);
+      await db.prisma.$executeRaw`update users set status = 'active' where id = ${b!}`;
+      expect((await putStatus(a!, off)).status).toBe(200);
+    });
+
+    it('two deactivations at once cannot remove both EXECom holders', async () => {
+      const [a, b] = targets;
+      await db.prisma
+        .$executeRaw`update users set execom_officer = true where id in (${a!}, ${b!})`;
+      const off = { status: 'deactivated', reason: REASON, row_version: 1 };
+      const rs = await Promise.all([putStatus(a!, off), putStatus(b!, off)]);
+      expect(rs.map((r) => r.status).sort()).toEqual([200, 409]);
+    });
+
+    it('audit row rolls back with a failed change', async () => {
+      const [t] = targets;
+      await db.prisma.$executeRaw`
+        insert into sessions (token_hash, user_id) values (${Buffer.alloc(32, 7)}, ${t!})`;
+      // The last write of the deactivation fails after the change, its audit row and its history are written.
+      const writer = app.get(AuditWriter);
+      const real = writer.write.bind(writer);
+      const written: string[] = [];
+      const spy = jest.spyOn(writer, 'write').mockImplementation(async (tx, entry) => {
+        if (entry.action === 'SESSION.ENDED_BY_ADMIN') throw new Error('synthetic failure');
+        await real(tx, entry);
+        written.push(entry.action);
+      });
+      let r;
+      try {
+        r = await putStatus(t!, { status: 'deactivated', reason: REASON, row_version: 1 });
+      } finally {
+        spy.mockRestore();
+      }
+      expect(r.status).toBe(500);
+      expect(written).toEqual(['USER.DEACTIVATED']);
+      expect(await audits(t!)).toEqual([]);
+      expect(await statusHistory(t!)).toEqual([]);
+      expect(await q(`select status, row_version from users where id = '${t!}'`)).toEqual([
+        { status: 'active', row_version: 1 },
+      ]);
+      expect(await q(`select ended_at from sessions where user_id = '${t!}'`)).toEqual([
+        { ended_at: null },
+      ]);
     });
 
     it('a user cannot deactivate themselves; the last active Admin cannot be deactivated', async () => {
@@ -403,6 +566,34 @@ describe('Users administration (integration, real PostgreSQL; FS-21)', () => {
         expect(r.body.error.code).toBe('FORBIDDEN');
       }
       expect(await audits(t!)).toEqual([]);
+    });
+
+    it('PERM-115 is needed to deactivate even when PERM-110 is held, and reactivation does not need it', async () => {
+      const [t] = targets;
+      const service = app.get(PermissionService);
+      const real = service.check.bind(service);
+      const spy = jest
+        .spyOn(service, 'check')
+        .mockImplementation(async (role, perm) =>
+          perm === 'PERM-115' ? { allowed: false } : real(role, perm),
+        );
+      try {
+        const r = await putStatus(t!, { status: 'deactivated', reason: REASON, row_version: 1 });
+        expect(r.status).toBe(403);
+        expect(r.body.error.code).toBe('FORBIDDEN');
+        expect(await audits(t!)).toEqual([]);
+        expect(
+          await q(
+            `select record_id from audit_log where action = 'PERMISSION.DENIED' and id > '${baseline}'`,
+          ),
+        ).toEqual([{ record_id: 'PERM-115' }]);
+        // PERM-110 alone still changes a role and reactivates.
+        await db.prisma.$executeRaw`update users set status = 'deactivated' where id = ${t!}`;
+        const back = await putStatus(t!, { status: 'active', reason: REASON, row_version: 1 });
+        expect(back.status).toBe(200);
+      } finally {
+        spy.mockRestore();
+      }
     });
 
     it('no session answers AUTH_REQUIRED', async () => {

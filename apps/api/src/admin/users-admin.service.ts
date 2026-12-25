@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { errors, userAdminRules as rules } from '@tdms/shared';
+import { errors, matrixAdminRules, userAdminRules as rules } from '@tdms/shared';
 import { PasswordHasher } from '../auth/password-hasher.js';
 import { SessionsRepository } from '../auth/sessions.repository.js';
 import { generateTemporaryPassword } from '../auth/temporary-password.js';
 import { UsersRepository, type AdminUserRow } from '../auth/users.repository.js';
 import { AuditWriter } from '../database/audit.writer.js';
+import { HistoryWriter } from '../database/history.writer.js';
 import { IdService } from '../database/id.service.js';
 import { UnitOfWork } from '../database/unit-of-work.js';
 import { Clock } from '../settings/clock.port.js';
@@ -14,6 +15,8 @@ export interface Actor {
   userId: string;
   hrEmployeeNo: string;
 }
+
+const duplicate = (path: string) => ({ path, code: 'DUPLICATE', message: 'Already in use.' });
 
 const USER_ID = /^USR-[0-9]{4}$/;
 
@@ -28,8 +31,8 @@ const view = (u: AdminUserRow) => ({
 });
 
 /**
- * User administration (FS-21; PERM-110, PERM-115; WF-012). Each change, its `row_version` plus 1 and its audit
- * row commit or roll back together. The temporary password is returned once by `create`; the audit rows, the
+ * User administration (FS-21; PERM-110, PERM-115; WF-012). Each change, its `row_version` plus 1, its audit row
+ * and its history row (ENT-024 field history, WF-012 status history) commit or roll back together. The temporary password is returned once by `create`; the audit rows, the
  * logs and every error carry neither it nor its hash.
  */
 @Injectable()
@@ -40,6 +43,7 @@ export class UsersAdminService {
     private readonly sessions: SessionsRepository,
     private readonly hasher: PasswordHasher,
     private readonly audit: AuditWriter,
+    private readonly history: HistoryWriter,
     private readonly ids: IdService,
     private readonly clock: Clock,
   ) {}
@@ -53,12 +57,8 @@ export class UsersAdminService {
     const created = await this.uow.run(async (tx) => {
       const taken = await this.users.findTaken(tx, req.hrEmployeeNo, req.shortName);
       const fields = [
-        ...(taken.employeeNo
-          ? [{ path: 'hr_employee_no', code: 'DUPLICATE', message: 'Already in use.' }]
-          : []),
-        ...(taken.shortName
-          ? [{ path: 'short_name', code: 'DUPLICATE', message: 'Already in use.' }]
-          : []),
+        ...(taken.employeeNo ? [duplicate('hr_employee_no')] : []),
+        ...(taken.shortName ? [duplicate('short_name')] : []),
       ];
       if (fields.length > 0) throw errors.validation(fields);
       const id = await this.ids.allocate('USR', undefined, tx);
@@ -100,8 +100,8 @@ export class UsersAdminService {
     if (rules.isSelf(actor.userId, userId))
       throw errors.blockedByRule(rules.RULE_ADMIN_LOCKOUT, 'You cannot change your own role.');
     return this.uow.run(async (tx) => {
-      // Lock the active Admins first, then the target, in one fixed order for every change.
-      const admins = await this.users.lockActiveAdmins(tx);
+      // Lock the active Admins and EXECom holders first, then the target, in one fixed order for every change.
+      const { admins } = await this.users.lockGuardedUsers(tx);
       const current = await this.users.lockAdminView(tx, userId);
       if (!current) throw errors.notFound();
       if (current.row_version !== req.rowVersion) throw errors.conflict(view(current));
@@ -133,6 +133,17 @@ export class UsersAdminService {
         hrEmployeeNo: actor.hrEmployeeNo,
         reason: req.reason,
       });
+      await this.history.writeFields(tx, [
+        {
+          id: await this.ids.allocate('HIS', undefined, tx),
+          entity: 'users',
+          recordId: userId,
+          field: 'role_code',
+          oldValue: current.role_code,
+          newValue: req.roleCode,
+          userId: actor.userId,
+        },
+      ]);
       return view({ ...current, role_code: req.roleCode, row_version: version });
     });
   }
@@ -146,7 +157,7 @@ export class UsersAdminService {
     if (deactivating && rules.isSelf(actor.userId, userId))
       throw errors.blockedByRule(rules.RULE_ADMIN_LOCKOUT, 'You cannot deactivate yourself.');
     return this.uow.run(async (tx) => {
-      const admins = await this.users.lockActiveAdmins(tx);
+      const { admins, execomHolders } = await this.users.lockGuardedUsers(tx);
       const current = await this.users.lockAdminView(tx, userId);
       if (!current) throw errors.notFound();
       if (current.row_version !== req.rowVersion) throw errors.conflict(view(current));
@@ -159,6 +170,21 @@ export class UsersAdminService {
           rules.RULE_ADMIN_LOCKOUT,
           'The last active System Admin cannot be deactivated.',
         );
+      // RULE-010 (FS-22 L3): the same guard as clearing FLAG-001 of the last active holder.
+      if (deactivating && !matrixAdminRules.canClearExecomFlag(execomHolders, userId))
+        throw errors.blockedByRule(
+          matrixAdminRules.RULE_LAST_HOLDER,
+          'The last active EXECom officer cannot be deactivated.',
+        );
+      if (!deactivating) {
+        // The short name and e-mail are unique among active users only, so another user may hold them now.
+        const taken = await this.users.findTakenForReactivation(tx, userId);
+        const fields = [
+          ...(taken.shortName ? [duplicate('short_name')] : []),
+          ...(taken.email ? [duplicate('email')] : []),
+        ];
+        if (fields.length > 0) throw errors.validation(fields);
+      }
       const version = await this.users.setStatus(
         tx,
         userId,
@@ -177,6 +203,16 @@ export class UsersAdminService {
         userId: actor.userId,
         hrEmployeeNo: actor.hrEmployeeNo,
         reason: req.reason,
+      });
+      await this.history.writeStatus(tx, {
+        id: await this.ids.allocate('HIS', undefined, tx),
+        entity: 'users',
+        recordId: userId,
+        fromStatus: current.status,
+        toStatus: req.status,
+        effectiveDate: this.clock.today(),
+        remark: req.reason,
+        userId: actor.userId,
       });
       if (deactivating) {
         // WF-012: sessions end at once, in the same transaction; history stays.

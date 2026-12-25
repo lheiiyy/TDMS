@@ -25,6 +25,9 @@ describe('AuditWriter (unit)', () => {
       'EMPLOYEE.DEACTIVATED',
       'IMPORT.REJECTED',
       'MONTH.REOPENED',
+      'USER.DEACTIVATED',
+      'USER.REACTIVATED',
+      'USER.ROLE_CHANGED',
     ]);
   });
 
