@@ -69,11 +69,34 @@ export function serverProblems(error: ApiError): FormProblems {
   for (const f of error.fields ?? []) {
     if (!(FIELD_NAMES as readonly string[]).includes(f.path)) continue;
     out[f.path] =
-      f.code === 'DUPLICATE'
-        ? 'This value is already in use by an active user.'
-        : 'Check this entry.';
+      f.code !== 'DUPLICATE'
+        ? 'Check this entry.'
+        : f.path === 'hr_employee_no'
+          ? 'This employee ID is already in use by another user.'
+          : 'This value is already in use by an active user.';
   }
   return out;
+}
+
+/** The problems without the ones of `name`: a corrected field loses its message at once. */
+export function withoutProblem(problems: FormProblems, name: string): FormProblems {
+  return Object.fromEntries(Object.entries(problems).filter(([field]) => field !== name));
+}
+
+/**
+ * The text of a reactivation refused because an active user holds the name or the email now. The status
+ * form has no such field to highlight, so the form shows this instead. Undefined for any other failure.
+ */
+export function reactivationDuplicateText(error: ApiError): string | undefined {
+  if (error.code !== 'VALIDATION') return undefined;
+  const taken = (path: string) =>
+    (error.fields ?? []).some((f) => f.path === path && f.code === 'DUPLICATE');
+  const what = [
+    ...(taken('short_name') ? ['name'] : []),
+    ...(taken('email') ? ['email address'] : []),
+  ];
+  if (what.length === 0) return undefined;
+  return `This user cannot be reactivated: the ${what.join(' and the ')} of this user ${what.length > 1 ? 'are' : 'is'} already in use by an active user.`;
 }
 
 export const CONFLICT_TEXT =

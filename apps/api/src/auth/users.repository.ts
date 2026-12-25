@@ -32,7 +32,6 @@ export interface AdminUserRow {
 const COLUMNS = `id, hr_employee_no, short_name, role_code, password_hash, must_change_password,
   failed_attempts, cooldown_until, status, email`;
 
-/** The only place with SQL on `users` for authentication (layers). */
 /** Maps a unique violation on a user key to VALIDATION `DUPLICATE`; anything else is rethrown as it is. */
 function duplicateUser(e: unknown): unknown {
   const text = `${String((e as { message?: unknown })?.message)} ${JSON.stringify((e as { meta?: unknown })?.meta ?? null)}`;
@@ -48,6 +47,7 @@ function duplicateUser(e: unknown): unknown {
     : e;
 }
 
+/** The only place with SQL on `users` for authentication and user administration writes (layers). */
 @Injectable()
 export class UsersRepository {
   /** Locks the row so concurrent wrong passwords all count (plan decision 4). */

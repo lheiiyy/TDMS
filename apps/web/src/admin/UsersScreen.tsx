@@ -8,6 +8,7 @@ import {
   createBody,
   reasonProblem,
   serverProblems,
+  withoutProblem,
   type CreateValues,
   type FormProblems,
 } from './userForms';
@@ -21,13 +22,14 @@ import type { LoadState } from './useLoad';
 const ACTION_BUTTON =
   'min-h-touch w-fit rounded-lg border border-input-line px-4 text-sm font-semibold';
 
-/** The detail of one user. Only the fields the API returns; no e-mail, password or token exists. */
+/** The write buttons of the detail; a missing handler hides its button. */
 export interface UserDetailActions {
   readonly onRole?: () => void;
   readonly onDeactivate?: () => void;
   readonly onReactivate?: () => void;
 }
 
+/** The detail of one user. Only the fields the API returns; no e-mail, password or token exists. */
 export function UserDetail({
   user,
   onClose,
@@ -102,9 +104,12 @@ export function UsersView({
   onRetry,
   toolbar,
   notice,
+  locked = false,
 }: {
   toolbar?: ReactNode;
   notice?: string;
+  /** While a temporary password is open: no toolbar and no list, so no action can replace it. */
+  locked?: boolean;
   state: LoadState<UserRow[]>;
   onSelect: (id: string) => void;
   onMore: () => void;
@@ -115,7 +120,7 @@ export function UsersView({
   return (
     <ScreenFrame
       title="Users"
-      note="Create users, change roles, and deactivate or reactivate users. Every change needs a reason and is audited."
+      note="Create users, change roles, and deactivate or reactivate users. A role or status change needs a reason. Every change is audited."
       state={state}
       isEmpty={(rows) => rows.length === 0}
       emptyText="There are no users to show."
@@ -123,44 +128,52 @@ export function UsersView({
     >
       {(rows, next) => (
         <>
-          {toolbar}
+          {!locked && toolbar}
           <p role="status" aria-live="polite" className="text-sm font-semibold text-success">
             {notice ?? ''}
           </p>
-          <DataTable
-            caption="Users"
-            columns={['Employee ID', 'Name', 'Role', 'Status', 'Last sign-in', '']}
-            rows={rows.map((user) => [
-              user.hr_employee_no,
-              user.short_name,
-              roleText(user.role_code),
-              statusText(user.status),
-              formatStamp(user.last_login_at),
-              <button
-                key="open"
-                id={openButtonId(user.id)}
-                type="button"
-                onClick={() => {
-                  onSelect(user.id);
-                }}
-                aria-label={`Open ${user.short_name}`}
-                className="min-h-touch min-w-touch rounded-lg border border-input-line px-3 text-sm font-semibold"
-              >
-                Open
-              </button>,
-            ])}
-          />
-          {moreFailed && (
-            <p role="alert" className="text-sm font-semibold text-danger">
-              The next page could not be loaded. Try again.
-            </p>
-          )}
-          {loadingMore ? (
-            <p role="status" className="text-sm text-ink-muted">
-              Loading
+          {locked ? (
+            <p className="text-sm text-ink-secondary">
+              The list is shown again after you close the temporary password.
             </p>
           ) : (
-            <LoadMore nextCursor={next} onMore={onMore} />
+            <>
+              <DataTable
+                caption="Users"
+                columns={['Employee ID', 'Name', 'Role', 'Status', 'Last sign-in', '']}
+                rows={rows.map((user) => [
+                  user.hr_employee_no,
+                  user.short_name,
+                  roleText(user.role_code),
+                  statusText(user.status),
+                  formatStamp(user.last_login_at),
+                  <button
+                    key="open"
+                    id={openButtonId(user.id)}
+                    type="button"
+                    onClick={() => {
+                      onSelect(user.id);
+                    }}
+                    aria-label={`Open ${user.short_name}`}
+                    className="min-h-touch min-w-touch rounded-lg border border-input-line px-3 text-sm font-semibold"
+                  >
+                    Open
+                  </button>,
+                ])}
+              />
+              {moreFailed && (
+                <p role="alert" className="text-sm font-semibold text-danger">
+                  The next page could not be loaded. Try again.
+                </p>
+              )}
+              {loadingMore ? (
+                <p role="status" className="text-sm text-ink-muted">
+                  Loading
+                </p>
+              ) : (
+                <LoadMore nextCursor={next} onMore={onMore} />
+              )}
+            </>
           )}
         </>
       )}
@@ -212,6 +225,21 @@ export function UsersScreen() {
     setFailure(undefined);
     setReason('');
     setRole('');
+  };
+  /** A changed field loses its message; the general "check the entries" line goes with the last one. */
+  const clearProblem = (name: string) => {
+    if (problems[name] === undefined) return;
+    const rest = withoutProblem(problems, name);
+    setProblems(rest);
+    if (Object.keys(rest).length === 0 && failure?.code === 'VALIDATION') setFailure(undefined);
+  };
+  const changeRoleValue = (value: string) => {
+    setRole(value);
+    clearProblem('role_code');
+  };
+  const changeReason = (value: string) => {
+    setReason(value);
+    clearProblem('reason');
   };
   const closeTo = (focusId?: string) => {
     setPanel({ kind: 'none' });
@@ -371,6 +399,7 @@ export function UsersScreen() {
             busy={busy}
             onChange={(name, value) => {
               setCreate((v) => ({ ...v, [name]: value }));
+              clearProblem(name);
             }}
             onSubmit={submitCreate}
             onCancel={() => {
@@ -393,8 +422,8 @@ export function UsersScreen() {
             problems={problems}
             failure={failure}
             busy={busy}
-            onRole={setRole}
-            onReason={setReason}
+            onRole={changeRoleValue}
+            onReason={changeReason}
             onSubmit={() => {
               submitRole(user);
             }}
@@ -417,7 +446,7 @@ export function UsersScreen() {
             problems={problems}
             failure={failure}
             busy={busy}
-            onReason={setReason}
+            onReason={changeReason}
             onSubmit={() => {
               submitStatus(user);
             }}
@@ -446,6 +475,7 @@ export function UsersScreen() {
         state={paged.state}
         toolbar={toolbar}
         notice={notice}
+        locked={issued !== undefined}
         onSelect={(id) => {
           reset();
           setNotice(undefined);

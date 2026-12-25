@@ -8,6 +8,7 @@ import {
   ROLE_CHOICES,
   type CreateValues,
   type FormProblems,
+  reactivationDuplicateText,
   userWriteFailureText,
 } from './userForms';
 
@@ -16,11 +17,20 @@ const PRIMARY = 'min-h-touch w-fit rounded-lg bg-accent px-4 text-sm font-extrab
 const CARD = 'flex flex-col gap-3 rounded-lg border border-card-line bg-surface p-4';
 const LABEL = 'text-[11.5px] font-extrabold tracking-[0.07em] text-secondary-ink uppercase';
 
-function Failure({ failure, onReload }: { failure: ApiError | undefined; onReload: () => void }) {
+function Failure({
+  failure,
+  text,
+  onReload,
+}: {
+  failure: ApiError | undefined;
+  /** Replaces the general text of the error code. */
+  text?: string;
+  onReload: () => void;
+}) {
   if (failure === undefined) return null;
   return (
     <div role="alert" className="flex flex-col gap-2">
-      <p className="text-sm font-semibold text-danger">{userWriteFailureText(failure)}</p>
+      <p className="text-sm font-semibold text-danger">{text ?? userWriteFailureText(failure)}</p>
       {failure.code === 'CONFLICT' && (
         <button type="button" onClick={onReload} className={BUTTON}>
           Reload
@@ -295,7 +305,11 @@ export function StatusForm({
           ? 'The user is signed out of every open session at once and cannot sign in. History is kept. You can reactivate the user later.'
           : 'The user can sign in again with the current password. History is kept.'}
       </p>
-      <Failure failure={failure} onReload={onReload} />
+      <Failure
+        failure={failure}
+        text={deactivate || failure === undefined ? undefined : reactivationDuplicateText(failure)}
+        onReload={onReload}
+      />
       <ReasonField value={reason} error={problems.reason} onChange={onReason} />
       <Buttons
         busy={busy}

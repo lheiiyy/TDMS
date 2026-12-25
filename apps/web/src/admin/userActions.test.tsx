@@ -2,13 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import type { ApiError } from '../auth/client';
 import { CreateUserForm, RoleForm, StatusForm, TemporaryPasswordPanel } from './UserActions';
-import { UserDetail } from './UsersScreen';
+import { UserDetail, UsersView } from './UsersScreen';
 import {
   checkCreate,
   createBody,
+  reactivationDuplicateText,
   reasonProblem,
   serverProblems,
   userWriteFailureText,
+  withoutProblem,
 } from './userForms';
 
 // FS-21: the Users write forms. Synthetic data only.
@@ -73,9 +75,54 @@ describe('form checks (PERM-110)', () => {
       'Something went wrong. Try again.',
     );
   });
+  it('says "another user" for a taken employee ID: that key covers deactivated users too', () => {
+    const e = {
+      code: 'VALIDATION',
+      status: 400,
+      fields: [{ path: 'hr_employee_no', code: 'DUPLICATE', message: 'server text' }],
+    } as ApiError;
+    expect(serverProblems(e).hr_employee_no).toBe(
+      'This employee ID is already in use by another user.',
+    );
+  });
+  it('removes only the problem of the corrected field', () => {
+    expect(withoutProblem({ role_code: 'a', reason: 'b' }, 'role_code')).toEqual({ reason: 'b' });
+  });
+  it('names what is taken when a reactivation is refused, and nothing for another failure', () => {
+    const taken = (...paths: string[]) =>
+      reactivationDuplicateText({
+        code: 'VALIDATION',
+        status: 400,
+        fields: paths.map((path) => ({ path, code: 'DUPLICATE', message: 'server text' })),
+      } as ApiError);
+    expect(taken('short_name')).toContain('the name of this user is already in use');
+    expect(taken('email')).toContain('the email address of this user is already in use');
+    expect(taken('short_name', 'email')).toContain(
+      'the name and the email address of this user are',
+    );
+    expect(taken()).toBeUndefined();
+    expect(reactivationDuplicateText({ code: 'CONFLICT', status: 409 })).toBeUndefined();
+  });
 });
 
 describe('Users panels', () => {
+  it('while a temporary password is open the list, its row buttons and the toolbar are gone', () => {
+    const view = (locked: boolean) =>
+      renderToString(
+        <UsersView
+          state={{ status: 'ready', data: [USER], nextCursor: 'c1' }}
+          toolbar={<button type="button">New user</button>}
+          locked={locked}
+          onSelect={noop}
+          onMore={noop}
+          loadingMore={false}
+          moreFailed={false}
+        />,
+      );
+    expect(view(false)).toContain('New user');
+    expect(view(true)).not.toContain('<button');
+    expect(view(true)).not.toContain('<table');
+  });
   it('the create form has the four fields, only the five T&D roles, and no password field', () => {
     const out = renderToString(
       <CreateUserForm

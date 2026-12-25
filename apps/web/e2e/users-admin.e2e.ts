@@ -17,6 +17,12 @@ interface MockUser {
   row_version: number;
 }
 
+interface MockFailure {
+  status: number;
+  code: string;
+  fields?: { path: string; code: string; message: string }[];
+}
+
 const seed = (): MockUser[] => [
   {
     id: 'USR-0001',
@@ -62,6 +68,8 @@ async function reply(route: Route, status: number, body: unknown) {
 async function setUp(context: BrowserContext, perms: string[]) {
   const users = seed();
   const writes: { method: string; path: string; body: Record<string, unknown> }[] = [];
+  let reads = 0;
+  let failure: MockFailure | undefined;
   await context.route(`${SHELL_API_ORIGIN}/api/v1/auth/me`, (route) =>
     reply(route, 200, {
       ok: true,
@@ -85,10 +93,20 @@ async function setUp(context: BrowserContext, perms: string[]) {
       if (request.method() === 'OPTIONS')
         return reply(route, 200, { ok: true, data: null, meta: {} });
       const path = new URL(request.url()).pathname.replace('/api/v1/admin/users', '');
-      if (request.method() === 'GET')
+      if (request.method() === 'GET') {
+        reads += 1;
         return reply(route, 200, { ok: true, data: users.map(full), meta: { page: {} } });
+      }
       const body = (request.postDataJSON() ?? {}) as Record<string, unknown>;
       writes.push({ method: request.method(), path, body });
+      if (failure) {
+        const { status, ...error } = failure;
+        return reply(route, status, {
+          ok: false,
+          error: { ...error, message: 'server text' },
+          meta: {},
+        });
+      }
       if (request.method() === 'POST') {
         const created: MockUser = {
           id: 'USR-0003',
@@ -122,7 +140,16 @@ async function setUp(context: BrowserContext, perms: string[]) {
       });
     },
   );
-  return { writes };
+  return {
+    users,
+    writes,
+    /** How many times the list was read. */
+    reads: () => reads,
+    /** Every write from now on is refused with this error. */
+    fail: (error: MockFailure) => {
+      failure = error;
+    },
+  };
 }
 
 async function shot(
@@ -147,7 +174,17 @@ async function noSideScroll(page: Page) {
 }
 
 const main = (page: Page) => page.locator('main');
+/** The failure message of the open form (the shell has its own empty alert line). */
+const formAlert = (page: Page) => page.getByRole('form').getByRole('alert');
 const ADMIN = ['PERM-110', 'PERM-115'];
+const WRITE_BUTTON = /^(New user|Change role|Deactivate|Reactivate)$/;
+
+/** Opens the detail of Synthetic Ana and the form behind the given action button. */
+async function openForm(page: Page, action: string) {
+  await page.goto('/#/users');
+  await page.getByRole('button', { name: 'Open Synthetic Ana' }).click();
+  await page.getByRole('button', { name: action, exact: true }).click();
+}
 
 for (const width of WIDTHS) {
   test.describe(`Users administration at ${String(width)} px`, () => {
@@ -201,6 +238,8 @@ for (const width of WIDTHS) {
       await expect(main(page)).toContainText('Enter the reason.');
       await page.getByLabel('Role', { exact: true }).selectOption('manager');
       await page.getByLabel('Reason', { exact: true }).fill('Promoted by the T&D head.');
+      await expect(main(page)).not.toContainText('Choose a role.');
+      await expect(main(page)).not.toContainText('Enter the reason.');
       await shot(page, 'role-form', width, testInfo);
       await page.getByRole('button', { name: 'Change role', exact: true }).last().click();
       await expect(main(page)).toContainText('The role of Synthetic Ana was changed.');
@@ -236,7 +275,105 @@ for (const width of WIDTHS) {
       await noSideScroll(page);
     });
 
-    test('without PERM-115 there is no Deactivate button; without PERM-110 there is no write button', async ({
+    test('while the temporary password is open there is no way to start another action', async ({
+      page,
+      context,
+    }) => {
+      const { writes } = await setUp(context, ADMIN);
+      await page.goto('/#/users');
+      await page.getByRole('button', { name: 'New user', exact: true }).click();
+      await page.getByLabel('Employee ID', { exact: true }).fill('990003');
+      await page.getByLabel('Name', { exact: true }).fill('Synthetic Ben');
+      await page.getByLabel('Role', { exact: true }).selectOption('supervisor');
+      await page.getByRole('button', { name: 'Create user', exact: true }).click();
+      await expect(page.getByTestId('temporary-password')).toHaveText(TEMP);
+      // Wait for the reloaded list, so the checks below are not answered by its loading state.
+      await expect(main(page)).toContainText('The list is shown again after you close');
+      await expect(page.getByRole('button', { name: 'New user', exact: true })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /^Open Synthetic/ })).toHaveCount(0);
+      await expect(main(page).getByRole('button')).toHaveText(['Copy', 'I have noted it. Close']);
+      await page.getByRole('button', { name: 'I have noted it. Close' }).click();
+      await expect(main(page)).toContainText('Synthetic Ben was created.');
+      await expect(page.getByRole('button', { name: 'New user', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Open Synthetic Ben' })).toBeVisible();
+      expect(writes).toHaveLength(1);
+    });
+
+    test('a corrected field loses its message at once; the others keep theirs', async ({
+      page,
+      context,
+    }) => {
+      await setUp(context, ADMIN);
+      await page.goto('/#/users');
+      await page.getByRole('button', { name: 'New user', exact: true }).click();
+      await page.getByRole('button', { name: 'Create user', exact: true }).click();
+      await expect(main(page)).toContainText('Enter the employee ID.');
+      await page.getByLabel('Role', { exact: true }).selectOption('manager');
+      await expect(main(page)).not.toContainText('Choose a role.');
+      await expect(main(page)).toContainText('Enter the employee ID.');
+      await page.getByLabel('Employee ID', { exact: true }).fill('990003');
+      await expect(main(page)).not.toContainText('Enter the employee ID.');
+      await expect(main(page)).toContainText('Enter the name.');
+    });
+
+    test('CONFLICT shows a Reload button that closes the form and reads the list again', async ({
+      page,
+      context,
+    }) => {
+      const mock = await setUp(context, ADMIN);
+      mock.fail({ status: 409, code: 'CONFLICT' });
+      await openForm(page, 'Change role');
+      await page.getByLabel('Role', { exact: true }).selectOption('manager');
+      await page.getByLabel('Reason', { exact: true }).fill('Promoted by the T&D head.');
+      await page.getByRole('button', { name: 'Change role', exact: true }).last().click();
+      await expect(formAlert(page)).toContainText('changed by someone else');
+      await expect(main(page)).not.toContainText('server text');
+      const before = mock.reads();
+      await page.getByRole('button', { name: 'Reload', exact: true }).click();
+      await expect(formAlert(page)).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Open Synthetic Ana' })).toBeVisible();
+      expect(mock.reads()).toBe(before + 1);
+    });
+
+    test('BLOCKED_BY_RULE names the rule in plain words and keeps the form open', async ({
+      page,
+      context,
+    }) => {
+      const mock = await setUp(context, ADMIN);
+      mock.fail({ status: 409, code: 'BLOCKED_BY_RULE' });
+      await openForm(page, 'Deactivate');
+      await page.getByLabel('Reason', { exact: true }).fill('Left the company.');
+      await page.getByRole('button', { name: 'Deactivate', exact: true }).last().click();
+      await expect(formAlert(page)).toContainText('the last active System Admin');
+      await expect(main(page)).not.toContainText('server text');
+      await expect(page.getByRole('button', { name: 'Reload', exact: true })).toHaveCount(0);
+      await expect(page.getByLabel('Reason', { exact: true })).toHaveValue('Left the company.');
+      await noSideScroll(page);
+    });
+
+    test('a reactivation refused for a taken name and email says so', async ({ page, context }) => {
+      const mock = await setUp(context, ADMIN);
+      mock.users[1]!.status = 'deactivated';
+      mock.fail({
+        status: 400,
+        code: 'VALIDATION',
+        fields: ['short_name', 'email'].map((path) => ({
+          path,
+          code: 'DUPLICATE',
+          message: 'server text',
+        })),
+      });
+      await openForm(page, 'Reactivate');
+      await page.getByLabel('Reason', { exact: true }).fill('Returned to work.');
+      await page.getByRole('button', { name: 'Reactivate', exact: true }).last().click();
+      await expect(formAlert(page)).toContainText(
+        'the name and the email address of this user are already in use by an active user',
+      );
+      await expect(main(page)).not.toContainText('Check the highlighted entries');
+      await noSideScroll(page);
+    });
+
+    test('without PERM-115 there is no Deactivate button; the PERM-110 buttons stay', async ({
       page,
       context,
     }) => {
@@ -247,5 +384,23 @@ for (const width of WIDTHS) {
       await expect(page.getByRole('button', { name: 'Change role' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Deactivate', exact: true })).toHaveCount(0);
     });
+
+    // The Users screen itself is offered with PERM-110 only, so without it no list and no button exists.
+    for (const [name, perms] of [
+      ['with PERM-115 only', ['PERM-115']],
+      ['with no PERM id', []],
+    ] as const) {
+      test(`without PERM-110 (${name}) there is no Users screen and no write button`, async ({
+        page,
+        context,
+      }) => {
+        const { writes } = await setUp(context, [...perms]);
+        await page.goto('/#/users');
+        await expect(page.locator('body')).toContainText('You do not have access to this screen.');
+        await expect(page.getByRole('button', { name: WRITE_BUTTON })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: /^Open / })).toHaveCount(0);
+        expect(writes).toEqual([]);
+      });
+    }
   });
 }

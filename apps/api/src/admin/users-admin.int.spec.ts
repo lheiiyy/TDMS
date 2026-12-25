@@ -107,6 +107,18 @@ describe('Users administration (integration, real PostgreSQL; FS-21)', () => {
       `select field, old_value, new_value, user_id from record_history
        where entity = 'users' and record_id = '${id}' and id > '${historyBaseline}' order by id`,
     );
+  /** Resolves when a statement containing `text` waits for a lock in this test database. */
+  const waitForBlocked = async (text: string): Promise<void> => {
+    for (let i = 0; i < 150; i += 1) {
+      const rows = await db.prisma.$queryRaw<{ n: number }[]>`
+        select count(*)::int as n from pg_stat_activity
+        where datname = current_database() and wait_event_type = 'Lock'
+          and position(${text} in query) > 0`;
+      if (rows[0]!.n > 0) return;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    throw new Error(`No statement waits for a lock: ${text}`);
+  };
   /** status_history and record_history share the HIS counter and are append-only too. */
   let historyBaseline = 'HIS-00000000';
   /** audit_log is append-only, so each test reads only the rows written after it started. */
@@ -474,6 +486,82 @@ describe('Users administration (integration, real PostgreSQL; FS-21)', () => {
         { status: 'deactivated', row_version: 2 },
       ]);
       expect((await audits(a!)).length).toBe(before);
+    });
+
+    it.each([
+      ['short_name', 'Synthetic race name'],
+      ['email', 'race@example.test'],
+    ] as const)(
+      'reactivation that loses a race for the %s answers VALIDATION DUPLICATE, not 500',
+      async (column, value) => {
+        const [a, b] = targets;
+        await db.prisma.$executeRawUnsafe(
+          `update users set status = 'deactivated', ${column} = '${value}' where id = '${a!}'`,
+        );
+        const before = (await audits(a!)).length;
+        let answer: ReturnType<typeof putStatus> | undefined;
+        // The other user takes the value in an open transaction: the check of the service cannot see it yet,
+        // so the reactivation passes the check and waits on the unique index until this commits.
+        await db.prisma.$transaction(async (tx) => {
+          await tx.$executeRawUnsafe(`update users set ${column} = '${value}' where id = '${b!}'`);
+          answer = putStatus(a!, { status: 'active', reason: REASON, row_version: 1 });
+          await waitForBlocked('update users set status');
+        });
+        const r = await answer!;
+        expect(r.status).toBe(400);
+        expect(r.body.error.code).toBe('VALIDATION');
+        expect(r.body.error.fields).toEqual([
+          { path: column, code: 'DUPLICATE', message: 'Already in use.' },
+        ]);
+        expect(await q(`select status, row_version from users where id = '${a!}'`)).toEqual([
+          { status: 'deactivated', row_version: 1 },
+        ]);
+        expect((await audits(a!)).length).toBe(before);
+      },
+    );
+
+    it.each([
+      ['role change', 'role', { role_code: 'manager' }],
+      ['status change', 'status', { status: 'deactivated' }],
+      ['EXECom flag change', 'execom-flag', { execom_officer: true }],
+    ])(
+      'lock order: a %s waits for the guarded users before it locks its target',
+      async (_name, route, change) => {
+        // The target has the lower id, so a lock on the target first would be held here.
+        const [target, , holder] = targets;
+        await db.prisma.$executeRaw`update users set execom_officer = true where id = ${holder!}`;
+        let answer: ReturnType<typeof call> | undefined;
+        await db.prisma.$transaction(async (tx) => {
+          await tx.$queryRaw`select id from users where id = ${holder!} for update`;
+          answer = call('PUT', `/api/v1/admin/users/${target!}/${route}`, {
+            ...change,
+            reason: REASON,
+            row_version: 1,
+          });
+          await waitForBlocked('order by id for update');
+          // Fails with "could not obtain lock" when the waiting change already holds its target.
+          expect(
+            await tx.$queryRaw`select id from users where id = ${target!} for update nowait`,
+          ).toEqual([{ id: target }]);
+        });
+        expect((await answer!).status).toBe(200);
+      },
+    );
+
+    it('RULE-010: a deactivation and a flag change at once cannot remove both EXECom holders or deadlock', async () => {
+      const [a, b] = targets;
+      await db.prisma
+        .$executeRaw`update users set execom_officer = true where id in (${a!}, ${b!})`;
+      const rs = await Promise.all([
+        putStatus(b!, { status: 'deactivated', reason: REASON, row_version: 1 }),
+        call('PUT', `/api/v1/admin/users/${a!}/execom-flag`, {
+          execom_officer: false,
+          reason: REASON,
+          row_version: 1,
+        }),
+      ]);
+      expect(rs.map((r) => r.status).sort()).toEqual([200, 409]);
+      expect(rs.find((r) => r.status === 409)!.body.error.code).toBe('BLOCKED_BY_RULE');
     });
 
     it('RULE-010: the last active EXECom holder cannot be deactivated; with a second active holder it works', async () => {
