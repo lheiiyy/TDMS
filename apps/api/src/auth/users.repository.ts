@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { errors } from '@tdms/shared';
+import { lockGuardedUsers as lockGuarded, type GuardedUsers } from './guarded-users.repository.js';
 import { assertTransaction, type Transaction } from '../database/transaction.js';
 
 /** The columns the auth service needs; password_hash never leaves the auth module. */
@@ -31,6 +33,21 @@ const COLUMNS = `id, hr_employee_no, short_name, role_code, password_hash, must_
   failed_attempts, cooldown_until, status, email`;
 
 /** The only place with SQL on `users` for authentication (layers). */
+/** Maps a unique violation on a user key to VALIDATION `DUPLICATE`; anything else is rethrown as it is. */
+function duplicateUser(e: unknown): unknown {
+  const text = `${String((e as { message?: unknown })?.message)} ${JSON.stringify((e as { meta?: unknown })?.meta ?? null)}`;
+  const field = text.includes('users_hr_employee_no_unique')
+    ? 'hr_employee_no'
+    : text.includes('users_short_name_active_unique')
+      ? 'short_name'
+      : text.includes('users_email_active_unique')
+        ? 'email'
+        : null;
+  return field
+    ? errors.validation([{ path: field, code: 'DUPLICATE', message: 'Already in use.' }])
+    : e;
+}
+
 @Injectable()
 export class UsersRepository {
   /** Locks the row so concurrent wrong passwords all count (plan decision 4). */
@@ -142,19 +159,9 @@ export class UsersRepository {
     return rows[0] ?? null;
   }
 
-  /**
-   * The ids of the active System Admins and of the active EXECom holders (FLAG-001), locked together in id order
-   * so two changes cannot both pass the last-Admin or the last-holder rule.
-   */
-  async lockGuardedUsers(tx: Transaction): Promise<{ admins: string[]; execomHolders: string[] }> {
-    assertTransaction(tx, 'UsersRepository.lockGuardedUsers');
-    const rows = await tx.$queryRaw<{ id: string; is_admin: boolean; execom_officer: boolean }[]>`
-      select id, role_code = 'admin' as is_admin, execom_officer from users
-      where status = 'active' and (role_code = 'admin' or execom_officer) order by id for update`;
-    return {
-      admins: rows.filter((r) => r.is_admin).map((r) => r.id),
-      execomHolders: rows.filter((r) => r.execom_officer).map((r) => r.id),
-    };
+  /** Locks the active Admins and EXECom holders in the one shared order (see `lockGuardedUsers`). */
+  async lockGuardedUsers(tx: Transaction): Promise<GuardedUsers> {
+    return lockGuarded(tx);
   }
 
   /** Which of the two unique keys of a new user is taken (the short name only among active users). */
@@ -198,13 +205,17 @@ export class UsersRepository {
     },
   ): Promise<AdminUserRow> {
     assertTransaction(tx, 'UsersRepository.insertUser');
-    const rows = await tx.$queryRaw<AdminUserRow[]>`
+    try {
+      const rows = await tx.$queryRaw<AdminUserRow[]>`
       insert into users (id, hr_employee_no, short_name, role_code, password_hash, must_change_password,
                          created_by, updated_by)
       values (${row.id}, ${row.hrEmployeeNo}, ${row.shortName}, ${row.roleCode}, ${row.passwordHash}, true,
               ${row.createdBy}, ${row.createdBy})
       returning id, hr_employee_no, short_name, role_code, status, must_change_password, row_version`;
-    return rows[0]!;
+      return rows[0]!;
+    } catch (e) {
+      throw duplicateUser(e);
+    }
   }
 
   /** Sets the role when the row version still matches; returns the new version, or null when stale. */
@@ -233,11 +244,15 @@ export class UsersRepository {
     actorId: string,
   ): Promise<number | null> {
     assertTransaction(tx, 'UsersRepository.setStatus');
-    const rows = await tx.$queryRaw<{ row_version: number }[]>`
-      update users set status = ${status}, row_version = row_version + 1, updated_at = now(),
-        updated_by = ${actorId}
-      where id = ${id} and row_version = ${rowVersion}
-      returning row_version`;
-    return rows[0]?.row_version ?? null;
+    try {
+      const rows = await tx.$queryRaw<{ row_version: number }[]>`
+        update users set status = ${status}, row_version = row_version + 1, updated_at = now(),
+          updated_by = ${actorId}
+        where id = ${id} and row_version = ${rowVersion}
+        returning row_version`;
+      return rows[0]?.row_version ?? null;
+    } catch (e) {
+      throw duplicateUser(e);
+    }
   }
 }

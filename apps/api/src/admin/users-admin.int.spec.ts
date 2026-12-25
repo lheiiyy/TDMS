@@ -283,6 +283,20 @@ describe('Users administration (integration, real PostgreSQL; FS-21)', () => {
       ]);
     });
 
+    it('two creates at once with the same short name: one succeeds, the other answers VALIDATION DUPLICATE, not 500', async () => {
+      const make = (no: string) =>
+        create({ hr_employee_no: no, short_name: 'Synthetic Race', role_code: 'officer' });
+      const results = await Promise.all([make('990011'), make('990012'), make('990013')]);
+      const statuses = results.map((r) => r.status).sort();
+      expect(statuses).toEqual([201, 400, 400]);
+      for (const r of results.filter((x) => x.status === 400)) {
+        expect(r.body.error.code).toBe('VALIDATION');
+        expect(r.body.error.fields).toEqual([
+          { path: 'short_name', code: 'DUPLICATE', message: 'Already in use.' },
+        ]);
+      }
+    });
+
     it('answers VALIDATION, not a server error, for a NUL character in short_name or reason', async () => {
       const r = await create({
         hr_employee_no: '990004',
