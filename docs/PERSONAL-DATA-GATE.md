@@ -1,8 +1,10 @@
-# Personal-data readiness gate: draft answers
+# Personal-data readiness gate: answers and sign-off
 
-**Status: DRAFT - NOT SIGNED - gate closed.**
+**Status: SIGNED by Leo 2026-12-26 - gate open for FS-34 to FS-39 on SYNTHETIC DATA ONLY. Real personal data is still refused until FS-40 and the follow-ups below are closed.**
 
-This file records draft written answers to [PLAN](PLAN.md) §13 items 1 to 8, and restates item 9. It was drafted in slice FS-33 (issue #214) from the project documents only. It is not legal advice, and it does not replace advice on the Philippine Data Privacy Act. The gate is NOT passed by this file. It stays closed until Leo has answered every "Leo must confirm" point and signed each section in a later, separate step; until then FS-34 to FS-39 stay blocked and no real personal data enters any environment (CLAUDE.md; [PLAN](PLAN.md) §13 item 6).
+History: drafted in slice FS-33 (issue #214, PR #215) as draft answers, not signed. Leo's written answers and signature were recorded in slice FS-33b (issue #216, [DECISIONS](DECISIONS.md) D097). The draft text below is kept; each section now adds "Leo's answer (2026-12-26)" after it.
+
+This file records draft written answers to [PLAN](PLAN.md) §13 items 1 to 8, and restates item 9. It was drafted in slice FS-33 (issue #214) from the project documents only. It is not legal advice, and it does not replace advice on the Philippine Data Privacy Act. Leo signed on 2026-12-26 (words: "Pirmado"), limited to what his answers cover: the gate opens FS-34 to FS-39 on synthetic data only. The "Leo must confirm" bullets that Leo's answers did not settle stay visible and are carried into the follow-ups list at the end. No real personal data enters any environment until FS-40 and those follow-ups are closed (CLAUDE.md; [PLAN](PLAN.md) §13 item 6).
 
 Reading guide: "Draft answer" holds only facts that a repository document states (the document and section are named). "Proposal" marks a suggestion that is not a decision. "Leo must confirm" lists facts only Leo, HR or company IT can give. Nothing here states a region, a vendor setting, a retention period or a person's name that the repository documents do not state.
 
@@ -14,6 +16,7 @@ Reading guide: "Draft answer" holds only facts that a repository document states
 - Person aliases (ENT-021): TEMP ID and HR number values, with validity dates.
 - Employees (ENT-022): HR employee number (text), location, position, employment type, agency name, status, date hired, regularization date, date separated.
 - Employee assignments (ENT-023): dated location and position history.
+- Position (added at Leo's answer, 2026-12-26): the employee's position (ENT-022) and the dated position history (ENT-023), as its own inventory line.
 - Users (ENT-024): HR number as sign-in handle, short name, email, role, password hash (argon2id), failed attempts, cooldown, last login time, EXECom flag. Sessions (ENT-030) and password resets (ENT-031) hold hashed tokens only.
 - History and recovery stores (DATA-MODEL §3): status and record history with old and new values (ENT-118, append-only, so it keeps values after a correction), and recycle bin snapshots of deleted rows (ENT-116, whole row as JSON).
 - Import rows (ENT-047): the raw values of every uploaded row, including the HR masterlist path (D022, D023), are kept with the batch as evidence.
@@ -22,14 +25,16 @@ Reading guide: "Draft answer" holds only facts that a repository document states
 - KPI and coaching records (ENT-101 to ENT-103): per-officer monthly targets, coaching survey results and team attendance (present, late, absent) by user.
 - Records about people in later modules: trainee enrollments and station results (ENT-041, ENT-042), assessments and grades (ENT-043), TL enrollments (ENT-060), uniform transactions (ENT-063), validations and certifications (ENT-071), attendance (ENT-046), CAPAR findings and photos (ENT-092, ENT-093), files (ENT-005), the audit log (ENT-117, with `hr_employee_no` and old and new values) and the email log (ENT-007, recipient user and template only).
 - Whose data: employees of the company, trainees and Team Leaders, and the Training and Development (TDD) staff who hold accounts ([PLAN](PLAN.md) §13 item 1; DATA-MODEL ENT-020 to ENT-024).
-- What exists today: on staging, with synthetic data only ([STAGING](STAGING.md) intro), the tables built so far: users, sessions and password resets, the audit log, status and record history, the email log, files, the recycle bin, approvals, delegations and the import tables (migrations in `db/migrations`). The person, employee, trainee and CAPAR tables are built by FS-34 to FS-39 and later modules; FS-34 to FS-39 are blocked by this gate ([PLAN](PLAN.md) §11.6).
+- What exists today: on staging, with synthetic data only ([STAGING](STAGING.md) intro), the tables built so far: users, sessions and password resets, the audit log, status and record history, the email log, files, the recycle bin, approvals, delegations and the import tables (migrations in `db/migrations`). The person, employee, trainee and CAPAR tables are built by FS-34 to FS-39 and later modules; FS-34 to FS-39 were blocked by this gate until Leo signed it on 2026-12-26 and are now unblocked for synthetic data only ([PLAN](PLAN.md) §11.6).
 
 **Leo must confirm.**
 - That this list is complete, and whether any field in it should not be collected at all (for example birth date, mobile number, agency name).
 - Whether any category of special or sensitive personal information (as the law defines it) will be stored, for example in CAPAR findings or photos, and who judges that.
 - The approximate number of people whose data will be held.
 
-**Sign-off.** Leo: pending. Date: pending.
+**Leo's answer (2026-12-26).** "Position idagdag": add Position (employee position and assignment history) as its own line in the inventory. Added: Position (ENT-022 position and the dated position history in ENT-023) is an inventory line of its own. The other "Leo must confirm" bullets above (completeness, sensitive categories, number of people) were not answered and stay open as a follow-up.
+
+**Sign-off.** Leo: signed 2026-12-26 (words: Pirmado).
 
 ## 2. Purpose and who may see each field (PLAN §13 item 2)
 
@@ -50,7 +55,13 @@ Reading guide: "Draft answer" holds only facts that a repository document states
 - The AMB-04 decision on who may add or edit a single person or employee.
 - The written purpose statement HR wants on file for each category in item 1.
 
-**Sign-off.** Leo: pending. Date: pending.
+**Leo's answer (2026-12-26).** First answer "Yes", corrected at 15:35 Manila to "Higher roles lang ang makakakita": the HR number, mobile number and birth date are visible to higher roles only, not to every role that can view a Person or Employee.
+
+**Assumption (Leo can change it in one word).** "Higher roles" = Supervisor, Manager, Senior Manager and Admin (S, M, Sr, A); Officers (O) do not see those three fields.
+
+This is a field-level rule that [PERMISSIONS](PERMISSIONS.md) does not have yet (it defines access by module and action only). It needs its own later slice (a PERMISSIONS change, possibly a new permission id, Risk: high, a soft STOP that needs Leo's OK then). Nothing in PERMISSIONS or any code changed in slice FS-33b. The AMB-04 decision and the written purpose statement stay open as follow-ups.
+
+**Sign-off.** Leo: signed 2026-12-26 (words: Pirmado).
 
 ## 3. Hosting, encryption, account ownership (PLAN §13 item 3)
 
@@ -70,7 +81,11 @@ Reading guide: "Draft answer" holds only facts that a repository document states
 - Whether a data processing agreement or equivalent is needed with each host.
 - Cloudflare: whether R2 or Pages is actually in use, and in what region.
 
-**Sign-off.** Leo: pending. Date: pending.
+**Leo's answer (2026-12-26).** "Magpatuloy parin sa personal gmail": the hosting accounts stay on Leo's personal Gmail.
+
+This is Leo's decision and a deviation from D082 (3), which says the owner is "moved to a company account before any employee data". D082 (3) is NOT met. Risk in one line: the account holder is a person, not the company. Revisit before FS-40 and before real data. The production region, host encryption at rest, the data processing agreements and the Cloudflare use were not answered and stay open as follow-ups.
+
+**Sign-off.** Leo: signed 2026-12-26 (words: Pirmado).
 
 ## 4. Retention and deletion (PLAN §13 item 4)
 
@@ -93,7 +108,13 @@ Reading guide: "Draft answer" holds only facts that a repository document states
 - Who may approve an erasure or correction request, and the answer time.
 - The CD-25 purge policy.
 
-**Sign-off.** Leo: pending. Date: pending.
+**Leo's answer (2026-12-26).** "Hindi mabubura ang record nya pero hindi na sya isasama sa list ng mga active": a record is never deleted; a person is deactivated and left out of the active lists.
+
+This matches [DATA-MODEL](DATA-MODEL.md) §13, so the conflict named in the draft is closed: §13 stays as written and there is no DATA-MODEL change. The anonymise and purge proposal above is **not adopted**; it stays in the draft text only as history.
+
+Open gap: no erasure path exists; retention periods per category are not set; ask the company data protection officer. The CD-25 purge stays deferred.
+
+**Sign-off.** Leo: signed 2026-12-26 (words: Pirmado).
 
 ## 5. Backups (PLAN §13 item 5)
 
@@ -111,7 +132,11 @@ Reading guide: "Draft answer" holds only facts that a repository document states
 - Whether uploaded files and photos need a backup (AO-05).
 - That the nightly schedule is created on the host before real data enters.
 
-**Sign-off.** Leo: pending. Date: pending.
+**Leo's answer (2026-12-26).** "System admin (ako)": the System Admin (Leo) runs restores.
+
+The production backup location, region and encryption stay open follow-ups before FS-40, together with who holds the credentials, the backup of uploaded files (AO-05) and the host schedule.
+
+**Sign-off.** Leo: signed 2026-12-26 (words: Pirmado).
 
 ## 6. No real data in development or staging (PLAN §13 item 6)
 
@@ -121,7 +146,11 @@ Reading guide: "Draft answer" holds only facts that a repository document states
 - That no real employee data is on staging or any development machine today, including in the FS-32 import test files (FS-32 imports master data, not people).
 - How a real HR masterlist will be moved to production without passing through any Claude session (G-09), and who runs it.
 
-**Sign-off.** Leo: pending. Date: pending.
+**Leo's answer (2026-12-26).** "Wala": Leo confirms there is no real employee data on staging or any development machine today.
+
+How a real HR masterlist reaches production without passing through any Claude session (G-09) stays open until FS-40.
+
+**Sign-off.** Leo: signed 2026-12-26 (words: Pirmado).
 
 ## 7. Breach response (PLAN §13 item 7)
 
@@ -135,7 +164,16 @@ Reading guide: "Draft answer" holds only facts that a repository document states
 - Whether the National Privacy Commission or affected people must be notified, and by whom (legal advice).
 - Whether the hosts must be told, and their contact path.
 
-**Sign-off.** Leo: pending. Date: pending.
+**Leo's answer (2026-12-26).** Leo accepts the proposal above, as follows:
+
+- Contain: Leo as System Admin ends sessions, deactivates the affected accounts and replaces the host settings values.
+- The decider is Leo's Training Assistant Supervisor or the HR head: name ______ (to be written by Leo).
+- HR and the company data protection officer or compliance contact (name ______, to be written by Leo) are told at once.
+- The company notifies the National Privacy Commission (NPC) and the affected people. The 72-hour notice rule of NPC Circular 16-03 is cited as "to be confirmed by the company DPO or legal; not legal advice".
+
+The names, the deputies and the host contact path are blank and stay open as follow-ups.
+
+**Sign-off.** Leo: signed 2026-12-26 (words: Pirmado).
 
 ## 8. Data protection officer or registration (PLAN §13 item 8)
 
@@ -146,7 +184,16 @@ Reading guide: "Draft answer" holds only facts that a repository document states
 - Whether Leo, HR or legal advice says a registration or notification applies to this system.
 - Who owns privacy notices and consent wording shown to employees.
 
-**Sign-off.** Leo: pending. Date: pending.
+**Leo's answer (2026-12-26).** Leo accepts the following:
+
+- the company, not Leo, holds the data protection officer (DPO) duty (NPC Circular 2022-04: registration where there are 250 or more employees, or sensitive data of 1,000 or more people; to be confirmed by the company DPO or legal; not legal advice);
+- Leo asks HR who the DPO is and whether the company is registered;
+- a name is recorded only if Leo chooses: ______ (blank);
+- the DPO reviews this gate before real data.
+
+The DPO name, the registration status and the owner of privacy notices stay open as follow-ups.
+
+**Sign-off.** Leo: signed 2026-12-26 (words: Pirmado).
 
 ## 9. G-08 and G-09 (PLAN §13 item 9)
 
@@ -157,8 +204,24 @@ Reading guide: "Draft answer" holds only facts that a repository document states
 
 **Re-confirm at sign-off.** Leo must confirm that both answers are still true on the day he signs.
 
-**Sign-off.** Leo: pending. Date: pending.
+**Leo's answer (2026-12-26).** "Confirmed": both answers (G-08 and G-09) are still true on 2026-12-26.
+
+**Sign-off.** Leo: signed 2026-12-26 (words: Pirmado).
 
 ## Overall
 
-Gate status: **closed**. This draft records answers and open points only. Leo's signature on items 1 to 9 is a separate later step that only Leo takes; until then no real personal data is accepted and FS-34 to FS-39 stay blocked ([PLAN](PLAN.md) §6, §13, §15 item 6; [DECISIONS](DECISIONS.md) D096).
+Gate status: SIGNED by Leo 2026-12-26 - gate open for FS-34 to FS-39 on SYNTHETIC DATA ONLY. Real personal data is still refused until FS-40 and the follow-ups below are closed. Leo's signature covers sections 1 to 9 as answered above and nothing more ([PLAN](PLAN.md) §6, §13, §15 item 6; [DECISIONS](DECISIONS.md) D096, D097).
+
+## Follow-ups before real data
+
+Real personal data stays refused until FS-40 and every item below is closed. Bullets from "Leo must confirm" that no answer settled stay in their sections and are open too.
+
+1. Field-level visibility slice (item 2): a PERMISSIONS change, possibly a new permission id, Risk: high; needs Leo's OK then. Confirm or change the "higher roles" = S, M, Sr, A assumption.
+2. Personal Gmail ownership (item 3): the deviation from D082 (3) is revisited before FS-40 and before real data.
+3. Host encryption at rest and region (item 3): production region, whether data residency in the Philippines is expected, host terms and data processing agreements.
+4. Production backup location, region, encryption and credentials (item 5); a written manual restore procedure (PLAN §15 item 13).
+5. Retention periods per category and an erasure path (item 4): ask the company DPO. CD-25 purge stays deferred.
+6. Breach response names: the decider and the contact, with deputies (item 7); the NPC 72-hour rule confirmed by the company DPO or legal.
+7. DPO name, registration status and the DPO review of this gate (item 8); privacy notice and consent wording owner.
+8. Erasure approver and answer time (item 4); free tiers and Cloudflare use (item 3); restore notices and AO-05 file backup (item 5); nightly schedule (item 5); host contact path (item 7).
+9. Still unanswered: completeness of the inventory, sensitive categories and number of people (item 1); AMB-04 and the written purpose statement (item 2); how a real HR masterlist reaches production (item 6).
