@@ -82,6 +82,7 @@ test('the real db/migrations: up from empty, a second up is a no-op, down return
       '0021_import_framework',
       '0022_import_master_kinds',
       '0023_persons',
+      '0024_employees',
     ]);
     assert.deepEqual(await userTables(url), [
       '_meta',
@@ -90,6 +91,8 @@ test('the real db/migrations: up from empty, a second up is a no-op, down return
       'brands',
       'delegations',
       'email_log',
+      'employee_assignments',
+      'employees',
       'error_log',
       'files',
       'holidays',
@@ -148,6 +151,7 @@ test('the real db/migrations: up from empty, a second up is a no-op, down return
         '0021',
         '0022',
         '0023',
+        '0024',
       ],
     );
 
@@ -175,15 +179,15 @@ test('0022 down is refused while a master kind batch exists, and changes nothing
       "insert into import_batches (id, kind, uploaded_by) values ('IMP-000001', 'brand', 'USR-0001')",
     );
     await assert.rejects(
-      runMigrations({ url, dir: REAL_DIR, command: 'down', steps: 2 }),
+      runMigrations({ url, dir: REAL_DIR, command: 'down', steps: 3 }),
       /import_batches_kind_values/,
     );
     const batches = await query(url, 'select id, kind from import_batches');
     assert.deepEqual(batches.rows, [{ id: 'IMP-000001', kind: 'brand' }]);
     const latest = await runMigrations({ url, dir: REAL_DIR, command: 'up' });
-    // FS-34: 0023 sits above 0022, so the two-step down first rolled 0023 back (it has its own transaction); up re-applies it.
-    assert.deepEqual(latest.ran, ['0023_persons']);
-    assert.equal(latest.applied.at(-1).version, '0023');
+    // FS-34, FS-35: 0023 and 0024 sit above 0022, so the three-step down first rolled them back (each has its own transaction); up re-applies them.
+    assert.deepEqual(latest.ran, ['0023_persons', '0024_employees']);
+    assert.equal(latest.applied.at(-1).version, '0024');
     await query(
       url,
       "insert into import_batches (id, kind, uploaded_by) values ('IMP-000002', 'station', 'USR-0001')",
