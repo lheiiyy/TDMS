@@ -21,6 +21,7 @@ export const SENSITIVE_ACTIONS: ReadonlySet<string> = new Set([
   'USER.ROLE_CHANGED', // Admin changes a role (users.update; PERM-110; FS-21)
   'USER.DEACTIVATED', // Admin deactivates a user (users.deactivate; PERM-115; WF-012; FS-21)
   'USER.REACTIVATED', // Admin reactivates a user (users.reactivate; PERM-110; FS-21)
+  'EMPLOYEE.REACTIVATED', // Admin reactivates an employee (employees.reactivate; PERM-114; FS-35)
   'PERSON.DEACTIVATED', // Admin deactivates a person (persons.deactivate; PERM-114; FS-34)
   'PERSON.REACTIVATED', // Admin reactivates a person (persons.reactivate; PERM-114; FS-34)
   'PERSON.MERGED', // Admin merges two persons after a confirm step (persons.merge; PERM-114; FS-34)

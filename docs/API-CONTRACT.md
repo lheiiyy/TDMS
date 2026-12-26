@@ -295,12 +295,13 @@ Conventions: **K** = kind (R/W/J/F). **Conc** = `rv` (row_version), `sup` (super
 | `persons.update` | W | PERM-110 (A) | rv | `PERSON.UPDATED`. FS-34: `PATCH /api/v1/persons/:id` |
 | `persons.deactivate` / `reactivate` | W | PERM-114 (A, reason) | rv | `PERSON.DEACTIVATED` / `PERSON.REACTIVATED`. FS-34 |
 | `persons.aliasAdd` / `aliasEndDate` | W | PERM-110 (A) | — | `PERSON.ALIAS_ADDED` / `PERSON.ALIAS_ENDED`. FS-34: `POST /api/v1/persons/:id/aliases` and `.../aliases/:aliasId/end-date`; no remove |
-| `employees.list` / `get` | R | all TDD; SH/AM scope (v2) | — | none |
-| `employees.create` | W | A (HR import) / single add ⛔ AMB-04 | — | `EMPLOYEE.CREATED` |
-| `employees.update` | W | ⛔ AMB-04; A(reason) | rv | `EMPLOYEE.UPDATED` (field history) |
+| `employees.list` / `get` | R | all TDD; SH/AM scope (v2) | — | none. FS-35: PERM-061 (M Sr A for now); `GET /api/v1/employees` (`include_inactive`, cursor) and `GET /api/v1/employees/:id` with its assignments |
+| `employees.create` | W | A (HR import) / single add ⛔ AMB-04 | — | `EMPLOYEE.CREATED`. FS-35: `POST /api/v1/employees` (PERM-110, Admin; the first assignment is created with it; the HR number is text) |
+| `employees.update` | W | ⛔ AMB-04; A(reason) | rv | `EMPLOYEE.UPDATED` (field history). FS-35: `PATCH /api/v1/employees/:id` (PERM-110); location and position change through an assignment |
 | `employees.requestDeactivation` | W | PERM-115 ⛔ | — | `EMPLOYEE.DEACTIVATION_REQUESTED` |
 | `employees.decideDeactivation` | W | Admin | rv | `EMPLOYEE.DEACTIVATED` / `.REJECTED`; opens queue items |
-| `employees.reactivate` | W | Admin | rv | `EMPLOYEE.REACTIVATED` |
+| `employees.reactivate` | W | Admin | rv | `EMPLOYEE.REACTIVATED`. FS-35: `POST /api/v1/employees/:id/reactivate` and `.../deactivate` (PERM-114, reason required; the deactivate route is the direct Admin path, the approval workflow is FS-36) |
+| `employees.assignmentAdd` / `assignmentEndDate` | W | PERM-110 (A) | — | `EMPLOYEE.ASSIGNMENT_ADDED` / `EMPLOYEE.ASSIGNMENT_ENDED`. FS-35: `POST /api/v1/employees/:id/assignments` and `.../assignments/:assignmentId/end-date`; no remove |
 | `employees.recordRegularization` | W | per packet (D057) | rv | `TRAINEE.REGULARIZATION_RECORDED` |
 
 ### 8.6 Visits, plans, calendar, Store Health

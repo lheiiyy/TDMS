@@ -41,3 +41,4 @@ export * as userAdminRules from './user-admin-rules.js';
 export * as capabilitiesRules from './capabilities-rules.js';
 export * as usersReadRules from './users-read-rules.js';
 export * as personRules from './person-rules.js';
+export * as employeeRules from './employee-rules.js';
