@@ -16,6 +16,7 @@ import {
 } from './delegations.repository.js';
 
 const ENTITY = 'delegation';
+const END_REASON = 'Ended: a user of the delegation was deactivated.';
 export const KEY_MAX_DAYS = rules.MAX_DAYS_KEY;
 
 /** The signed-in user (from the session only, never from the body). */
@@ -204,6 +205,35 @@ export class DelegationsService implements DelegatedRolesProvider {
     });
   }
 
+  /**
+   * Ends every pending, scheduled or active delegation of a deactivated user, as delegator or delegate (WF-007 row 7;
+   * DL-08; FS-36). Runs in the caller's transaction: a pending request is withdrawn, each delegation gets its history
+   * and audit row `DELEGATION.ENDED`. Returns how many ended. The reason is a fixed text: no person value.
+   */
+  async endAllForUserInTx(
+    tx: Transaction,
+    userId: string,
+    by: Pick<DelegationActor, 'userId' | 'hrEmployeeNo'>,
+  ): Promise<number> {
+    const today = this.clock.today();
+    let ended = 0;
+    for (const row of await this.repo.openForUser(tx, userId, today)) {
+      const state = rules.derivedState(this.facts(row), today);
+      if (state !== 'pending' && state !== 'scheduled' && state !== 'active') continue;
+      await this.endRow(
+        tx,
+        row,
+        state,
+        { rowVersion: row.row_version, reason: END_REASON },
+        by,
+        'DELEGATION.ENDED',
+        today,
+      );
+      ended += 1;
+    }
+    return ended;
+  }
+
   /** The caller's delegations: as delegator or delegate, the pending ones they may decide, all for an Admin. */
   async list(
     query: unknown,
@@ -248,7 +278,7 @@ export class DelegationsService implements DelegatedRolesProvider {
     row: DelegationRow,
     state: rules.DerivedState,
     input: { rowVersion: number; reason: string },
-    actor: DelegationActor,
+    actor: Pick<DelegationActor, 'userId' | 'hrEmployeeNo'>,
     action: 'DELEGATION.CANCELLED' | 'DELEGATION.ENDED',
     today: string,
   ): Promise<DelegationView> {
@@ -329,7 +359,7 @@ export class DelegationsService implements DelegatedRolesProvider {
     from: string | null,
     to: string,
     action: string,
-    by: DelegationActor,
+    by: Pick<DelegationActor, 'userId' | 'hrEmployeeNo'>,
     reason: string | null,
     old: Record<string, unknown> | null,
   ): Promise<void> {
