@@ -24,6 +24,7 @@ import { JobsModule } from './jobs/jobs.module.js';
 import { LookupsModule } from './lookups/lookups.module.js';
 import { MailModule } from './mail/mail.module.js';
 import { MasterDataModule } from './master-data/master-data.module.js';
+import { EmployeesModule } from './employees/employees.module.js';
 import { PersonsModule } from './persons/persons.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { WorkingDaysModule } from './working-days/working-days.module.js';
@@ -60,6 +61,8 @@ import { WorkingDaysModule } from './working-days/working-days.module.js';
     ImportsModule,
     // FS-34: persons and aliases (PERM-061, PERM-110, PERM-114; duplicate check D006).
     PersonsModule,
+    // FS-35: employees and assignments (PERM-061, PERM-110, PERM-114; Admin writes only, AMB-04 open).
+    EmployeesModule,
   ],
   controllers: [HealthController, ReadyController],
   providers: [

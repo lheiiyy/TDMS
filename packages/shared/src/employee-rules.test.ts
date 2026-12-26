@@ -45,7 +45,8 @@ test('create needs person, HR number, location and position; optional fields def
   assert.equal(r.value.employment_type, null);
   assert.equal(r.value.date_hired, null);
   for (const k of Object.keys(base)) {
-    const { [k as keyof typeof base]: _omit, ...rest } = base;
+    const rest: Record<string, string> = { ...base };
+    delete rest[k];
     assert.equal(checkEmployeeCreate(rest).ok, false, k);
   }
   assert.equal(checkEmployeeCreate({ ...base, person_id: 'PER-1' }).ok, false);
@@ -54,7 +55,8 @@ test('create needs person, HR number, location and position; optional fields def
 
 test('create keeps the date order: regularization and separation not before hire', () => {
   assert.equal(
-    checkEmployeeCreate({ ...base, date_hired: '2026-01-10', regularization_date: '2026-01-09' }).ok,
+    checkEmployeeCreate({ ...base, date_hired: '2026-01-10', regularization_date: '2026-01-09' })
+      .ok,
     false,
   );
   assert.equal(
@@ -62,7 +64,8 @@ test('create keeps the date order: regularization and separation not before hire
     false,
   );
   assert.ok(
-    checkEmployeeCreate({ ...base, date_hired: '2026-01-10', regularization_date: '2026-07-10' }).ok,
+    checkEmployeeCreate({ ...base, date_hired: '2026-01-10', regularization_date: '2026-07-10' })
+      .ok,
   );
 });
 
@@ -116,7 +119,10 @@ test('canEndDate: once, not before the start, not in the future', () => {
   assert.equal(canEndDate(open, '2026-01-01', '2026-12-20'), true);
   assert.equal(canEndDate(open, '2025-12-31', '2026-12-20'), false);
   assert.equal(canEndDate(open, '2026-12-21', '2026-12-20'), false);
-  assert.equal(canEndDate({ ...open, effective_to: '2026-02-01' }, '2026-03-01', '2026-12-20'), false);
+  assert.equal(
+    canEndDate({ ...open, effective_to: '2026-02-01' }, '2026-03-01', '2026-12-20'),
+    false,
+  );
 });
 
 test('assignment input checks', () => {
@@ -137,7 +143,11 @@ test('list query: defaults, include_inactive, page_size, cursor, unknown key', (
   const d = checkEmployeeListQuery({});
   assert.ok(d.ok);
   assert.deepEqual(d.value, { includeInactive: false, pageSize: 50, after: null });
-  const q = checkEmployeeListQuery({ include_inactive: 'true', page_size: '5', cursor: 'EMP-000003' });
+  const q = checkEmployeeListQuery({
+    include_inactive: 'true',
+    page_size: '5',
+    cursor: 'EMP-000003',
+  });
   assert.ok(q.ok);
   assert.deepEqual(q.value, { includeInactive: true, pageSize: 5, after: 'EMP-000003' });
   assert.equal(checkEmployeeListQuery({ include_inactive: 'yes' }).ok, false);

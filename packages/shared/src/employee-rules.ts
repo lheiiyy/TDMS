@@ -197,7 +197,8 @@ function datesInOrder(v: Record<string, unknown>, fields: FieldProblem[]): void 
   const hired = v.date_hired as string | null | undefined;
   const reg = v.regularization_date as string | null | undefined;
   const sep = v.date_separated as string | null | undefined;
-  if (hired && reg && reg < hired) fields.push(problem('regularization_date', 'RANGE', 'Out of range.'));
+  if (hired && reg && reg < hired)
+    fields.push(problem('regularization_date', 'RANGE', 'Out of range.'));
   if (hired && sep && sep < hired) fields.push(problem('date_separated', 'RANGE', 'Out of range.'));
 }
 
@@ -233,7 +234,8 @@ export function checkEmployeeUpdate(body: unknown): Checked<EmployeeUpdateInput>
   const fields: FieldProblem[] = [];
   const out: EmployeeUpdateInput = { rowVersion: v.row_version as number };
   if ('hr_employee_no' in v) {
-    if (v.hr_employee_no === null) fields.push(problem('hr_employee_no', 'FORMAT', 'Invalid format.'));
+    if (v.hr_employee_no === null)
+      fields.push(problem('hr_employee_no', 'FORMAT', 'Invalid format.'));
     else out.hr_employee_no = v.hr_employee_no as string;
   }
   for (const k of [
