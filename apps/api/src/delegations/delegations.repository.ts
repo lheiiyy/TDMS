@@ -133,6 +133,21 @@ export class DelegationsRepository {
     return r[0] ?? null;
   }
 
+  /**
+   * Every delegation of a user (as delegator or delegate) that is not cancelled and has not run out on `today`,
+   * locked for update (FS-36; DL-08). The service derives which of them are pending, scheduled or active.
+   */
+  async openForUser(tx: Transaction, userId: string, today: string): Promise<DelegationRow[]> {
+    assertTransaction(tx, 'DelegationsRepository.openForUser');
+    return tx.$queryRawUnsafe<DelegationRow[]>(
+      `select ${COLUMNS} from ${FROM}
+       where (d.from_user_id = $1 or d.to_user_id = $1) and d.status = 'requested' and d.end_date >= $2::date
+       order by d.id for update of d`,
+      userId,
+      today,
+    );
+  }
+
   /** Marks a delegation cancelled with `row_version` plus 1; the new version, or null when stale or already cancelled. */
   async cancel(
     tx: Transaction,

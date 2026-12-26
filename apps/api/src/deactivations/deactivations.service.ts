@@ -4,6 +4,8 @@ import { ApprovalsService } from '../approvals/approvals.service.js';
 import type { ApprovalRow } from '../approvals/approvals.repository.js';
 import { UnitOfWork } from '../database/unit-of-work.js';
 import { EmployeesService } from '../employees/employees.service.js';
+import type { Transaction } from '../database/transaction.js';
+import { DeactivationsRepository } from './deactivations.repository.js';
 
 /** The signed-in user (from the session only, never from the body; AR-02). */
 export interface DeactivationActor {
@@ -12,11 +14,10 @@ export interface DeactivationActor {
 }
 
 const KIND = 'EMPLOYEE_DEACTIVATION';
-/** The subject types this build accepts: the user path (WF-012) arrives with FS-36 PR 2. */
-const SUBJECTS: readonly rules.SubjectType[] = ['employee'];
+const BAD_SUBJECT = { path: 'subject_id', code: 'VALUE', message: 'Not an allowed value.' };
 
 /**
- * Deactivation requests (FS-36; WF-008). A request is an approval of kind EMPLOYEE_DEACTIVATION made through
+ * Deactivation requests (FS-36; WF-008 employees, WF-012 users). A request is an approval of kind EMPLOYEE_DEACTIVATION made through
  * `ApprovalsService`; the Admin decides on the existing approvals route (rule 9: never the requester). Nothing is
  * stored here: the status change happens in the approval hook, in the decision transaction.
  */
@@ -26,23 +27,20 @@ export class DeactivationsService {
     private readonly uow: UnitOfWork,
     private readonly approvals: ApprovalsService,
     private readonly employees: EmployeesService,
+    private readonly repo: DeactivationsRepository,
   ) {}
 
   /** `deactivations.request`: `{subject_type, subject_id, reason}`. Audit `APPROVAL.CREATED`. */
   async request(body: unknown, by: DeactivationActor): Promise<ApprovalRow> {
-    const checked = rules.checkRequest(body, SUBJECTS);
+    const checked = rules.checkRequest(body);
     if (!checked.ok) throw errors.validation(checked.fields);
     const req = checked.value;
     return this.uow.run(async (tx) => {
-      const employee = await this.employees.findForRequest(tx, req.subjectId);
-      if (!employee)
-        throw errors.validation([
-          { path: 'subject_id', code: 'VALUE', message: 'Not an allowed value.' },
-        ]);
+      const subject = await this.subjectOf(tx, req.subjectType, req.subjectId, by);
       // A pending duplicate is refused by the approvals core itself (CONFLICT, pending-unique index).
       const refusal = rules.eligibility({
-        isSelf: employee.hr_employee_no === by.hrEmployeeNo,
-        status: employee.status,
+        isSelf: subject.isSelf,
+        status: subject.status,
         hasPending: false,
       });
       if (refusal === 'SELF')
@@ -50,10 +48,7 @@ export class DeactivationsService {
           userAdminRules.RULE_ADMIN_LOCKOUT,
           'You cannot request your own deactivation.',
         );
-      if (refusal === 'NOT_ACTIVE')
-        throw errors.validation([
-          { path: 'subject_id', code: 'VALUE', message: 'Not an allowed value.' },
-        ]);
+      if (refusal === 'NOT_ACTIVE') throw errors.validation([BAD_SUBJECT]);
       return this.approvals.create(
         {
           kind: KIND,
@@ -79,5 +74,37 @@ export class DeactivationsService {
           : undefined;
       return this.approvals.withdraw(approvalId, reason, by);
     });
+  }
+
+  /**
+   * The subject's status and whether it is the requester's own record (the same HR number or the same person).
+   * An unknown subject is a VALIDATION error, the same as a not-allowed value.
+   */
+  private async subjectOf(
+    tx: Transaction,
+    type: rules.SubjectType,
+    id: string,
+    by: DeactivationActor,
+  ): Promise<{ status: string; isSelf: boolean }> {
+    const me = await this.repo.userFacts(tx, by.userId);
+    if (type === 'employee') {
+      const employee = await this.employees.findForRequest(tx, id);
+      if (!employee) throw errors.validation([BAD_SUBJECT]);
+      return {
+        status: employee.status,
+        isSelf:
+          employee.hr_employee_no === by.hrEmployeeNo ||
+          (!!me?.person_id && employee.person_id === me.person_id),
+      };
+    }
+    const user = await this.repo.userFacts(tx, id);
+    if (!user) throw errors.validation([BAD_SUBJECT]);
+    return {
+      status: user.status,
+      isSelf:
+        user.id === by.userId ||
+        user.hr_employee_no === by.hrEmployeeNo ||
+        (!!me?.person_id && user.person_id === me.person_id),
+    };
   }
 }

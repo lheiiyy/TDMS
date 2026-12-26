@@ -93,4 +93,4 @@ APPROVED by lheiiyy on 2026-12-26
 
 ## Status
 
-PR 1 of 2 built (T1 to T3 plus the status documents; T2 and T3 share one commit because the hook, service and controller form one module). PR 2 (T4 to T7) follows after the PR 1 merge.
+PR 1 of 2 merged (#225, 092e022). PR 2 of 2 built (T4 to T7: user path, linked user, sessions and delegations end, log safety, status documents); `npm ci`, lint, typecheck, `lint:layers`, `check:deps`, `npm ls --all`, `npm test` exit 0; `npm run test:db`: 1210 passed (77 suites).

@@ -199,7 +199,7 @@ Required data on the case: location, audit type (shared list), audit failed date
 
 ## WF-008 Employee deactivation (MOD-002) — ENT-022, 114, 115, 060, 072
 
-*Built (FS-36 PR 1 of 2, 2026-12-26):* the request, withdraw and Admin decision run through `POST /api/v1/deactivations`, `POST /api/v1/deactivations/:approvalId/withdraw` and `POST /api/v1/approvals/:id/decision` (kind `EMPLOYEE_DEACTIVATION`, subject type `employees`); on approval the employee is deactivated, the status history and audit rows are written and `enqueueForDeactivation` runs in the same transaction. The user path (WF-012) follows in PR 2.
+*Built (FS-36 PR 1 of 2, 2026-12-26):* the request, withdraw and Admin decision run through `POST /api/v1/deactivations`, `POST /api/v1/deactivations/:approvalId/withdraw` and `POST /api/v1/approvals/:id/decision` (kind `EMPLOYEE_DEACTIVATION`, subject type `employees`); on approval the employee is deactivated, the status history and audit rows are written and `enqueueForDeactivation` runs in the same transaction. The user path (WF-012) is built in PR 2; an approved employee deactivation also deactivates the linked active user (L6).
 
 **States:** Active → Deactivation requested → Deactivated (Active and Deactivated are system statuses). Reactivation: **TBD**.
 
@@ -209,7 +209,7 @@ Required data on the case: location, audit type (shared list), audit failed date
 | 2 | Requested → Active (rejected) | Admin (rejects the request) | reason | request rejected | requester | I |
 | 3 | Requested → **Deactivated** | **Admin** (E-03; approves the request) | reason | request approved; employee hidden from new entry; history, certifications and past records kept; **open items go to the supervisor queue (WF-013)**: their open TL enrollment, expiry tasks that reference their certifications, other open enrollments (D042) | supervisors (queue) | A |
 **Prohibited:** direct deactivation by a Supervisor · deleting a referenced employee (only deactivation; delete only if unreferenced, §7.9) · losing history · silently dropping open items.
-**Audit events:** EMPLOYEE.DEACTIVATION_REQUESTED, .DEACTIVATED, .REJECTED. Built (FS-36 PR 1): the request writes `APPROVAL.CREATED` (no `EMPLOYEE.DEACTIVATION_REQUESTED` row); the other events are written as named, plus `.WITHDRAWN`. See PLAN section 15 item 21(g).
+**Audit events:** EMPLOYEE.DEACTIVATION_REQUESTED, .DEACTIVATED, .REJECTED. Built (FS-36 PR 1): the request writes `APPROVAL.CREATED` (no `EMPLOYEE.DEACTIVATION_REQUESTED` row); `EMPLOYEE.DEACTIVATED`, `EMPLOYEE.DEACTIVATION_REJECTED` and `EMPLOYEE.DEACTIVATION_WITHDRAWN` are written. See PLAN section 15 item 21(g).
 **Historical records:** status_history; assignments and certifications preserved; "as of" reports still show the employee.
 **Open:** requester role; reactivation; whether a linked TDD user account is deactivated with the employee (not stated).
 
@@ -233,6 +233,8 @@ Required data on the case: location, audit type (shared list), audit failed date
 **Prohibited:** self-deactivation · deactivating the last Admin · deleting a referenced user · reassigning silently.
 **Audit events:** USER.DEACTIVATED, SESSION.ENDED_BY_ADMIN. **History:** status_history; created_by/updated_by links remain valid.
 **Open:** whether an approval request precedes it (E-03 names employees only); reactivation.
+
+*Built (FS-36 PR 2 of 2, 2026-12-26):* an Admin may request the deactivation of a user through `POST /api/v1/deactivations` (subject type `user`, stored as `users`, kind `EMPLOYEE_DEACTIVATION`; Leo's L3 A) and a different Admin decides on `POST /api/v1/approvals/:id/decision` (rule 9; the approver cannot decide their own record by user id, HR number or person). On approval one transaction sets the user to `deactivated`, writes the status history and `USER.DEACTIVATED`, ends every open session (`SESSION.ENDED_BY_ADMIN`), ends the user's delegations as delegator or delegate (`DELEGATION.ENDED`; a pending request is withdrawn; DL-08) and calls `enqueueForDeactivation`; the last active Admin and the last EXECom officer answer `BLOCKED_BY_RULE` and the whole decision rolls back. Reject and withdraw write `USER.DEACTIVATION_REJECTED` and `USER.DEACTIVATION_WITHDRAWN`. The direct route `PUT /api/v1/admin/users/:id/status` stays as the Admin emergency path (L5 B). Approving an employee deactivation (WF-008) also deactivates the linked active user the same way (L6).
 
 ## WF-013 Reassignment queue (supporting, D042) — ENT-115
 

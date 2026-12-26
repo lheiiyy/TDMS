@@ -35,6 +35,6 @@ import { UsersReadService } from './users-read.service.js';
     UsersReadService,
     { provide: ClosedMonthPort, useClass: NoMonthClosed },
   ],
-  exports: [AdminEditRegistry, ClosedMonthPort],
+  exports: [AdminEditRegistry, ClosedMonthPort, UsersAdminService],
 })
 export class AdminModule {}
