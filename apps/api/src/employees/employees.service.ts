@@ -123,6 +123,8 @@ export class EmployeesService {
   /** Creates the employee and its first assignment (from the hire date, or today) in one transaction. */
   async create(body: unknown, actor: Actor): Promise<EmployeeRow> {
     const input = check(employeeRules.checkEmployeeCreate(body));
+    if (input.date_hired !== null && input.date_hired > this.clock.today())
+      throw bad('date_hired', 'Cannot be in the future.');
     return this.uow.run(async (tx) => {
       await this.repo.lockKey(tx, `employee-hr:${input.hr_employee_no}`);
       await this.repo.lockKey(tx, `employee-person:${input.person_id}`);
@@ -169,6 +171,14 @@ export class EmployeesService {
         ([k, v]) => old[k as keyof EmployeeRow] !== (v as unknown),
       );
       if (!changed) return old;
+      const order = employeeRules.dateOrderProblems(
+        changes.date_hired !== undefined ? changes.date_hired : old.date_hired,
+        changes.regularization_date !== undefined
+          ? changes.regularization_date
+          : old.regularization_date,
+        changes.date_separated !== undefined ? changes.date_separated : old.date_separated,
+      );
+      if (order.length > 0) throw validate.toError({ ok: false, fields: order })!;
       if (
         changes.hr_employee_no !== undefined &&
         changes.hr_employee_no !== old.hr_employee_no &&
@@ -208,11 +218,24 @@ export class EmployeesService {
       const old = await this.lockedFor(tx, id, input.rowVersion);
       if (!employeeRules.canTransition(old.status, to)) return old;
       if (to === 'active') {
+        const person = await this.repo.personState(tx, old.person_id);
+        if (!person || !person.is_active || person.merged_into_id !== null)
+          throw bad('person_id', 'Person is not active.');
         const holder = await this.repo.activeHolderOfHrNumber(tx, old.hr_employee_no);
         if (holder !== null && holder !== id) throw errors.conflict({}, HR_TAKEN);
       }
       const saved = await this.repo.update(tx, id, input.rowVersion, { status: to }, actor.userId);
       const fields = await this.writeHistory(tx, old, saved, actor);
+      await this.history.writeStatus(tx, {
+        id: await this.ids.allocate('HIS', undefined, tx),
+        entity: ENTITY,
+        recordId: id,
+        fromStatus: old.status,
+        toStatus: saved.status,
+        effectiveDate: this.clock.today(),
+        remark: input.reason,
+        userId: actor.userId,
+      });
       await this.writeAudit(
         tx,
         to === 'active' ? EMPLOYEE_EVENTS.reactivated : EMPLOYEE_EVENTS.deactivated,
@@ -275,7 +298,7 @@ export class EmployeesService {
         tx,
         EMPLOYEE_EVENTS.assignmentAdded,
         saved.id,
-        { employee_id: employeeId },
+        { employee_id: employeeId, closed_assignment_id: open ? open.id : null },
         actor,
         null,
       );

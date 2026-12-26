@@ -421,6 +421,53 @@ describe('Employees HTTP API (integration, real PostgreSQL)', () => {
         `select field, new_value from record_history where entity = 'employees' and record_id = 'EMP-000003' and field = 'status' order by created_at, id`,
       );
       expect(hist.map((h) => h.new_value)).toEqual(['deactivated', 'active']);
+      const status = await rows<{ from_status: string; to_status: string; remark: string }>(
+        `select from_status, to_status, remark from status_history where entity = 'employees' and record_id = 'EMP-000003' order by created_at, id`,
+      );
+      expect(status).toEqual([
+        { from_status: 'active', to_status: 'deactivated', remark: 'Synthetic test' },
+        { from_status: 'deactivated', to_status: 'active', remark: 'Synthetic test' },
+      ]);
+    });
+
+    it('a future hire date is refused on create; a date before the stored hire date is refused on edit; an employee of a deactivated person is not reactivated', async () => {
+      const pid = await newPerson(40);
+      const future = await call('POST', '/api/v1/employees', {
+        role: 'admin',
+        body: {
+          person_id: pid,
+          hr_employee_no: 'TEST-0040',
+          location_id: 'LOC-0001',
+          position_id: 'POS-0001',
+          date_hired: '2027-06-01',
+        },
+      });
+      expect(future.status).toBe(400);
+      const made = await hire(41, 'TEST-0041');
+      expect(made.status).toBe(201);
+      const id = made.body.data.id as string;
+      const edit = await call('PATCH', `/api/v1/employees/${id}`, {
+        role: 'admin',
+        body: { row_version: made.body.data.row_version, date_separated: '2020-01-01' },
+      });
+      expect(edit.status).toBe(400);
+      const off = await call('POST', `/api/v1/employees/${id}/deactivate`, {
+        role: 'admin',
+        body: { row_version: made.body.data.row_version, reason: 'Synthetic test' },
+      });
+      expect(off.status).toBe(200);
+      const p = await call('GET', `/api/v1/persons/${made.body.data.person_id}`, {
+        role: 'admin',
+      });
+      await call('POST', `/api/v1/persons/${made.body.data.person_id}/deactivate`, {
+        role: 'admin',
+        body: { row_version: p.body.data.row_version, reason: 'Synthetic test' },
+      });
+      const on = await call('POST', `/api/v1/employees/${id}/reactivate`, {
+        role: 'admin',
+        body: { row_version: off.body.data.row_version, reason: 'Synthetic test' },
+      });
+      expect(on.status).toBe(400);
     });
 
     it('there is no delete route', async () => {
@@ -472,7 +519,13 @@ describe('Employees HTTP API (integration, real PostgreSQL)', () => {
         `select entity, new_value from audit_log where action = 'EMPLOYEE.ASSIGNMENT_ADDED'`,
       );
       expect(audit).toEqual([
-        { entity: 'employee_assignments', new_value: { employee_id: 'EMP-000002' } },
+        {
+          entity: 'employee_assignments',
+          new_value: {
+            employee_id: 'EMP-000002',
+            closed_assignment_id: expect.stringMatching(/^ASG-[0-9]{6}$/),
+          },
+        },
       ]);
     });
 
@@ -491,7 +544,7 @@ describe('Employees HTTP API (integration, real PostgreSQL)', () => {
       ).toBe(400);
       expect((await post({ ...ok, effective_from: '2026-07-01' }, 'EMP-999999')).status).toBe(404);
       const count0 = await count('employee_assignments');
-      expect(count0).toBe(5);
+      expect(count0).toBe(6);
     });
 
     it('end-date works once, not before the start, not in the future', async () => {

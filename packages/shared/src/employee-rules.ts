@@ -18,9 +18,9 @@ export const EMPLOYEE_STATUSES = ['active', 'deactivated'] as const;
 export type EmployeeStatus = (typeof EMPLOYEE_STATUSES)[number];
 
 /** Not blank and no control characters (one line of text). */
-const LINE = /^(?=.*\S)[^\u0000-\u001f\u007f]+$/;
+const LINE = /^(?=.*\S)[^\u0000-\u001f\u007f-\u009f]+$/;
 /** The HR number is text (plan L2): no white space and no control characters, any other character, compared exactly. */
-const HR_NUMBER = /^[^\s\u0000-\u001f\u007f]+$/;
+const HR_NUMBER = /^[^\s\u0000-\u001f\u007f-\u009f]+$/;
 const ROW_VERSION = { type: 'int', required: true, min: 1 };
 const REASON = { type: 'text', min: 1, max: REASON_MAX, pattern: LINE };
 const HR = { type: 'text', min: 1, max: HR_NUMBER_MAX, pattern: HR_NUMBER };
@@ -194,12 +194,26 @@ function trimmed(body: unknown): unknown {
 const orNull = <T>(v: T | null | undefined): T | null => v ?? null;
 
 function datesInOrder(v: Record<string, unknown>, fields: FieldProblem[]): void {
-  const hired = v.date_hired as string | null | undefined;
-  const reg = v.regularization_date as string | null | undefined;
-  const sep = v.date_separated as string | null | undefined;
+  fields.push(
+    ...dateOrderProblems(
+      v.date_hired as string | null | undefined,
+      v.regularization_date as string | null | undefined,
+      v.date_separated as string | null | undefined,
+    ),
+  );
+}
+
+/** Field problems when the regularization or separation date is before the hire date (a null or missing date is skipped). */
+export function dateOrderProblems(
+  hired: string | null | undefined,
+  reg: string | null | undefined,
+  sep: string | null | undefined,
+): FieldProblem[] {
+  const out: FieldProblem[] = [];
   if (hired && reg && reg < hired)
-    fields.push(problem('regularization_date', 'RANGE', 'Out of range.'));
-  if (hired && sep && sep < hired) fields.push(problem('date_separated', 'RANGE', 'Out of range.'));
+    out.push(problem('regularization_date', 'RANGE', 'Out of range.'));
+  if (hired && sep && sep < hired) out.push(problem('date_separated', 'RANGE', 'Out of range.'));
+  return out;
 }
 
 export function checkEmployeeCreate(body: unknown): Checked<EmployeeCreateInput> {

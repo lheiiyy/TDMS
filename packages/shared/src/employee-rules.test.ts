@@ -32,7 +32,20 @@ test('HR number is text: "9E-26", "TEST-0001" and a 12-digit value are accepted 
 });
 
 test('HR number refuses blank, white space, control characters, over 20 characters and non-text', () => {
-  for (const v of ['', ' ', ' A1', 'A1 ', 'A 1', 'A\t1', 'A\u00001', 'A'.repeat(21), 12, null]) {
+  for (const v of [
+    '',
+    ' ',
+    ' A1',
+    'A1 ',
+    'A 1',
+    'A\t1',
+    'A\u00001',
+    'A\u00851',
+    'A\u009f1',
+    'A'.repeat(21),
+    12,
+    null,
+  ]) {
     assert.equal(isHrNumber(v), false, String(v));
     assert.equal(checkEmployeeCreate({ ...base, hr_employee_no: v }).ok, false, String(v));
   }
