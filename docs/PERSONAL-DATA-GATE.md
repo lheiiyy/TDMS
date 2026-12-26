@@ -15,9 +15,14 @@ Reading guide: "Draft answer" holds only facts that a repository document states
 - Employees (ENT-022): HR employee number (text), location, position, employment type, agency name, status, date hired, regularization date, date separated.
 - Employee assignments (ENT-023): dated location and position history.
 - Users (ENT-024): HR number as sign-in handle, short name, email, role, password hash (argon2id), failed attempts, cooldown, last login time, EXECom flag. Sessions (ENT-030) and password resets (ENT-031) hold hashed tokens only.
+- History and recovery stores (DATA-MODEL §3): status and record history with old and new values (ENT-118, append-only, so it keeps values after a correction), and recycle bin snapshots of deleted rows (ENT-116, whole row as JSON).
+- Import rows (ENT-047): the raw values of every uploaded row, including the HR masterlist path (D022, D023), are kept with the batch as evidence.
+- Station certifications (ENT-070): person, employee, station, dates and the officer who recorded them.
+- CAPAR corrective actions (ENT-094): "person responsible" is a user or a named person; D082 (4) limits the pilot to position only, with no employee or trainee personal information.
+- KPI and coaching records (ENT-101 to ENT-103): per-officer monthly targets, coaching survey results and team attendance (present, late, absent) by user.
 - Records about people in later modules: trainee enrollments and station results (ENT-041, ENT-042), assessments and grades (ENT-043), TL enrollments (ENT-060), uniform transactions (ENT-063), validations and certifications (ENT-071), attendance (ENT-046), CAPAR findings and photos (ENT-092, ENT-093), files (ENT-005), the audit log (ENT-117, with `hr_employee_no` and old and new values) and the email log (ENT-007, recipient user and template only).
 - Whose data: employees of the company, trainees and Team Leaders, and the Training and Development (TDD) staff who hold accounts ([PLAN](PLAN.md) §13 item 1; DATA-MODEL ENT-020 to ENT-024).
-- What exists today: users and sessions on staging with synthetic data only ([STAGING](STAGING.md) intro). The person, employee, trainee and CAPAR tables are built by FS-34 to FS-39 and later modules; FS-34 to FS-39 are blocked by this gate ([PLAN](PLAN.md) §11.6).
+- What exists today: on staging, with synthetic data only ([STAGING](STAGING.md) intro), the tables built so far: users, sessions and password resets, the audit log, status and record history, the email log, files, the recycle bin, approvals, delegations and the import tables (migrations in `db/migrations`). The person, employee, trainee and CAPAR tables are built by FS-34 to FS-39 and later modules; FS-34 to FS-39 are blocked by this gate ([PLAN](PLAN.md) §11.6).
 
 **Leo must confirm.**
 - That this list is complete, and whether any field in it should not be collected at all (for example birth date, mobile number, agency name).
@@ -72,15 +77,17 @@ Reading guide: "Draft answer" holds only facts that a repository document states
 **Draft answer.** What the documents say today:
 
 - "Delete" never physically deletes business data: it moves the record to the Recycle bin, Admin only, with a reason and an audit row; referenced records are deactivated instead (D021; [CONFIGURATION](CONFIGURATION.md) FX-025; [PERMISSIONS](PERMISSIONS.md) §8).
-- Persons and employees are deactivated, and a hard delete is allowed only when nothing references the record (DATA-MODEL ENT-020, ENT-022). Aliases are end-dated and never removed (ENT-021). Appended history (assessments, assignments, audit) is never edited or removed; a correction is a new row (DATA-MODEL, ENT-043 and the "A" and "X" history codes).
+- Persons and employees are deactivated, and a hard delete is allowed only when nothing references the record (DATA-MODEL ENT-020, ENT-022). Aliases are end-dated and never removed (ENT-021). Appended history (assessments, assignments, audit) is never edited or removed; a correction is a new row (DATA-MODEL, ENT-043 and the "A" history code; "X" is the never-deleted or deactivated code, DATA-MODEL §1.2).
 - The audit log is immutable, with a yearly archive past about 50,000 rows (DATA-MODEL ENT-117; PERMISSIONS §8 "Audit log").
 - Purge of the Recycle bin is not built; the purge policy CD-25 is deferred (CONFIGURATION CD-25, 2026-12-18; PLAN §15 item 9).
 - Database backups keep the newest 14 (CFG-093; G-02; CONFIGURATION CD-22).
-- Sessions, used reset tokens and old exports are purged daily by a housekeeping job (ARCHITECTURE §10.2, J-09).
+- A daily purge of expired sessions, used reset tokens and old exports is designed as job J-09 (ARCHITECTURE §10.2). It is not built: the purge is deferred (DATA-MODEL ENT-030; migrations 0007 and 0016).
+- [DATA-MODEL](DATA-MODEL.md) §13 (Data ownership matrix) already says: Person is "Kept; never deleted" (line for Person), and the audit log, status and record history and the recycle bin are "Kept forever" and edited by nobody. Import rows are kept as evidence (ENT-047).
 
-**Proposal (not a decision).** Keep employee and training records while the person is employed and for a period after separation chosen by HR; at the end of that period, anonymise the person's name, mobile number and birth date in place instead of deleting the row, so that append-only history, audit rows and counts stay consistent; define this as one written rule for the Recycle bin purge (CD-25). Apply a shorter period to uploaded photos and files than to the training record. A request from a person to correct or erase data goes to the Admin, with a reason, and is answered by deactivate, correct (new row) or anonymise.
+**Proposal (not a decision; it conflicts with DATA-MODEL §13).** The proposal below goes against §13, which says Person is never deleted and the audit log, history and recycle bin are kept forever. It would need a change to DATA-MODEL §13 and ENT-116, which only Leo can approve in its own slice. Keep employee and training records while the person is employed and for a period after separation chosen by HR; at the end of that period, anonymise the person's name, mobile number and birth date in place instead of deleting the row, so that append-only history, audit rows and counts stay consistent; define this as one written rule for the Recycle bin purge (CD-25). Apply a shorter period to uploaded photos and files than to the training record. A request from a person to correct or erase data goes to the Admin, with a reason, and is answered by deactivate, correct (new row) or anonymise.
 
 **Leo must confirm.**
+- Whether to keep DATA-MODEL §13 as written (never delete a Person; keep audit, history and recycle bin forever, which leaves no way to erase a person's data) or to change it so that anonymisation in place and a Recycle bin purge are allowed.
 - The retention period for each category in item 1 (no number is proposed here).
 - Whether anonymisation in place is acceptable where the audit log holds `hr_employee_no` and old and new values.
 - Who may approve an erasure or correction request, and the answer time.
@@ -118,7 +125,7 @@ Reading guide: "Draft answer" holds only facts that a repository document states
 
 ## 7. Breach response (PLAN §13 item 7)
 
-**Draft answer.** The repository documents contain no breach procedure. Facts that bear on it: the audit log records sensitive actions (PERMISSIONS §7, AR-11); sessions can be ended and users deactivated by an Admin (DATA-MODEL ENT-024); production credentials are held only in the host settings (D095, G-09 point 2).
+**Draft answer.** The repository documents contain no breach procedure. Facts that bear on it: the audit log records sensitive actions (PERMISSIONS §7, AR-11); sessions can be ended and users deactivated by an Admin (DATA-MODEL ENT-024); D095 (G-09 point 2) says the production `DATABASE_URL` is held only in the host settings; no production exists yet (STAGING, Known risks).
 
 **Proposal (not a decision).** A suspected breach is reported at once to: ______ (name, to be filled by Leo). The decider is: ______ (name). Steps: (1) contain: end sessions, reset or deactivate affected accounts, rotate the host settings values; (2) decide within ____ hours whether personal data was exposed (to be set); (3) tell the company's data protection contact, HR and affected people within the time that legal advice sets; (4) record the event, its cause and the fix in DECISIONS or the issue register; (5) restore from backup only on the Admin's written instruction. Names, hours and the legal notice duty are blanks on purpose.
 
