@@ -91,4 +91,9 @@ Files in scope: db/migrations/, apps/api/src/employees/, apps/api/src/persons/, 
 
 Owner checklist: reply `APPROVED` to take every recommended option (L1 A, L2 A, L3 A, L4 A, L5 A, L6 A).
 
-AWAITING APPROVAL
+APPROVED by lheiiyy on 2026-12-26 (issue #221, every recommended pick: L1 A, L2 A, L3 A, L4 A, L5 A, L6 A).
+
+## Status
+
+- PR 1 of 2 (T1 to T4): built. T3 and T4 share one commit because the employee service, repository and controller carry both. Tests: `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:db` (76 suites, 1179 tests), `npm run check:deps`, `npm run lint:layers`, `npm ls --all` all exit 0 locally.
+- PR 2 of 2 (T5 to T7): not started; branches from `main` after the PR 1 merge.

@@ -111,12 +111,13 @@ Resolved 2026-10-17 (D072): §7.10 "one row per changed field" applies to histor
 ### ENT-022 employees — `EMP-` — MUT
 
 - **Purpose:** the person's employment record; the unit the TDD maintains after the HR import (D025).
-- **Fields:** person_id, hr_employee_no (text, digits only, no fixed length), location_id (current), position_id, employment_type/company_type, agency_name, status, date_hired, regularization_date, date_separated†, legacy_ref†.
+- **Fields:** person_id, hr_employee_no (text, 1 to 20 characters, no white space, compared exactly; not digits only so that "9E-26" round-trips, FS-35 L2), location_id (current), position_id, employment_type/company_type, agency_name, status, date_hired, regularization_date, date_separated†, legacy_ref†.
 - **PK / FK:** PK employee_id; FK person_id (unique), location_id, position_id.
 - **Relationships:** n—1 person · 1—n employee_assignments · 1—n station_certifications · 1—n tl_enrollments (via person).
 - **Status:** configurable list; **Active** and **Deactivated** are system statuses (Audit §E, D042).
 - **History:** S + F (transfers and status "as of date", D007).
 - **Source/owner:** **EmployeeService is the only writer**; callers: HR one-time import (D025), TDD add/edit, trainee Passed (D038). Trainee code never inserts employees directly.
+- **Schema note (FS-35, migration `0024`):** PK column `id` (`EMP-nnnnnn`); `person_id` unique (one employee per person); `status` is `active` or `deactivated`; one partial unique index on `hr_employee_no` among active employees, plus an index on `location_id`; `location_id` and `position_id` are required and change through an assignment. The sign-in handle `users.hr_employee_no` stays digits only.
 - **Deactivation:** status → Deactivated; open plans, tasks, enrollments, cases go to the reassignment queue (D042). History and certifications kept.
 - **Delete:** D only; B only before any reference. **Version:** optimistic.
 
@@ -124,7 +125,7 @@ Resolved 2026-10-17 (D072): §7.10 "one row per changed field" applies to histor
 
 - **Purpose:** dated location/position history of an employee.
 - **Fields:** employee_id, location_id, position_id, effective_from, effective_to, reason.
-- **PK / FK:** PK id; FK employee_id, location_id, position_id. **Status:** none. **History:** S (this is the history). **Owner:** EmployeeService. **Deact/Delete:** X. **Version:** none.
+- **PK / FK:** PK id; FK employee_id, location_id, position_id. **Status:** none. **History:** S (this is the history). **Owner:** EmployeeService. **Deact/Delete:** X. **Version:** none. FS-35 (migration `0024`): `id` is `ASG-nnnnnn`; adding an assignment closes the open one the day before and sets the employee's current location and position; an index on `(employee_id, effective_from)`.
 
 ### ENT-024 users — `USR-` — MUT
 
