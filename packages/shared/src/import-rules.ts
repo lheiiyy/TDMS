@@ -252,6 +252,13 @@ export type DecideVerdict =
   { allowed: true } | { allowed: false; ruleId: string | null; message: string };
 
 /**
+ * FS-37: a `tdd_team` batch belongs to an Admin from start to commit. PERM-044 is Y for every role, and the dry run of
+ * this kind says whether a person, an HR number or a short name already exists, so any other role is refused.
+ */
+export const mayUseKind = (kind: ImportKind, roleCode: string): boolean =>
+  kind !== 'tdd_team' || roleCode === 'admin';
+
+/**
  * L2 (A): verify, commit and reject (PERM-045 intent). A trainee batch needs a FLAG-001 holder who is not the
  * submitter (D037; AMB-12 as decided: no self-verification). Any other kind is decided by an Admin after review.
  */

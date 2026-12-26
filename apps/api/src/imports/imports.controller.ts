@@ -22,7 +22,8 @@ import { ImportsService } from './imports.service.js';
  * API-CONTRACT section 8.8 `import.*` (FS-31, plan L2 and L5, option A; no new PERM id). Every route is gated by
  * PERM-044 (the matrix cell for Admin is now Y). PERM-045 (FLAG-001 only) is a qualifier the matrix cannot hold, so the
  * service applies it to verify, commit and reject: a trainee import needs a FLAG-001 holder who is not the submitter,
- * any other kind needs an Admin. The actor comes from the session only; the routes are organisation-wide (scope `all`).
+ * any other kind needs an Admin. The service also refuses the whole `tdd_team` kind to anyone but an Admin (FS-37).
+ * The actor comes from the session only; the routes are organisation-wide (scope `all`).
  */
 @Controller('api/v1/imports')
 export class ImportsController {

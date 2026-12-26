@@ -23,6 +23,7 @@ export interface TemporaryPassword {
 }
 export type CommitResult = BatchDetail & { temporary_passwords?: TemporaryPassword[] };
 const SEE_ALL = 'Only the uploader, an Admin or a FLAG-001 holder can open this import.';
+const ADMIN_KIND = 'Only an Admin can run a TDD team import.';
 
 export interface BatchView {
   id: string;
@@ -175,7 +176,15 @@ export class ImportsService {
     );
   }
 
-  /** Loads (and locks) a batch the caller may see; anyone else gets NOT_FOUND (no hint that it exists). */
+  /** FS-37: a `tdd_team` import is for an Admin only (FORBIDDEN), because its dry run reveals who already exists. */
+  private assertKindAllowed(kind: rules.ImportKind, who: rules.Decider): void {
+    if (!rules.mayUseKind(kind, who.roleCode)) throw errors.forbidden(ADMIN_KIND);
+  }
+
+  /**
+   * Loads (and locks) a batch the caller may see; anyone else gets NOT_FOUND (no hint that it exists). An uploader who
+   * is no longer an Admin is refused on an Admin-only kind, so every action and read of one batch is covered here.
+   */
   private async load(
     tx: Transaction,
     id: string,
@@ -185,6 +194,7 @@ export class ImportsService {
     if (!rules.IMPORT_ID_PATTERN.test(id)) throw errors.notFound();
     const b = await this.repo.getBatch(tx, id, lock);
     if (!b || !this.canSee(b, who)) throw errors.notFound();
+    this.assertKindAllowed(b.kind, who);
     return b;
   }
 
@@ -295,13 +305,13 @@ export class ImportsService {
 
   // ------------------------------------------------------------------------------------------- actions
 
-  /** `import.start`: creates an empty batch for a kind that has an importer. Audit `IMPORT.STARTED`. */
+  /** `import.start`: creates an empty batch for a kind that has an importer and the caller may use. Audit `IMPORT.STARTED`. */
   async start(body: unknown, actor: ImportActor): Promise<BatchDetail> {
     const checked = rules.checkStartBody(body);
     if (!checked.ok) throw errors.validation(checked.fields);
     this.importerFor(checked.value.kind);
     return this.uow.run(async (tx) => {
-      await this.decider(tx, actor);
+      this.assertKindAllowed(checked.value.kind, await this.decider(tx, actor));
       const id = await this.ids.allocate('IMP', undefined, tx);
       await this.repo.insertBatch(tx, { id, kind: checked.value.kind, userId: actor.userId });
       const b = (await this.repo.getBatch(tx, id, true))!;

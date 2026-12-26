@@ -278,6 +278,88 @@ describe('TDD team importer (integration, real PostgreSQL; FS-37)', () => {
     };
   }
 
+  /** Everything the process writes to stdout and stderr (the logger's sinks) while `run` runs. */
+  async function captured<T>(run: () => Promise<T>): Promise<{ result: T; text: string }> {
+    const out: string[] = [];
+    const keep = (c: unknown): boolean => {
+      out.push(String(c));
+      return true;
+    };
+    const spies = [
+      jest.spyOn(process.stdout, 'write').mockImplementation(keep),
+      jest.spyOn(process.stderr, 'write').mockImplementation(keep),
+    ];
+    try {
+      return { result: await run(), text: out.join('') };
+    } finally {
+      for (const s of spies) s.mockRestore();
+    }
+  }
+  /** The captured logs hold something, and none of the names, mobiles, HR numbers or short names of the CSV rows. */
+  function expectNoRowValues(text: string, csv: string): void {
+    expect(text.trim()).not.toBe('');
+    const [head, ...rows] = csv.split('\n').map((l) => l.split(','));
+    let checked = 0;
+    for (const row of rows)
+      for (const col of ['last_name', 'mobile', 'hr_employee_no', 'short_name']) {
+        const value = row[head!.indexOf(col)]!;
+        if (value === '') continue;
+        expect(text).not.toContain(value);
+        checked += 1;
+      }
+    expect(checked).toBeGreaterThanOrEqual(rows.length * 3);
+  }
+
+  describe('only a System Admin runs this kind (PERM-044 is open to every role)', () => {
+    const NOT_ADMIN: readonly Who[] = ['officer', 'supervisor', 'flag'];
+
+    it('refuses start with 403 for any other role and writes no batch; an Admin may start', async () => {
+      const before = await count('import_batches');
+      for (const who of NOT_ADMIN) {
+        const r = await call('POST', '/api/v1/imports', { kind: 'tdd_team' }, who);
+        expect(r.status).toBe(403);
+        expect(r.body.error.code).toBe('FORBIDDEN');
+      }
+      expect(await count('import_batches')).toBe(before);
+      // The other kinds keep the PERM-044 rule.
+      expect((await call('POST', '/api/v1/imports', { kind: 'store' }, 'officer')).status).toBe(
+        201,
+      );
+      expect((await call('POST', '/api/v1/imports', { kind: 'tdd_team' })).status).toBe(201);
+    });
+
+    it('refuses every call on a batch to an uploader who is not an Admin, from dry run to commit', async () => {
+      const { id } = await started(csvOf(line(91)), 'tdd_team');
+      const [row] = await q<{ id: string }>(
+        `select id from import_rows where import_id = '${id}' limit 1`,
+      );
+      // An Admin who lost the role after the upload is the only way another role owns such a batch.
+      await db.prisma
+        .$executeRaw`update import_batches set uploaded_by = ${users.officer.id} where id = ${id}`;
+      const path = `/api/v1/imports/${id}`;
+      const calls: [string, string, unknown?][] = [
+        ['POST', `${path}/upload`, { file_name: 'synthetic.csv', csv: csvOf(line(91)) }],
+        ['POST', `${path}/validate`],
+        ['PATCH', `${path}/rows/${row!.id}`, { row_version: 1, decision: 'accept' }],
+        ['POST', `${path}/submit`, { row_version: 1 }],
+        ['POST', `${path}/verify`, { row_version: 1 }],
+        ['POST', `${path}/reject`, { row_version: 1, reason: 'synthetic' }],
+        ['POST', `${path}/commit`, { row_version: 1 }],
+        ['GET', path],
+        ['GET', `${path}/rows`],
+      ];
+      for (const [method, p, body] of calls) {
+        const r = await call(method, p, body, 'officer');
+        expect([method, p, r.status, r.body.error?.code]).toEqual([method, p, 403, 'FORBIDDEN']);
+      }
+      // A batch of someone else stays hidden.
+      expect((await call('POST', `${path}/validate`, undefined, 'supervisor')).status).toBe(404);
+      expect((await rowsOf(id))[0]!.row_status).toBe('pending');
+      // The same dry run passes for an Admin.
+      expect((await call('POST', `${path}/validate`)).status).toBe(200);
+    });
+  });
+
   describe('dry run and review report (item 1)', () => {
     it('accepts clean rows and reports each rejected row by column and code, never a value', async () => {
       const csv = csvOf(
@@ -289,7 +371,9 @@ describe('TDD team importer (integration, real PostgreSQL; FS-37)', () => {
         line(6, { user_role: 'officer', short_name: 'Test Officer 6' }),
         line(7, { hr_employee_no: '900000007', user_role: 'trainee', short_name: 'Test T 7' }),
       );
-      const { id, detail: d } = await dry(csv);
+      const { result, text } = await captured(() => dry(csv));
+      const { id, detail: d } = result;
+      expectNoRowValues(text, csv);
       expect(d.report.counts.valid).toBe(1);
       expect(d.report.counts.invalid).toBe(6);
       const rows = await rowsOf(id);
@@ -327,15 +411,13 @@ describe('TDD team importer (integration, real PostgreSQL; FS-37)', () => {
       );
     let first: Awaited<ReturnType<typeof commitRaw>>;
     let passwords: { legacy_ref: string; user_id: string; temporary_password: string }[];
-    const logged: string[] = [];
+    let logged = '';
 
     it('creates every record, keeps HR numbers as text and returns passwords once with no-store', async () => {
-      const spy = jest.spyOn(process.stdout, 'write').mockImplementation((c: unknown) => {
-        logged.push(String(c));
-        return true;
-      });
-      first = await commitRaw(csv());
-      spy.mockRestore();
+      const run = await captured(() => commitRaw(csv()));
+      first = run.result;
+      logged = run.text;
+      expectNoRowValues(logged, csv());
       expect(first.status).toBe(200);
       expect(first.cache).toBe('no-store');
       expect(first.body.data.status).toBe('recorded');
@@ -410,7 +492,7 @@ describe('TDD team importer (integration, real PostgreSQL; FS-37)', () => {
         );
         expect(own[0]!.password_hash).not.toContain(pw);
         expect(own[0]!.password_hash.startsWith('$argon2id$')).toBe(true);
-        expect(logged.join('')).not.toContain(pw);
+        expect(logged).not.toContain(pw);
         const re = await detail(first.id);
         expect(JSON.stringify(re)).not.toContain(pw);
         expect(JSON.stringify(await rowsOf(first.id))).not.toContain(pw);
@@ -483,13 +565,16 @@ describe('TDD team importer (integration, real PostgreSQL; FS-37)', () => {
         insert into users (id, hr_employee_no, short_name, role_code, password_hash)
         values ('USR-0900', '980000', 'Test Officer 43', 'officer', 'x')`;
       tick();
-      const r = await call(
-        'POST',
-        `/api/v1/imports/${id}/commit`,
-        { row_version: v.body.data.row_version },
-        'admin2',
+      const { result: r, text } = await captured(() =>
+        call(
+          'POST',
+          `/api/v1/imports/${id}/commit`,
+          { row_version: v.body.data.row_version },
+          'admin2',
+        ),
       );
       expect(r.status).toBe(400);
+      expectNoRowValues(text, csv);
       expect(await count('persons')).toBe(before.persons);
       expect(await count('employees')).toBe(before.employees);
       expect(await count('users')).toBe(before.users + 1);
