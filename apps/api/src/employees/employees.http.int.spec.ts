@@ -644,4 +644,149 @@ describe('Employees HTTP API (integration, real PostgreSQL)', () => {
       expect(await count('employees')).toBe(before);
     });
   });
+
+  describe('log safety (no HR number, agency name or person value in logs, errors or audit rows)', () => {
+    const HR = 'ZQHR9-26';
+    const HR_OTHER = 'ZQHR9-27';
+    const AGENCY = 'Zqagencyname';
+    const LEGACY = 'ZQLEGACY-9';
+    const FIRST = 'Zqempfirst';
+    const LAST = 'Zqemplast';
+    const MOBILE = '09000099002';
+    const REASON = 'ZQEMPREASON';
+    const SEEDS = [HR, HR_OTHER, AGENCY, LEGACY, FIRST, LAST, MOBILE, REASON];
+
+    function captureAll(): { text: () => string; stop: () => void } {
+      const out = process.stdout.write.bind(process.stdout);
+      const err = process.stderr.write.bind(process.stderr);
+      let buffer = '';
+      const grab = ((chunk: string | Uint8Array): boolean => {
+        buffer += typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8');
+        return true;
+      }) as typeof process.stdout.write;
+      process.stdout.write = grab;
+      process.stderr.write = grab;
+      return {
+        text: () => buffer,
+        stop: () => {
+          process.stdout.write = out;
+          process.stderr.write = err;
+        },
+      };
+    }
+
+    it('every employee route, success and failure, keeps these values out of logs, error bodies and audit rows', async () => {
+      const cap = captureAll();
+      const errorBodies: string[] = [];
+      try {
+        const note = <T extends { status: number; body: unknown }>(expected: number, r: T): T => {
+          expect(r.status).toBe(expected);
+          if (r.status >= 400) errorBodies.push(JSON.stringify(r.body));
+          return r;
+        };
+        const p1 = note(
+          201,
+          await call('POST', '/api/v1/persons', {
+            role: 'admin',
+            body: { first_name: FIRST, last_name: LAST, mobile: MOBILE },
+          }),
+        );
+        const p2 = await newPerson(190);
+        const body = {
+          person_id: p1.body.data.id,
+          hr_employee_no: HR,
+          location_id: 'LOC-0001',
+          position_id: 'POS-0001',
+          date_hired: '2026-01-05',
+          agency_name: AGENCY,
+          legacy_ref: LEGACY,
+        };
+        const made = note(201, await call('POST', '/api/v1/employees', { role: 'admin', body }));
+        const id = made.body.data.id as string;
+        // failures: duplicate person, duplicate active HR number, bad field, stale version, unknown, denied, no session
+        note(409, await call('POST', '/api/v1/employees', { role: 'admin', body }));
+        note(
+          409,
+          await call('POST', '/api/v1/employees', {
+            role: 'admin',
+            body: { ...body, person_id: p2 },
+          }),
+        );
+        note(
+          400,
+          await call('POST', '/api/v1/employees', {
+            role: 'admin',
+            body: { ...body, person_id: p2, hr_employee_no: `${HR} bad`, agency_name: AGENCY },
+          }),
+        );
+        note(
+          409,
+          await call('PATCH', `/api/v1/employees/${id}`, {
+            role: 'admin',
+            body: { row_version: 9, hr_employee_no: HR_OTHER },
+          }),
+        );
+        note(404, await call('GET', '/api/v1/employees/EMP-999999', { role: 'admin' }));
+        note(403, await call('POST', '/api/v1/employees', { role: 'officer', body }));
+        note(401, await call('GET', '/api/v1/employees'));
+        // successes: read, list, edit, assignment add and end-date, deactivate, reactivate
+        note(200, await call('GET', `/api/v1/employees/${id}`, { role: 'admin' }));
+        note(200, await call('GET', '/api/v1/employees', { role: 'admin' }));
+        note(
+          200,
+          await call('PATCH', `/api/v1/employees/${id}`, {
+            role: 'admin',
+            body: { row_version: 1, hr_employee_no: HR_OTHER },
+          }),
+        );
+        const asg = note(
+          201,
+          await call('POST', `/api/v1/employees/${id}/assignments`, {
+            role: 'admin',
+            body: {
+              location_id: 'LOC-0002',
+              position_id: 'POS-0002',
+              effective_from: '2026-06-01',
+              reason: REASON,
+            },
+          }),
+        );
+        note(
+          200,
+          await call('POST', `/api/v1/employees/${id}/assignments/${asg.body.data.id}/end-date`, {
+            role: 'admin',
+            body: { effective_to: '2026-06-10' },
+          }),
+        );
+        note(
+          200,
+          await call('POST', `/api/v1/employees/${id}/deactivate`, {
+            role: 'admin',
+            body: { row_version: 3, reason: REASON },
+          }),
+        );
+        note(
+          200,
+          await call('POST', `/api/v1/employees/${id}/reactivate`, {
+            role: 'admin',
+            body: { row_version: 4, reason: REASON },
+          }),
+        );
+      } finally {
+        cap.stop();
+      }
+      const logs = cap.text();
+      // proves that the request lines were captured, so the checks below do not pass on an empty text
+      expect(logs).toContain('/reactivate');
+      for (const seed of SEEDS) expect(logs).not.toContain(seed);
+      expect(errorBodies.length).toBeGreaterThan(5);
+      for (const seed of SEEDS.filter((x) => x !== REASON))
+        expect(errorBodies.join('\n')).not.toContain(seed);
+      const audit = await rows<{ old_value: unknown; new_value: unknown }>(
+        `select old_value, new_value from audit_log where entity in ('employees', 'employee_assignments')`,
+      );
+      const auditText = JSON.stringify(audit);
+      for (const seed of SEEDS.filter((x) => x !== REASON)) expect(auditText).not.toContain(seed);
+    });
+  });
 });
