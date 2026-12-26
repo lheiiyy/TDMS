@@ -9,6 +9,7 @@ import {
   checkDuplicateQuery,
   checkPersonCreate,
   checkPersonListQuery,
+  checkPersonMerge,
   checkPersonTransition,
   checkPersonUpdate,
   isPossibleDuplicate,
@@ -202,4 +203,35 @@ test('list query: defaults, include_inactive, page_size and cursor limits', () =
     { other: '1' },
   ])
     assert.equal(checkPersonListQuery(q).ok, false);
+});
+
+test('checkPersonMerge: a preview needs only into_id; a confirm needs reason and both row versions', () => {
+  const p = checkPersonMerge({ into_id: 'PER-000002' });
+  assert.deepEqual(p.ok && p.value, {
+    intoId: 'PER-000002',
+    confirm: false,
+    reason: null,
+    rowVersion: null,
+    intoRowVersion: null,
+  });
+  assert.equal(checkPersonMerge({ into_id: 'x' }).ok, false);
+  assert.equal(checkPersonMerge({ into_id: 'PER-000002', confirm: true }).ok, false);
+  assert.equal(
+    checkPersonMerge({ into_id: 'PER-000002', confirm: true, reason: 'Same', row_version: 1 }).ok,
+    false,
+  );
+  const c = checkPersonMerge({
+    into_id: 'PER-000002',
+    confirm: true,
+    reason: ' Same person ',
+    row_version: 1,
+    into_row_version: 3,
+  });
+  assert.deepEqual(c.ok && c.value, {
+    intoId: 'PER-000002',
+    confirm: true,
+    reason: 'Same person',
+    rowVersion: 1,
+    intoRowVersion: 3,
+  });
 });

@@ -172,7 +172,7 @@ describe('PERM registry (FS-18 request item 3)', () => {
           perm: 'PERM-061',
         });
     }
-    // FS-34 (plan L1, option A): the person routes are exactly these nine, each on an existing PERM id.
+    // FS-34 (plan L1, option A): the person routes are exactly these ten, each on an existing PERM id.
     expect(
       Object.fromEntries(
         routes.filter((r) => r.key.includes('/api/v1/persons')).map((r) => [r.key, r.meta?.perm]),
@@ -187,6 +187,7 @@ describe('PERM registry (FS-18 request item 3)', () => {
       'POST /api/v1/persons/:id/aliases/:aliasId/end-date': 'PERM-110',
       'POST /api/v1/persons/:id/deactivate': 'PERM-114',
       'POST /api/v1/persons/:id/reactivate': 'PERM-114',
+      'POST /api/v1/persons/:id/merge': 'PERM-114',
     });
     // FS-25: the file routes are exactly three PERM-130 routes and the Admin-only orphan report (PERM-114).
     const files = routes.filter((r) => /\/api\/v1\/(admin\/)?files/.test(r.key));

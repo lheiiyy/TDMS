@@ -356,7 +356,7 @@ describe('Persons HTTP API (integration, real PostgreSQL)', () => {
 
     it('four parallel creates of the same person make exactly one; the rest get CONFLICT', async () => {
       const before = await count('persons');
-      const body = { ...person(7), first_name: 'Race', last_name: 'Twin', mobile: '09170000777' };
+      const body = { ...person(7), first_name: 'Race', last_name: 'Twin', mobile: '09000000777' };
       const rs = await Promise.all(
         [1, 2, 3, 4].map(() => call('POST', '/api/v1/persons', { role: 'admin', body })),
       );
@@ -550,6 +550,339 @@ describe('Persons HTTP API (integration, real PostgreSQL)', () => {
         ).status,
       ).toBe(404);
       expect(await count(`person_aliases where person_id = '${p.id}'`)).toBe(1);
+    });
+  });
+
+  describe('no-change edit', () => {
+    it('a PATCH that changes no value returns the current row, keeps row_version and writes nothing', async () => {
+      const p = await create(60);
+      const r = await call('PATCH', `/api/v1/persons/${p.id}`, {
+        role: 'admin',
+        body: { row_version: 1, first_name: 'Test', suffix: null },
+      });
+      expect(r.status).toBe(200);
+      expect(r.body.data.row_version).toBe(1);
+      expect(
+        await count(`audit_log where record_id = '${p.id}' and action = 'PERSON.UPDATED'`),
+      ).toBe(0);
+      expect(await count(`record_history where record_id = '${p.id}'`)).toBe(0);
+    });
+  });
+
+  describe('merge by confirmation (D006, plan item 5)', () => {
+    const merge = (id: string, body: unknown, role: Role = 'admin') =>
+      call('POST', `/api/v1/persons/${id}/merge`, { role, body });
+
+    it('a preview writes nothing and shows both persons with their row_version', async () => {
+      const a = await create(61);
+      const b = await create(62);
+      const audits = await count('audit_log');
+      const r = await merge(a.id, { into_id: b.id });
+      expect(r.status).toBe(200);
+      expect(r.body.data).toMatchObject({
+        merged: false,
+        confirm_required: true,
+        from: { id: a.id, row_version: 1, is_active: true },
+        into: { id: b.id, row_version: 1, is_active: true },
+      });
+      expect(JSON.stringify(r.body.data)).not.toMatch(/09000000061|mobile|birth/);
+      expect(await count('audit_log')).toBe(audits);
+      expect(
+        await count(`persons where id = '${a.id}' and is_active and merged_into_id is null`),
+      ).toBe(1);
+    });
+
+    it('a confirm without confirm true is a preview; confirm needs a reason and both row versions', async () => {
+      const a = await create(63);
+      const b = await create(64);
+      for (const body of [
+        { into_id: b.id, confirm: true, row_version: 1, into_row_version: 1 },
+        { into_id: b.id, confirm: true, reason: 'Same person', into_row_version: 1 },
+        { into_id: b.id, confirm: true, reason: 'Same person', row_version: 1 },
+      ])
+        expect((await merge(a.id, body)).status).toBe(400);
+      expect(await count(`persons where id = '${a.id}' and is_active`)).toBe(1);
+    });
+
+    it('a confirmed merge deactivates and links the merged-away person, keeps both rows, aliases and history, and writes audit and history rows', async () => {
+      const a = await create(65);
+      const b = await create(66);
+      await call('POST', `/api/v1/persons/${a.id}/aliases`, {
+        role: 'admin',
+        body: { alias_type: 'TEMP', value: 'MRG-65', valid_from: '2026-01-01' },
+      });
+      const r = await merge(a.id, {
+        into_id: b.id,
+        confirm: true,
+        reason: 'Same synthetic person entered twice',
+        row_version: 1,
+        into_row_version: 1,
+      });
+      expect(r.status).toBe(200);
+      expect(r.body.data).toMatchObject({
+        merged: true,
+        from: { id: a.id, is_active: false, row_version: 2 },
+        into: { id: b.id, is_active: true, row_version: 1 },
+      });
+      const got = await call('GET', `/api/v1/persons/${a.id}`, { role: 'admin' });
+      expect(got.body.data).toMatchObject({ is_active: false, merged_into_id: b.id });
+      expect(got.body.data.aliases).toHaveLength(1);
+      const list = await call('GET', '/api/v1/persons?page_size=50', { role: 'admin' });
+      expect(list.body.data.map((x: { id: string }) => x.id)).not.toContain(a.id);
+      const audit = await db.prisma.$queryRawUnsafe<
+        { new_value: unknown; reason: string; user_id: string }[]
+      >(
+        `select new_value, reason, user_id from audit_log where action = 'PERSON.MERGED' and record_id = '${a.id}'`,
+      );
+      expect(audit).toHaveLength(1);
+      expect(audit[0]!.new_value).toEqual({ into_id: b.id });
+      expect(audit[0]!.reason).toBe('Same synthetic person entered twice');
+      const hist = await db.prisma.$queryRawUnsafe<{ field: string }[]>(
+        `select field from record_history where entity = 'persons' and record_id = '${a.id}' order by field`,
+      );
+      expect(hist.map((h) => h.field)).toEqual(['is_active', 'merged_into_id']);
+      expect(await count(`persons where id in ('${a.id}', '${b.id}')`)).toBe(2);
+    });
+
+    it('a stale row_version on either side answers CONFLICT and writes nothing', async () => {
+      const a = await create(67);
+      const b = await create(68);
+      const base = { confirm: true, reason: 'Same person', into_id: b.id };
+      expect((await merge(a.id, { ...base, row_version: 9, into_row_version: 1 })).status).toBe(
+        409,
+      );
+      expect((await merge(a.id, { ...base, row_version: 1, into_row_version: 9 })).status).toBe(
+        409,
+      );
+      expect(
+        await count(`audit_log where action = 'PERSON.MERGED' and record_id = '${a.id}'`),
+      ).toBe(0);
+      expect(await count(`persons where id = '${a.id}' and is_active`)).toBe(1);
+    });
+
+    it('refuses a self-merge, an unknown person, an inactive person and one already merged away', async () => {
+      const a = await create(69);
+      const b = await create(70);
+      const c = await create(71);
+      expect((await merge(a.id, { into_id: a.id })).status).toBe(400);
+      expect((await merge(a.id, { into_id: 'PER-999999' })).status).toBe(404);
+      expect((await merge('PER-999999', { into_id: a.id })).status).toBe(404);
+      await call('POST', `/api/v1/persons/${b.id}/deactivate`, {
+        role: 'admin',
+        body: { row_version: 1, reason: 'Synthetic test' },
+      });
+      expect((await merge(a.id, { into_id: b.id })).status).toBe(400);
+      expect((await merge(b.id, { into_id: a.id })).status).toBe(400);
+      const done = await merge(a.id, {
+        into_id: c.id,
+        confirm: true,
+        reason: 'Same person',
+        row_version: 1,
+        into_row_version: 1,
+      });
+      expect(done.status).toBe(200);
+      expect((await merge(c.id, { into_id: a.id })).status).toBe(400);
+      expect((await merge(a.id, { into_id: c.id })).status).toBe(400);
+      const back = await call('POST', `/api/v1/persons/${a.id}/reactivate`, {
+        role: 'admin',
+        body: { row_version: 2, reason: 'Synthetic test' },
+      });
+      expect(back.status).toBe(400);
+    });
+
+    it('two merges at once of the same pair in opposite directions: one wins, no deadlock, no 500', async () => {
+      const a = await create(72);
+      const b = await create(73);
+      const body = (into: string) => ({
+        into_id: into,
+        confirm: true,
+        reason: 'Same person',
+        row_version: 1,
+        into_row_version: 1,
+      });
+      const rs = await Promise.all([merge(a.id, body(b.id)), merge(b.id, body(a.id))]);
+      expect(rs.map((r) => r.status).sort()).toEqual([200, 400]);
+      expect(
+        await count(
+          `audit_log where action = 'PERSON.MERGED' and record_id in ('${a.id}', '${b.id}')`,
+        ),
+      ).toBe(1);
+    });
+
+    it('only an Admin merges: Officer, Supervisor, Manager and Senior are denied, and so is no session', async () => {
+      const a = await create(74);
+      const b = await create(75);
+      for (const role of ['officer', 'supervisor', 'manager', 'senior'] as const)
+        expect((await merge(a.id, { into_id: b.id }, role)).status).toBe(403);
+      expect(
+        (await call('POST', `/api/v1/persons/${a.id}/merge`, { body: { into_id: b.id } })).status,
+      ).toBe(401);
+    });
+  });
+
+  describe('log safety (no personal data in logs, errors or audit rows)', () => {
+    const NAME = 'Zqlogfirst';
+    const LAST = 'Zqloglast';
+    const MIDDLE = 'Zqlogmid';
+    const SUFFIX = 'Zqsfx';
+    const MOBILE = '09000099001';
+    const BIRTH = '1999-09-09';
+    const ALIAS = 'ZQALIAS-9';
+    const SEEDS = [NAME, LAST, MIDDLE, SUFFIX, MOBILE, '0900 009 9001', BIRTH, ALIAS, 'ZQREASON'];
+
+    function captureAll(): { text: () => string; stop: () => void } {
+      const out = process.stdout.write.bind(process.stdout);
+      const err = process.stderr.write.bind(process.stderr);
+      let buffer = '';
+      const grab = ((chunk: string | Uint8Array): boolean => {
+        buffer += typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8');
+        return true;
+      }) as typeof process.stdout.write;
+      process.stdout.write = grab;
+      process.stderr.write = grab;
+      return {
+        text: () => buffer,
+        stop: () => {
+          process.stdout.write = out;
+          process.stderr.write = err;
+        },
+      };
+    }
+
+    it('every person route, success and failure, keeps person values out of logs, error bodies and audit rows', async () => {
+      const cap = captureAll();
+      const errorBodies: string[] = [];
+      try {
+        const full = {
+          first_name: NAME,
+          middle_name: MIDDLE,
+          last_name: LAST,
+          suffix: SUFFIX,
+          mobile: MOBILE,
+          birth_date: BIRTH,
+        };
+        const a = await call('POST', '/api/v1/persons', { role: 'admin', body: full });
+        expect(a.status).toBe(201);
+        const id = a.body.data.id as string;
+        const note = (r: { status: number; body: unknown }) => {
+          if (r.status >= 400) errorBodies.push(JSON.stringify(r.body));
+          return r;
+        };
+        // failures first: duplicate hit, bad field, stale version, unknown person, denied role
+        note(await call('POST', '/api/v1/persons', { role: 'admin', body: full }));
+        note(
+          await call('POST', '/api/v1/persons', {
+            role: 'admin',
+            body: { ...full, mobile: 'ZQ-bad', birth_date: 'ZQ-9' },
+          }),
+        );
+        note(
+          await call('PATCH', `/api/v1/persons/${id}`, {
+            role: 'admin',
+            body: { row_version: 9, last_name: LAST },
+          }),
+        );
+        note(await call('GET', '/api/v1/persons/PER-999999', { role: 'admin' }));
+        note(await call('POST', '/api/v1/persons', { role: 'officer', body: full }));
+        note(
+          await call('POST', '/api/v1/persons/duplicate-check', { role: 'manager', body: full }),
+        );
+        // successes: read, list, edit, alias add and end-date, deactivate, reactivate
+        note(await call('GET', `/api/v1/persons/${id}`, { role: 'admin' }));
+        note(await call('GET', '/api/v1/persons', { role: 'admin' }));
+        const dup = await call('POST', '/api/v1/persons', {
+          role: 'admin',
+          body: { ...full, confirm_not_duplicate: true, reason: 'ZQREASON synthetic' },
+        });
+        note(dup);
+        note(
+          await call('PATCH', `/api/v1/persons/${id}`, {
+            role: 'admin',
+            body: { row_version: 1, suffix: 'Zqsfx2' },
+          }),
+        );
+        const al = note(
+          await call('POST', `/api/v1/persons/${id}/aliases`, {
+            role: 'admin',
+            body: { alias_type: 'TEMP', value: ALIAS, valid_from: '2026-01-01' },
+          }),
+        );
+        note(
+          await call('POST', `/api/v1/persons/${id}/aliases`, {
+            role: 'admin',
+            body: { alias_type: 'TEMP', value: ALIAS, valid_from: '2026-02-01' },
+          }),
+        );
+        note(
+          await call('POST', `/api/v1/persons/${id}/aliases/${al.body.data.id}/end-date`, {
+            role: 'admin',
+            body: { valid_to: '2026-06-30' },
+          }),
+        );
+        note(
+          await call('POST', `/api/v1/persons/${id}/deactivate`, {
+            role: 'admin',
+            body: { row_version: 2, reason: 'Synthetic test' },
+          }),
+        );
+        note(
+          await call('POST', `/api/v1/persons/${id}/reactivate`, {
+            role: 'admin',
+            body: { row_version: 3, reason: 'Synthetic test' },
+          }),
+        );
+        // merge: preview, refusal, stale, done
+        const other = dup.body.data.id as string;
+        note(
+          await call('POST', `/api/v1/persons/${id}/merge`, {
+            role: 'admin',
+            body: { into_id: other },
+          }),
+        );
+        note(
+          await call('POST', `/api/v1/persons/${id}/merge`, {
+            role: 'admin',
+            body: { into_id: id },
+          }),
+        );
+        note(
+          await call('POST', `/api/v1/persons/${id}/merge`, {
+            role: 'admin',
+            body: {
+              into_id: other,
+              confirm: true,
+              reason: 'ZQREASON',
+              row_version: 9,
+              into_row_version: 1,
+            },
+          }),
+        );
+        note(
+          await call('POST', `/api/v1/persons/${id}/merge`, {
+            role: 'admin',
+            body: {
+              into_id: other,
+              confirm: true,
+              reason: 'ZQREASON',
+              row_version: 4,
+              into_row_version: 1,
+            },
+          }),
+        );
+      } finally {
+        cap.stop();
+      }
+      const logs = cap.text();
+      for (const seed of SEEDS) expect(logs).not.toContain(seed);
+      const bodies = errorBodies.join('\n');
+      expect(errorBodies.length).toBeGreaterThan(5);
+      for (const seed of SEEDS.filter((x) => x !== 'ZQREASON')) expect(bodies).not.toContain(seed);
+      const audit = await db.prisma.$queryRawUnsafe<{ old_value: unknown; new_value: unknown }[]>(
+        `select old_value, new_value from audit_log where entity in ('persons', 'person_aliases')`,
+      );
+      const auditText = JSON.stringify(audit);
+      for (const seed of SEEDS.filter((x) => x !== 'ZQREASON'))
+        expect(auditText).not.toContain(seed);
     });
   });
 });

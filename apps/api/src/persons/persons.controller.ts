@@ -103,6 +103,14 @@ export class PersonsController {
     return this.ok(await this.persons.reactivate(id, body, actorOf(req)));
   }
 
+  /** `persons.merge`: `{into_id}` previews; `{into_id, confirm: true, reason, row_version, into_row_version}` merges. */
+  @Post(':id/merge')
+  @HttpCode(200)
+  @Perm(CORRECT)
+  async merge(@Req() req: AuthRequest, @Param('id') id: string, @Body() body: unknown) {
+    return this.ok(await this.persons.merge(id, body, actorOf(req)));
+  }
+
   /** `persons.alias_add`: `{alias_type, value, valid_from, valid_to?}`. */
   @Post(':id/aliases')
   @Perm(WRITE)
