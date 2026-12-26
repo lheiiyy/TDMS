@@ -6,7 +6,12 @@ import type { FieldProblem } from './envelope.js';
 import * as emp from './employee-rules.js';
 import type { RowError } from './import-rules.js';
 import * as per from './person-rules.js';
-import { CREATABLE_ROLES, EMPLOYEE_NO_MAX, SHORT_NAME_MAX, type CreatableRole } from './user-admin-rules.js';
+import {
+  CREATABLE_ROLES,
+  EMPLOYEE_NO_MAX,
+  SHORT_NAME_MAX,
+  type CreatableRole,
+} from './user-admin-rules.js';
 
 export const KIND = 'tdd_team' as const;
 
@@ -164,8 +169,19 @@ export function fileKeys(raw: Readonly<Record<string, string>>): { field: string
   const keys: { field: string; key: string }[] = [];
   const hr = cell(raw, 'hr_employee_no', false);
   if (hr !== null) keys.push({ field: 'hr_employee_no', key: `tdd:hr:${hr}` });
+  // Two rows of one file that would make the same person (D006 key: names and mobile) are flagged, not merged.
+  const first = cell(raw, 'first_name');
+  const last = cell(raw, 'last_name');
+  const mobile = cell(raw, 'mobile');
+  const m = mobile === null ? null : per.normaliseMobile(mobile);
+  if (first !== null && last !== null && m !== null)
+    keys.push({
+      field: 'mobile',
+      key: `tdd:person:${per.normaliseName(first)}|${per.normaliseName(last)}|${m}`,
+    });
   const role = cell(raw, 'user_role');
   const short = cell(raw, 'short_name');
-  if (role !== null && short !== null) keys.push({ field: 'short_name', key: `tdd:short:${short.toLowerCase()}` });
+  if (role !== null && short !== null)
+    keys.push({ field: 'short_name', key: `tdd:short:${short.toLowerCase()}` });
   return keys;
 }

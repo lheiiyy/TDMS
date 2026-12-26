@@ -1,4 +1,15 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
 import { envelope, errors } from '@tdms/shared';
 import type { AuthRequest } from '../auth/auth-http.js';
 import { Perm } from '../authz/perm.decorator.js';
@@ -117,6 +128,7 @@ export class ImportsController {
   /** `import.commit`: `{row_version}`; a backup is taken first. Audit `IMPORT.COMMITTED`. */
   @Post(':id/commit')
   @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
   @Perm('PERM-044')
   async commit(@Req() req: AuthRequest, @Param('id') id: string, @Body() body: unknown) {
     return envelope.success(await this.imports.commit(id, body, this.actor(req)), this.meta());

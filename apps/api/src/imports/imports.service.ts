@@ -14,6 +14,14 @@ import { ImporterRegistry, type ImportActor, type ImporterPort } from './importe
 import { ImportsRepository, type BatchRow, type ImportRowRow } from './imports.repository.js';
 
 const ENTITY = 'import_batch';
+
+/** One imported account's one-time password (FS-37): only in the commit response of the call that created it. */
+export interface TemporaryPassword {
+  legacy_ref: string;
+  user_id: string;
+  temporary_password: string;
+}
+export type CommitResult = BatchDetail & { temporary_passwords?: TemporaryPassword[] };
 const SEE_ALL = 'Only the uploader, an Admin or a FLAG-001 holder can open this import.';
 
 export interface BatchView {
@@ -606,7 +614,7 @@ export class ImportsService {
    * through the importer with the acting user, a row whose key already has a record is left alone, the batch becomes
    * `recorded`. Any failure rolls the whole batch back. Audit `IMPORT.COMMITTED` (counts and the backup id).
    */
-  async commit(id: string, body: unknown, actor: ImportActor): Promise<BatchDetail> {
+  async commit(id: string, body: unknown, actor: ImportActor): Promise<CommitResult> {
     const checked = rules.checkVersionBody(body);
     if (!checked.ok) throw errors.validation(checked.fields);
     // First look (no lock): refuse early, before a backup is taken for a commit that cannot happen.
@@ -636,6 +644,7 @@ export class ImportsService {
       await this.repo.lockKind(tx, b.kind);
       let created = 0;
       let existing = 0;
+      const passwords: TemporaryPassword[] = [];
       const committed: { id: string; rec: { type: string; id: string } }[] = [];
       for (const row of await this.repo.allRows(tx, b.id)) {
         if (row.row_status === 'already_imported') {
@@ -656,7 +665,14 @@ export class ImportsService {
           continue;
         }
         const rec = await importer.create(row.raw, { legacyKey: row.legacy_ref, actor }, tx);
-        committed.push({ id: row.id, rec });
+        // Only the type and id are kept for the row; a one-time secret goes to the response alone (FS-37 L(d)).
+        committed.push({ id: row.id, rec: { type: rec.type, id: rec.id } });
+        if (rec.secret)
+          passwords.push({
+            legacy_ref: row.legacy_ref.slice(importer.kind.length + 1),
+            user_id: rec.secret.userId,
+            temporary_password: rec.secret.temporaryPassword,
+          });
         created++;
       }
       await this.repo.markManyCommitted(tx, committed);
@@ -676,7 +692,8 @@ export class ImportsService {
           ...(summary ? { checksum: summary.checksum } : {}),
         },
       });
-      return this.detail(tx, (await this.repo.getBatch(tx, b.id, false))!);
+      const detail = await this.detail(tx, (await this.repo.getBatch(tx, b.id, false))!);
+      return passwords.length > 0 ? { ...detail, temporary_passwords: passwords } : detail;
     }, BULK);
   }
 

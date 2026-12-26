@@ -21,7 +21,8 @@ describe('tdd_team kind and contract (FS-37)', () => {
   it('is an import kind, with legacy_ref first and no overlap between required and optional', () => {
     assert.ok((KINDS as readonly string[]).includes('tdd_team'));
     eq(REQUIRED_COLUMNS[0], 'legacy_ref');
-    for (const c of OPTIONAL_COLUMNS) assert.ok(!(REQUIRED_COLUMNS as readonly string[]).includes(c));
+    for (const c of OPTIONAL_COLUMNS)
+      assert.ok(!(REQUIRED_COLUMNS as readonly string[]).includes(c));
   });
 });
 
@@ -37,7 +38,10 @@ describe('checkTddRow', () => {
   });
   it('keeps the HR number as exact text: "9E-26" and a 12-digit number round-trip', () => {
     eq(checkTddRow(good({ hr_employee_no: '9E-26' })).employee?.hr_employee_no, '9E-26');
-    eq(checkTddRow(good({ hr_employee_no: '000123456789' })).employee?.hr_employee_no, '000123456789');
+    eq(
+      checkTddRow(good({ hr_employee_no: '000123456789' })).employee?.hr_employee_no,
+      '000123456789',
+    );
   });
   it('accepts a user with a role and a short name, when the HR number is digits', () => {
     const r = checkTddRow(
@@ -61,7 +65,8 @@ describe('checkTddRow', () => {
   });
   it('refuses an unknown role (no trainee role, no free text)', () => {
     eq(
-      checkTddRow(good({ hr_employee_no: '900000001', user_role: 'trainee', short_name: 'X' })).errors,
+      checkTddRow(good({ hr_employee_no: '900000001', user_role: 'trainee', short_name: 'X' }))
+        .errors,
       [{ field: 'user_role', code: 'VALUE' }],
     );
   });
@@ -86,8 +91,12 @@ describe('fileKeys', () => {
   it('keys the HR number exactly and the user short name without case', () => {
     eq(fileKeys(good({ user_role: 'officer', short_name: 'Test A' })), [
       { field: 'hr_employee_no', key: 'tdd:hr:TEST-0001' },
+      { field: 'mobile', key: 'tdd:person:test|person 001|09000000001' },
       { field: 'short_name', key: 'tdd:short:test a' },
     ]);
-    eq(fileKeys(good()), [{ field: 'hr_employee_no', key: 'tdd:hr:TEST-0001' }]);
+    eq(fileKeys(good()), [
+      { field: 'hr_employee_no', key: 'tdd:hr:TEST-0001' },
+      { field: 'mobile', key: 'tdd:person:test|person 001|09000000001' },
+    ]);
   });
 });
