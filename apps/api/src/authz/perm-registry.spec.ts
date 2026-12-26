@@ -204,6 +204,17 @@ describe('PERM registry (FS-18 request item 3)', () => {
       'POST /api/v1/employees/:id/assignments': 'PERM-110',
       'POST /api/v1/employees/:id/assignments/:assignmentId/end-date': 'PERM-110',
     });
+    // FS-36 (plan L1, option A): the deactivation request routes use PERM-115; the decision stays on the approvals route.
+    expect(
+      Object.fromEntries(
+        routes
+          .filter((r) => r.key.includes('/api/v1/deactivations'))
+          .map((r) => [r.key, r.meta?.perm]),
+      ),
+    ).toEqual({
+      'POST /api/v1/deactivations': 'PERM-115',
+      'POST /api/v1/deactivations/:approvalId/withdraw': 'PERM-115',
+    });
     // FS-25: the file routes are exactly three PERM-130 routes and the Admin-only orphan report (PERM-114).
     const files = routes.filter((r) => /\/api\/v1\/(admin\/)?files/.test(r.key));
     expect(files.map((r) => `${r.key} ${r.meta?.perm}`).sort()).toEqual(

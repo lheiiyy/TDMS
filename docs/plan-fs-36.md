@@ -89,4 +89,8 @@ Files in scope: apps/api/src/deactivations/, apps/api/src/approvals/, apps/api/s
 
 Owner checklist: picks fixed by Leo's REVISE (L1 A, L2 A, L3 A, L4 A, L5 B, L6 A). Reply `APPROVED` to build.
 
-AWAITING APPROVAL
+APPROVED by lheiiyy on 2026-12-26
+
+## Status
+
+PR 1 of 2 built (T1 to T3 plus the status documents; T2 and T3 share one commit because the hook, service and controller form one module). PR 2 (T4 to T7) follows after the PR 1 merge.
