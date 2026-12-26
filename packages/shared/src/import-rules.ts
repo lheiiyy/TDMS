@@ -15,7 +15,15 @@ import {
 /** FS-32 (migration 0022): the master data kinds, one importer each. */
 export const MASTER_KINDS = ['brand', 'region', 'store', 'position', 'station'] as const;
 export type MasterImportKind = (typeof MASTER_KINDS)[number];
-export const KINDS = ['trainee', 'hr_employee', 'history', 'other', ...MASTER_KINDS] as const;
+/** FS-37 (migration 0025): the TDD team importer (persons, employees and users in one file). */
+export const KINDS = [
+  'trainee',
+  'hr_employee',
+  'history',
+  'other',
+  ...MASTER_KINDS,
+  'tdd_team',
+] as const;
 export type ImportKind = (typeof KINDS)[number];
 export const isKind = (v: unknown): v is ImportKind =>
   typeof v === 'string' && (KINDS as readonly string[]).includes(v);
