@@ -56,6 +56,7 @@ export const EMPLOYEE_EVENTS = {
   reactivated: 'EMPLOYEE.REACTIVATED',
   assignmentAdded: 'EMPLOYEE.ASSIGNMENT_ADDED',
   assignmentEnded: 'EMPLOYEE.ASSIGNMENT_ENDED',
+  personLinkMoved: 'EMPLOYEE.PERSON_LINK_MOVED',
 } as const;
 
 export type EmployeeWithAssignments = EmployeeRow & { assignments: AssignmentRow[] };
@@ -347,6 +348,50 @@ export class EmployeesService {
   }
 
   /** Locks the row; NOT_FOUND when missing, CONFLICT (with the current record) for a stale version. */
+  /** What a person merge would do with the employee of the merged-away person (FS-35 L4). */
+  async planPersonLink(
+    tx: Transaction,
+    fromPersonId: string,
+    intoPersonId: string,
+  ): Promise<'none' | 'move' | 'refuse'> {
+    if ((await this.repo.employeeOfPerson(tx, fromPersonId)) === null) return 'none';
+    return (await this.repo.employeeOfPerson(tx, intoPersonId)) === null ? 'move' : 'refuse';
+  }
+
+  /**
+   * Moves the employee of the merged-away person to the survivor inside the caller's transaction. The employee row,
+   * its assignments and its history stay; only `person_id` changes, with one history row and one audit row.
+   */
+  async movePersonLink(
+    tx: Transaction,
+    fromPersonId: string,
+    intoPersonId: string,
+    actor: Actor,
+    reason: string | null,
+  ): Promise<boolean> {
+    const employeeId = await this.repo.employeeOfPerson(tx, fromPersonId);
+    if (employeeId === null) return false;
+    const old = await this.repo.getForUpdate(tx, employeeId);
+    if (!old) return false;
+    const saved = await this.repo.update(
+      tx,
+      employeeId,
+      old.row_version,
+      { person_id: intoPersonId },
+      actor.userId,
+    );
+    const fields = await this.writeHistory(tx, old, saved, actor);
+    await this.writeAudit(
+      tx,
+      EMPLOYEE_EVENTS.personLinkMoved,
+      employeeId,
+      { fields },
+      actor,
+      reason,
+    );
+    return true;
+  }
+
   private async lockedFor(tx: Transaction, id: string, rowVersion: number): Promise<EmployeeRow> {
     const row = await this.repo.getForUpdate(tx, id);
     if (!row) throw errors.notFound();

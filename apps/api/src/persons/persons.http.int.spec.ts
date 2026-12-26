@@ -89,6 +89,15 @@ describe('Persons HTTP API (integration, real PostgreSQL)', () => {
         insert into users (id, hr_employee_no, short_name, role_code, password_hash)
         values (${id}, ${no}, ${'Synthetic ' + role}, ${role}, ${hash})`;
     }
+    await db.prisma.$executeRawUnsafe(
+      `insert into brands (id, code, name) values ('BRD-0001', 'TST', 'Test Brand')`,
+    );
+    await db.prisma.$executeRawUnsafe(
+      `insert into locations (id, location_type, name, brand_id) values ('LOC-0001', 'Store', 'Test Store 1', 'BRD-0001')`,
+    );
+    await db.prisma.$executeRawUnsafe(
+      `insert into positions (id, name, level, requires_ho_techval) values ('POS-0001', 'Test Position 1', 'staff', false)`,
+    );
     const uow = new UnitOfWork(db.prisma);
     await new SeedRunner('test', (fn) => uow.run(fn)).run([
       permissionMatrixSeed(new IdService(new IdCounterRepository())),
@@ -717,6 +726,125 @@ describe('Persons HTTP API (integration, real PostgreSQL)', () => {
         body: { row_version: 2, reason: 'Synthetic test' },
       });
       expect(back.status).toBe(400);
+    });
+
+    describe('employee and user links (FS-35 L4, PLAN section 15 item 19(g))', () => {
+      const hire = async (personId: string, hr: string) => {
+        const r = await call('POST', '/api/v1/employees', {
+          role: 'admin',
+          body: {
+            person_id: personId,
+            hr_employee_no: hr,
+            location_id: 'LOC-0001',
+            position_id: 'POS-0001',
+            date_hired: '2026-01-05',
+          },
+        });
+        expect(r.status).toBe(201);
+        return r.body.data as { id: string };
+      };
+      const confirm = (into: string) => ({
+        into_id: into,
+        confirm: true,
+        reason: 'Same synthetic person entered twice',
+        row_version: 1,
+        into_row_version: 1,
+      });
+      const link = (userId: string, personId: string) =>
+        db.prisma.$executeRawUnsafe(
+          `update users set person_id = '${personId}' where id = '${userId}'`,
+        );
+
+      it('a preview shows the planned moves and writes nothing', async () => {
+        const a = await create(201);
+        const b = await create(202);
+        const e = await hire(a.id, 'TEST-0201');
+        await link(users.officer!.id, a.id);
+        const audits = await count('audit_log');
+        const r = await merge(a.id, { into_id: b.id });
+        expect(r.status).toBe(200);
+        expect(r.body.data.moves).toEqual({ employee: true, user: true });
+        expect(await count('audit_log')).toBe(audits);
+        expect(await count(`employees where id = '${e.id}' and person_id = '${a.id}'`)).toBe(1);
+      });
+
+      it('a confirmed merge moves the employee and the user link to the survivor, with history and audit rows of ids only', async () => {
+        const a = await create(203);
+        const b = await create(204);
+        const e = await hire(a.id, 'TEST-0203');
+        await link(users.supervisor!.id, a.id);
+        const r = await merge(a.id, confirm(b.id));
+        expect(r.status).toBe(200);
+        expect(r.body.data.moves).toEqual({ employee: true, user: true });
+        expect(await count(`employees where id = '${e.id}' and person_id = '${b.id}'`)).toBe(1);
+        expect(
+          await count(`users where id = '${users.supervisor!.id}' and person_id = '${b.id}'`),
+        ).toBe(1);
+        const hist = await db.prisma.$queryRawUnsafe<
+          { entity: string; field: string; old_value: unknown; new_value: unknown }[]
+        >(
+          `select entity, field, old_value, new_value from record_history
+           where field = 'person_id' and record_id in ('${e.id}', '${users.supervisor!.id}') order by entity`,
+        );
+        expect(hist.map((h) => [h.entity, h.old_value, h.new_value])).toEqual([
+          ['employees', a.id, b.id],
+          ['users', a.id, b.id],
+        ]);
+        const audit = await db.prisma.$queryRawUnsafe<{ action: string; new_value: unknown }[]>(
+          `select action, new_value from audit_log
+           where action in ('EMPLOYEE.PERSON_LINK_MOVED', 'USER.PERSON_LINK_MOVED') order by action`,
+        );
+        expect(audit.map((x) => x.action)).toEqual([
+          'EMPLOYEE.PERSON_LINK_MOVED',
+          'USER.PERSON_LINK_MOVED',
+        ]);
+        for (const x of audit) expect(x.new_value).toEqual({ fields: ['person_id'] });
+        expect(await count(`employees where id = '${e.id}'`)).toBe(1);
+      });
+
+      it('moves only the link that exists: an employee without a user, and a user without an employee', async () => {
+        const a = await create(205);
+        const b = await create(206);
+        const c = await create(207);
+        const d = await create(208);
+        await hire(a.id, 'TEST-0205');
+        await link(users.manager!.id, c.id);
+        expect((await merge(a.id, confirm(b.id))).body.data.moves).toEqual({
+          employee: true,
+          user: false,
+        });
+        expect((await merge(c.id, confirm(d.id))).body.data.moves).toEqual({
+          employee: false,
+          user: true,
+        });
+      });
+
+      it('refuses, in the preview and when confirmed, when both persons have an employee, and writes nothing', async () => {
+        const a = await create(209);
+        const b = await create(210);
+        await hire(a.id, 'TEST-0209');
+        await hire(b.id, 'TEST-0210');
+        const audits = await count('audit_log');
+        expect((await merge(a.id, { into_id: b.id })).status).toBe(400);
+        const r = await merge(a.id, confirm(b.id));
+        expect(r.status).toBe(400);
+        expect(JSON.stringify(r.body)).not.toMatch(/TEST-0209|TEST-0210/);
+        expect(await count(`persons where id = '${a.id}' and is_active`)).toBe(1);
+        expect(await count('audit_log')).toBe(audits);
+      });
+
+      it('refuses when both persons have a user account, and nothing moves', async () => {
+        const a = await create(211);
+        const b = await create(212);
+        await link(users.senior!.id, a.id);
+        await link(users.admin!.id, b.id);
+        const r = await merge(a.id, confirm(b.id));
+        expect(r.status).toBe(400);
+        expect(await count(`persons where id = '${a.id}' and is_active`)).toBe(1);
+        expect(
+          await count(`users where id = '${users.senior!.id}' and person_id = '${a.id}'`),
+        ).toBe(1);
+      });
     });
 
     it('two merges at once of the same pair in opposite directions: one wins, no deadlock, no 500', async () => {

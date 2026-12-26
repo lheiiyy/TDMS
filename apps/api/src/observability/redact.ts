@@ -26,6 +26,7 @@ const SENSITIVE_KEY_PARTS = [
   'alias',
   'suffix',
   'legacyref',
+  'agency',
 ];
 
 const MAX_DEPTH = 8;

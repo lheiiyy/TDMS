@@ -255,4 +255,21 @@ export class UsersRepository {
       throw duplicateUser(e);
     }
   }
+
+  /** The id of the user linked to a person (any status), or null (FS-35 merge rule). */
+  async userOfPerson(tx: Transaction, personId: string): Promise<string | null> {
+    assertTransaction(tx, 'UsersRepository.userOfPerson');
+    const rows = await tx.$queryRaw<{ id: string }[]>`
+      select id from users where person_id = ${personId} for update`;
+    return rows[0]?.id ?? null;
+  }
+
+  /** Re-points the person link of a user and bumps the row version (FS-35 merge rule). */
+  async setPersonId(tx: Transaction, id: string, personId: string, actorId: string): Promise<void> {
+    assertTransaction(tx, 'UsersRepository.setPersonId');
+    await tx.$executeRaw`
+      update users set person_id = ${personId}, row_version = row_version + 1, updated_at = now(),
+        updated_by = ${actorId}
+      where id = ${id}`;
+  }
 }
