@@ -88,4 +88,11 @@ Files in scope: db/migrations/, apps/api/src/persons/, apps/api/src/app.module.t
 
 Owner checklist: reply `APPROVED` to take every recommended option (L1 A, L2 A, L3 A, L4 A).
 
-AWAITING APPROVAL
+APPROVED by Leo on 2026-12-26 (issue #218; every recommended option L1 A, L2 A, L3 A, L4 A).
+
+## Status
+
+- PR 1 of 2 built (T1 to T4), in review. Added to the scope by Leo's CONTINUE on issue #218: `tools/migrate.int.test.mjs` (expectation updates only: migration 0023 and the two tables; the two-step down in the 0022 refusal test). PERM-061 as named for reads, so Officer and Supervisor cannot read persons for now (PLAN §15 item 19).
+- Deviations: request body names are snake_case (`confirm_not_duplicate`, `include_inactive`) like the other routes; a duplicate hit answers CONFLICT with a fixed message and the matches come from `POST /api/v1/persons/duplicate-check`, because the failure envelope keeps no match list and a global error mapping change is out of scope.
+- Tests: see the PR body.
+
