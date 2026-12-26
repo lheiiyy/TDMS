@@ -159,30 +159,45 @@ export class PersonsService {
   }
 
   async create(body: unknown, actor: Actor): Promise<PersonRow> {
+    return this.uow.run((tx) => this.createIn(tx, body, actor));
+  }
+
+  /**
+   * Read only (FS-37): the ids of the active persons that are possible duplicates of the key (D006), for the import
+   * review report. The caller owns the transaction. Ids only, never a name, mobile or birth date.
+   */
+  async possibleDuplicateIds(tx: Transaction, key: personRules.PersonKey): Promise<string[]> {
+    return (await this.matchesIn(tx, key)).map((m) => m.id);
+  }
+
+  /**
+   * Creates the person inside the caller's transaction (FS-37: the import commit; `create` calls it). The same
+   * duplicate check, audit row and rules as `create`; a possible duplicate without `confirm_not_duplicate` is a
+   * CONFLICT and nothing is written. The caller's transaction decides commit or rollback.
+   */
+  async createIn(tx: Transaction, body: unknown, actor: Actor): Promise<PersonRow> {
     const input = check(personRules.checkPersonCreate(body));
-    return this.uow.run(async (tx) => {
-      await this.repo.lockPersonKey(tx, input);
-      const matches = await this.matchesIn(tx, input);
-      if (matches.length > 0 && !input.confirmNotDuplicate)
-        // The failure envelope keeps only row_version, updated_by_name and updated_at of `current` (envelope.ts, a global
-        // mapping this slice does not change), so the matches are read with `duplicateCheck`; nothing is written.
-        throw errors.conflict({}, DUPLICATE_MESSAGE);
-      const saved = await this.repo.insert(
-        tx,
-        { id: await this.ids.allocate('PER', undefined, tx), ...input },
-        actor.userId,
-      );
-      const override = matches.length > 0;
-      await this.writeAudit(
-        tx,
-        PERSON_EVENTS.created,
-        saved.id,
-        override ? { duplicate_override: true, matched_ids: matches.map((m) => m.id) } : null,
-        actor,
-        override ? input.reason : null,
-      );
-      return saved;
-    });
+    await this.repo.lockPersonKey(tx, input);
+    const matches = await this.matchesIn(tx, input);
+    if (matches.length > 0 && !input.confirmNotDuplicate)
+      // The failure envelope keeps only row_version, updated_by_name and updated_at of `current` (envelope.ts, a global
+      // mapping this slice does not change), so the matches are read with `duplicateCheck`; nothing is written.
+      throw errors.conflict({}, DUPLICATE_MESSAGE);
+    const saved = await this.repo.insert(
+      tx,
+      { id: await this.ids.allocate('PER', undefined, tx), ...input },
+      actor.userId,
+    );
+    const override = matches.length > 0;
+    await this.writeAudit(
+      tx,
+      PERSON_EVENTS.created,
+      saved.id,
+      override ? { duplicate_override: true, matched_ids: matches.map((m) => m.id) } : null,
+      actor,
+      override ? input.reason : null,
+    );
+    return saved;
   }
 
   async update(id: string, body: unknown, actor: Actor): Promise<PersonRow> {
