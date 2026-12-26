@@ -96,4 +96,4 @@ APPROVED by lheiiyy on 2026-12-26 (issue #221, every recommended pick: L1 A, L2 
 ## Status
 
 - PR 1 of 2 (T1 to T4): built. T3 and T4 share one commit because the employee service, repository and controller carry both. Tests: `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:db` (76 suites, 1179 tests), `npm run check:deps`, `npm run lint:layers`, `npm ls --all` all exit 0 locally.
-- PR 2 of 2 (T5 to T7): not started; branches from `main` after the PR 1 merge.
+- PR 2 of 2 (T5 to T7): built on branch `claude/fs-35-pr2` from `main` after the PR 1 merge (PR #222, 19ca048). T5 person merge moves or refuses the links; T6 log-safety test for the employee routes and `agency` on the redaction list; T7 status documents.
