@@ -7,6 +7,7 @@ import { UsersRepository, type AdminUserRow } from '../auth/users.repository.js'
 import { AuditWriter } from '../database/audit.writer.js';
 import { HistoryWriter } from '../database/history.writer.js';
 import { IdService } from '../database/id.service.js';
+import type { Transaction } from '../database/transaction.js';
 import { UnitOfWork } from '../database/unit-of-work.js';
 import { Clock } from '../settings/clock.port.js';
 
@@ -214,27 +215,83 @@ export class UsersAdminService {
         remark: req.reason,
         userId: actor.userId,
       });
-      if (deactivating) {
-        // WF-012: sessions end at once, in the same transaction; history stays.
-        const ended = await this.sessions.endAllForUser(
-          tx,
-          userId,
-          'deactivated',
-          this.clock.now(),
-        );
-        await this.audit.write(tx, {
-          id: await this.ids.allocate('AUD', undefined, tx),
-          action: 'SESSION.ENDED_BY_ADMIN',
-          entity: 'users',
-          recordId: userId,
-          oldValue: null,
-          newValue: { sessions_ended: ended, ended_reason: 'deactivated' },
-          userId: actor.userId,
-          hrEmployeeNo: actor.hrEmployeeNo,
-          reason: req.reason,
-        });
-      }
+      if (deactivating) await this.endSessions(tx, userId, actor, req.reason);
       return view({ ...current, status: req.status, row_version: version });
+    });
+  }
+
+  /**
+   * Deactivates an active user inside the caller's transaction (FS-36; WF-012): the same guards as `setStatus`
+   * (last active Admin, last EXECom holder), the status change with its audit and status history rows, and every
+   * open session ended. The row is locked here; a user that is missing is NOT_FOUND and one that is not active is
+   * CONFLICT, so a stale request rolls the whole decision back. Audit rows hold ids and counts only.
+   */
+  async deactivateInTx(tx: Transaction, userId: string, reason: string, actor: Actor) {
+    const { admins, execomHolders } = await this.users.lockGuardedUsers(tx);
+    const current = await this.users.lockAdminView(tx, userId);
+    if (!current) throw errors.notFound();
+    if (current.status !== 'active') throw errors.conflict(view(current));
+    if (current.role_code === 'admin' && !rules.canLoseAdmin(admins, userId))
+      throw errors.blockedByRule(
+        rules.RULE_ADMIN_LOCKOUT,
+        'The last active System Admin cannot be deactivated.',
+      );
+    if (!matrixAdminRules.canClearExecomFlag(execomHolders, userId))
+      throw errors.blockedByRule(
+        matrixAdminRules.RULE_LAST_HOLDER,
+        'The last active EXECom officer cannot be deactivated.',
+      );
+    const version = await this.users.setStatus(
+      tx,
+      userId,
+      'deactivated',
+      current.row_version,
+      actor.userId,
+    );
+    if (version === null) throw errors.conflict(view(current));
+    await this.audit.write(tx, {
+      id: await this.ids.allocate('AUD', undefined, tx),
+      action: 'USER.DEACTIVATED',
+      entity: 'users',
+      recordId: userId,
+      oldValue: { status: current.status },
+      newValue: { status: 'deactivated' },
+      userId: actor.userId,
+      hrEmployeeNo: actor.hrEmployeeNo,
+      reason,
+    });
+    await this.history.writeStatus(tx, {
+      id: await this.ids.allocate('HIS', undefined, tx),
+      entity: 'users',
+      recordId: userId,
+      fromStatus: current.status,
+      toStatus: 'deactivated',
+      effectiveDate: this.clock.today(),
+      remark: reason,
+      userId: actor.userId,
+    });
+    await this.endSessions(tx, userId, actor, reason);
+    return view({ ...current, status: 'deactivated', row_version: version });
+  }
+
+  /** WF-012: sessions end at once, in the same transaction; history stays. Audit `SESSION.ENDED_BY_ADMIN`. */
+  private async endSessions(
+    tx: Transaction,
+    userId: string,
+    actor: Actor,
+    reason: string,
+  ): Promise<void> {
+    const ended = await this.sessions.endAllForUser(tx, userId, 'deactivated', this.clock.now());
+    await this.audit.write(tx, {
+      id: await this.ids.allocate('AUD', undefined, tx),
+      action: 'SESSION.ENDED_BY_ADMIN',
+      entity: 'users',
+      recordId: userId,
+      oldValue: null,
+      newValue: { sessions_ended: ended, ended_reason: 'deactivated' },
+      userId: actor.userId,
+      hrEmployeeNo: actor.hrEmployeeNo,
+      reason,
     });
   }
 }
