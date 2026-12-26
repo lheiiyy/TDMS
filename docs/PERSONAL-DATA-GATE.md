@@ -25,7 +25,7 @@ Reading guide: "Draft answer" holds only facts that a repository document states
 - KPI and coaching records (ENT-101 to ENT-103): per-officer monthly targets, coaching survey results and team attendance (present, late, absent) by user.
 - Records about people in later modules: trainee enrollments and station results (ENT-041, ENT-042), assessments and grades (ENT-043), TL enrollments (ENT-060), uniform transactions (ENT-063), validations and certifications (ENT-071), attendance (ENT-046), CAPAR findings and photos (ENT-092, ENT-093), files (ENT-005), the audit log (ENT-117, with `hr_employee_no` and old and new values) and the email log (ENT-007, recipient user and template only).
 - Whose data: employees of the company, trainees and Team Leaders, and the Training and Development (TDD) staff who hold accounts ([PLAN](PLAN.md) §13 item 1; DATA-MODEL ENT-020 to ENT-024).
-- What exists today: on staging, with synthetic data only ([STAGING](STAGING.md) intro), the tables built so far: users, sessions and password resets, the audit log, status and record history, the email log, files, the recycle bin, approvals, delegations and the import tables (migrations in `db/migrations`). The person, employee, trainee and CAPAR tables are built by FS-34 to FS-39 and later modules; FS-34 to FS-39 are blocked by this gate ([PLAN](PLAN.md) §11.6).
+- What exists today: on staging, with synthetic data only ([STAGING](STAGING.md) intro), the tables built so far: users, sessions and password resets, the audit log, status and record history, the email log, files, the recycle bin, approvals, delegations and the import tables (migrations in `db/migrations`). The person, employee, trainee and CAPAR tables are built by FS-34 to FS-39 and later modules; FS-34 to FS-39 were blocked by this gate until Leo signed it on 2026-12-26 and are now unblocked for synthetic data only ([PLAN](PLAN.md) §11.6).
 
 **Leo must confirm.**
 - That this list is complete, and whether any field in it should not be collected at all (for example birth date, mobile number, agency name).
@@ -184,7 +184,7 @@ The names, the deputies and the host contact path are blank and stay open as fol
 - Whether Leo, HR or legal advice says a registration or notification applies to this system.
 - Who owns privacy notices and consent wording shown to employees.
 
-**Leo's answer (2026-12-26).** Leo accepts the proposal that:
+**Leo's answer (2026-12-26).** Leo accepts the following:
 
 - the company, not Leo, holds the data protection officer (DPO) duty (NPC Circular 2022-04: registration where there are 250 or more employees, or sensitive data of 1,000 or more people; to be confirmed by the company DPO or legal; not legal advice);
 - Leo asks HR who the DPO is and whether the company is registered;
@@ -223,4 +223,5 @@ Real personal data stays refused until FS-40 and every item below is closed. Bul
 5. Retention periods per category and an erasure path (item 4): ask the company DPO. CD-25 purge stays deferred.
 6. Breach response names: the decider and the contact, with deputies (item 7); the NPC 72-hour rule confirmed by the company DPO or legal.
 7. DPO name, registration status and the DPO review of this gate (item 8); privacy notice and consent wording owner.
-8. Still unanswered: completeness of the inventory, sensitive categories and number of people (item 1); AMB-04 and the written purpose statement (item 2); how a real HR masterlist reaches production (item 6).
+8. Erasure approver and answer time (item 4); free tiers and Cloudflare use (item 3); restore notices and AO-05 file backup (item 5); nightly schedule (item 5); host contact path (item 7).
+9. Still unanswered: completeness of the inventory, sensitive categories and number of people (item 1); AMB-04 and the written purpose statement (item 2); how a real HR masterlist reaches production (item 6).

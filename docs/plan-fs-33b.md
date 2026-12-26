@@ -55,4 +55,4 @@ APPROVED by lheiiyy on 2026-12-26
 
 ## Status
 
-Built in three commits (gate file, D097, status documents). Docs only; tests below.
+Built in three commits (gate file, D097, status documents). Docs only; the checks run are `npm run lint`, `typecheck`, `check:deps`, `lint:layers` and `npm test`, all passing.
