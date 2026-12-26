@@ -7,7 +7,7 @@ import { Clock } from '../settings/clock.port.js';
 import { DeactivationsService, type DeactivationActor } from './deactivations.service.js';
 
 /**
- * API-CONTRACT section 8.12 `deactivations.*` (FS-36, plan L1 option A; existing PERM ids only): request and withdraw
+ * API-CONTRACT section 8.14 `deactivations.*` (FS-36, plan L1 option A; existing PERM ids only): request and withdraw
  * use PERM-115 ("Request deactivation", Admin only). The Admin decides on `POST /api/v1/approvals/:id/decision`
  * (PERM-100 plus the kind's own PERM-115 check); there is no decision route here.
  */

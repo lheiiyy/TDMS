@@ -44,6 +44,10 @@ export class DeactivationApprovalHook implements ApprovalSubjectHook {
     const reason = request.remark?.trim();
     if (!reason)
       throw errors.validation([{ path: 'remark', code: 'REQUIRED', message: 'Required.' }]);
+    const subject = await this.employees.findForRequest(tx, request.subject_id);
+    // The approver cannot decide their own record (WF-008; AR-15): Admin A may request Admin B's record, B may not approve it.
+    if (subject && subject.hr_employee_no === actor.hrEmployeeNo)
+      throw errors.forbidden('You do not have permission to do this.');
     const employee = await this.employees.deactivateInTx(tx, request.subject_id, reason, actor);
     await this.queue.enqueueForDeactivation(
       tx,

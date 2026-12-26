@@ -164,7 +164,7 @@ describe('Employee deactivation approval (integration, real PostgreSQL; FS-36)',
   });
 
   describe('request', () => {
-    it('creates one pending EMPLOYEE_DEACTIVATION request with its history and audit rows', async () => {
+    it('creates one pending EMPLOYEE_DEACTIVATION request with its audit row and leaves the employee active', async () => {
       const emp = await hire('TEST-0001');
       const r = await request(emp);
       expect(r.status).toBe(201);
@@ -274,7 +274,7 @@ describe('Employee deactivation approval (integration, real PostgreSQL; FS-36)',
       expect((await request(emp)).status).toBe(201);
     });
 
-    it('answers NOT_FOUND for an unknown or foreign-kind approval and refuses a missing reason', async () => {
+    it('answers NOT_FOUND for an unknown approval, FORBIDDEN for another user, and refuses a missing reason', async () => {
       expect(
         (await call('POST', '/api/v1/deactivations/APR-999999/withdraw', { reason: 'x' }, 'admin'))
           .status,
@@ -324,6 +324,14 @@ describe('Employee deactivation approval (integration, real PostgreSQL; FS-36)',
       );
       expect(queued.map((x) => x.source_id)).toEqual(['SRC-0001', 'SRC-0002']);
       expect(queued[0]!.reason).toBeTruthy();
+    });
+
+    it('refuses approval by the Admin whose own employee record is the subject', async () => {
+      const emp = await hire(users.admin2.no);
+      const a = (await request(emp, 'admin')).body.data;
+      const d = await decide(a.id, a.row_version, 'approved', 'admin2', 'Approved (test).');
+      expect(d.status).toBe(403);
+      expect(await statusOf(emp)).toBe('active');
     });
 
     it('refuses approval by the requester (rule 9) and without a reason, and leaves the request pending', async () => {
