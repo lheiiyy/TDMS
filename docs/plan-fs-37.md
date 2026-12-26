@@ -84,4 +84,8 @@ Files in scope: apps/api/src/imports/, apps/api/src/persons/, apps/api/src/emplo
 
 Owner checklist: reply `APPROVED` to take every recommended option (L(a) A, L(b) A, L(c) A, L(d) A), or `REVISE:` with the letters you change.
 
-AWAITING APPROVAL
+APPROVED by Leo (owner proxy, issue #227) on 2026-12-26, L(a) to L(d) option A.
+
+## Status
+
+Built on `claude/fs-37`: T1 to T6 (commits `FS-37 T1` to `FS-37 T6`). Deviations from the plan: (1) the review report lists a possible duplicate as `POSSIBLE_DUPLICATE` on `mobile` without person ids (the FS-31 row problem has a column and a code only; the ids are read with the existing duplicate check; PLAN section 15 item 22(b)); (2) a repeated commit is a `CONFLICT` (the batch is already `recorded`), not a replay of the result; (3) the `createIn` rollback test lives in `imports.tdd.int.spec.ts`. Test results are in the PR body.
