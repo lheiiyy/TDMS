@@ -25,6 +25,16 @@ export interface NaturalKey {
 export interface CreatedRecord {
   type: string;
   id: string;
+  /**
+   * A one-time secret made by the create (FS-37: a temporary password). It lives in memory for the commit request and
+   * is shown once in the commit response; the framework never writes it to a row, the summary, an audit row or a log.
+   */
+  secret?: OneTimeSecret;
+}
+
+export interface OneTimeSecret {
+  userId: string;
+  temporaryPassword: string;
 }
 
 /**

@@ -33,6 +33,7 @@ export * as approvalRules from './approval-rules.js';
 export * as delegationRules from './delegation-rules.js';
 export * as importRules from './import-rules.js';
 export * as masterImportRules from './master-import-rules.js';
+export * as tddTeamRules from './tdd-team-rules.js';
 export * as fileRules from './file-rules.js';
 export * as backupRules from './backup-rules.js';
 export * as integrityRules from './integrity-rules.js';

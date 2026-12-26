@@ -1,4 +1,15 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
 import { envelope, errors } from '@tdms/shared';
 import type { AuthRequest } from '../auth/auth-http.js';
 import { Perm } from '../authz/perm.decorator.js';
@@ -11,7 +22,8 @@ import { ImportsService } from './imports.service.js';
  * API-CONTRACT section 8.8 `import.*` (FS-31, plan L2 and L5, option A; no new PERM id). Every route is gated by
  * PERM-044 (the matrix cell for Admin is now Y). PERM-045 (FLAG-001 only) is a qualifier the matrix cannot hold, so the
  * service applies it to verify, commit and reject: a trainee import needs a FLAG-001 holder who is not the submitter,
- * any other kind needs an Admin. The actor comes from the session only; the routes are organisation-wide (scope `all`).
+ * any other kind needs an Admin. The service also refuses the whole `tdd_team` kind to anyone but an Admin (FS-37).
+ * The actor comes from the session only; the routes are organisation-wide (scope `all`).
  */
 @Controller('api/v1/imports')
 export class ImportsController {
@@ -117,6 +129,7 @@ export class ImportsController {
   /** `import.commit`: `{row_version}`; a backup is taken first. Audit `IMPORT.COMMITTED`. */
   @Post(':id/commit')
   @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
   @Perm('PERM-044')
   async commit(@Req() req: AuthRequest, @Param('id') id: string, @Body() body: unknown) {
     return envelope.success(await this.imports.commit(id, body, this.actor(req)), this.meta());

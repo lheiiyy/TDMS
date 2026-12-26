@@ -124,40 +124,76 @@ export class EmployeesService {
   /** Creates the employee and its first assignment (from the hire date, or today) in one transaction. */
   async create(body: unknown, actor: Actor): Promise<EmployeeRow> {
     const input = check(employeeRules.checkEmployeeCreate(body));
+    this.assertNotFuture(input);
+    return this.uow.run((tx) => this.insertIn(tx, input, actor));
+  }
+
+  /**
+   * Creates the employee and its first assignment inside the caller's transaction (FS-37: the import commit;
+   * `create` runs the same code). Same checks, history-free insert, audit row and errors as `create`.
+   */
+  async createIn(tx: Transaction, body: unknown, actor: Actor): Promise<EmployeeRow> {
+    const input = check(employeeRules.checkEmployeeCreate(body));
+    this.assertNotFuture(input);
+    return this.insertIn(tx, input, actor);
+  }
+
+  /** Read only (FS-37): the id of the active employee that holds an HR number, if any. The caller owns the transaction. */
+  async activeHolderOfHrNumber(tx: Transaction, hrNumber: string): Promise<string | null> {
+    return this.repo.activeHolderOfHrNumber(tx, hrNumber);
+  }
+
+  /** Read only (FS-37): do the location and position exist and are they active? Returns the failing field or null. */
+  async referenceProblem(
+    tx: Transaction,
+    locationId: string,
+    positionId: string,
+  ): Promise<'location_id' | 'position_id' | null> {
+    if (!(await this.repo.locationActive(tx, locationId))) return 'location_id';
+    if (!(await this.repo.positionActive(tx, positionId))) return 'position_id';
+    return null;
+  }
+
+  private assertNotFuture(input: employeeRules.EmployeeCreateInput): void {
     if (input.date_hired !== null && input.date_hired > this.clock.today())
       throw bad('date_hired', 'Cannot be in the future.');
-    return this.uow.run(async (tx) => {
-      await this.repo.lockKey(tx, `employee-hr:${input.hr_employee_no}`);
-      await this.repo.lockKey(tx, `employee-person:${input.person_id}`);
-      const person = await this.repo.personState(tx, input.person_id);
-      if (!person) throw bad('person_id', 'Unknown person.');
-      if (!person.is_active || person.merged_into_id !== null)
-        throw bad('person_id', 'Person is not active.');
-      await this.requireLocationAndPosition(tx, input.location_id, input.position_id);
-      if ((await this.repo.employeeOfPerson(tx, input.person_id)) !== null)
-        throw errors.conflict({}, PERSON_TAKEN);
-      if ((await this.repo.activeHolderOfHrNumber(tx, input.hr_employee_no)) !== null)
-        throw errors.conflict({}, HR_TAKEN);
-      const saved = await this.repo.insert(
-        tx,
-        { id: await this.ids.allocate('EMP', undefined, tx), ...input },
-        actor.userId,
-      );
-      await this.repo.insertAssignment(
-        tx,
-        {
-          id: await this.ids.allocate('ASG', undefined, tx),
-          employee_id: saved.id,
-          location_id: saved.location_id,
-          position_id: saved.position_id,
-          effective_from: input.date_hired ?? this.clock.today(),
-          reason: null,
-        },
-        actor.userId,
-      );
-      await this.writeAudit(tx, EMPLOYEE_EVENTS.created, saved.id, null, actor, null);
-      return saved;
-    });
+  }
+
+  private async insertIn(
+    tx: Transaction,
+    input: employeeRules.EmployeeCreateInput,
+    actor: Actor,
+  ): Promise<EmployeeRow> {
+    await this.repo.lockKey(tx, `employee-hr:${input.hr_employee_no}`);
+    await this.repo.lockKey(tx, `employee-person:${input.person_id}`);
+    const person = await this.repo.personState(tx, input.person_id);
+    if (!person) throw bad('person_id', 'Unknown person.');
+    if (!person.is_active || person.merged_into_id !== null)
+      throw bad('person_id', 'Person is not active.');
+    await this.requireLocationAndPosition(tx, input.location_id, input.position_id);
+    if ((await this.repo.employeeOfPerson(tx, input.person_id)) !== null)
+      throw errors.conflict({}, PERSON_TAKEN);
+    if ((await this.repo.activeHolderOfHrNumber(tx, input.hr_employee_no)) !== null)
+      throw errors.conflict({}, HR_TAKEN);
+    const saved = await this.repo.insert(
+      tx,
+      { id: await this.ids.allocate('EMP', undefined, tx), ...input },
+      actor.userId,
+    );
+    await this.repo.insertAssignment(
+      tx,
+      {
+        id: await this.ids.allocate('ASG', undefined, tx),
+        employee_id: saved.id,
+        location_id: saved.location_id,
+        position_id: saved.position_id,
+        effective_from: input.date_hired ?? this.clock.today(),
+        reason: null,
+      },
+      actor.userId,
+    );
+    await this.writeAudit(tx, EMPLOYEE_EVENTS.created, saved.id, null, actor, null);
+    return saved;
   }
 
   async update(id: string, body: unknown, actor: Actor): Promise<EmployeeRow> {

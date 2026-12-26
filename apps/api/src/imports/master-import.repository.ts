@@ -2,8 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { assertTransaction, type Transaction } from '../database/transaction.js';
 import type { CreatedRecord } from './importer.port.js';
 
-/** The master tables the FS-32 importers write (through their owning services) and read. A fixed list, never input. */
-export type MasterTable = 'brands' | 'regions' | 'locations' | 'positions' | 'stations';
+/** The tables the FS-32 importers (and, `persons`, the FS-37 TDD team importer) write (through their owning services) and read. A fixed list, never input. */
+export type MasterTable = 'brands' | 'regions' | 'locations' | 'positions' | 'stations' | 'persons';
 
 /**
  * The only SQL of the FS-32 importers (read only; they write through the owning services, plan S3). The idempotency

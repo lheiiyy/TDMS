@@ -137,6 +137,14 @@ describe('import rules: who may decide', () => {
   it('refuses a __proto__ header', () => {
     assert.ok(!r.parseCsv('a,__proto__\n1,2\n').ok);
   });
+  it('lets only an Admin use the tdd_team kind (FS-37); PERM-044 alone decides the others', () => {
+    assert.equal(r.mayUseKind('tdd_team', 'admin'), true);
+    for (const role of ['officer', 'supervisor', 'manager', 'senior', '']) {
+      assert.equal(r.mayUseKind('tdd_team', role), false);
+      assert.equal(r.mayUseKind('trainee', role), true);
+      assert.equal(r.mayUseKind('store', role), true);
+    }
+  });
   it('leaves the other kinds to an Admin', () => {
     assert.equal(r.mayDecide('history', who(), 'USR-0001').allowed, true);
     assert.equal(

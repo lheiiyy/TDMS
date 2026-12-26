@@ -55,42 +55,89 @@ export class UsersAdminService {
     const req = checked.value;
     const temporaryPassword = generateTemporaryPassword();
     const passwordHash = await this.hasher.hash(temporaryPassword);
-    const created = await this.uow.run(async (tx) => {
-      const taken = await this.users.findTaken(tx, req.hrEmployeeNo, req.shortName);
-      const fields = [
-        ...(taken.employeeNo ? [duplicate('hr_employee_no')] : []),
-        ...(taken.shortName ? [duplicate('short_name')] : []),
-      ];
-      if (fields.length > 0) throw errors.validation(fields);
-      const id = await this.ids.allocate('USR', undefined, tx);
-      const row = await this.users.insertUser(tx, {
-        id,
-        hrEmployeeNo: req.hrEmployeeNo,
-        shortName: req.shortName,
-        roleCode: req.roleCode,
-        passwordHash,
-        createdBy: actor.userId,
-      });
-      await this.audit.write(tx, {
-        id: await this.ids.allocate('AUD', undefined, tx),
-        action: 'USER.CREATED',
-        entity: 'users',
-        recordId: id,
-        oldValue: null,
-        newValue: {
-          hr_employee_no: row.hr_employee_no,
-          short_name: row.short_name,
-          role_code: row.role_code,
-          status: row.status,
-          must_change_password: true,
-        },
-        userId: actor.userId,
-        hrEmployeeNo: actor.hrEmployeeNo,
-        reason: req.reason === '' ? null : req.reason,
-      });
-      return row;
-    });
+    const created = await this.uow.run((tx) => this.createIn(tx, req, passwordHash, actor));
     return { ...view(created), temporary_password: temporaryPassword };
+  }
+
+  /**
+   * A new temporary password and its argon2id hash (FS-37: the import commit prepares them before the write). The
+   * plain value is for the one response that shows it; the caller must never store, log or audit it.
+   */
+  async newTemporaryCredential(): Promise<{ password: string; hash: string }> {
+    const password = generateTemporaryPassword();
+    return { password, hash: await this.hasher.hash(password) };
+  }
+
+  /** Read only (FS-37): which of the sign-in handle and short name an account already holds. */
+  async takenIn(
+    tx: Transaction,
+    hrEmployeeNo: string,
+    shortName: string,
+  ): Promise<{ employeeNo: boolean; shortName: boolean }> {
+    return this.users.findTaken(tx, hrEmployeeNo, shortName);
+  }
+
+  /**
+   * Creates the account inside the caller's transaction (FS-37: the import commit; `create` calls it) with a password
+   * hash the caller prepared: `must_change_password` is true, the audit row holds neither the password nor its hash.
+   * `personId`, when given, links the account to the person (ENT-024 `person_id`) with a history row.
+   */
+  async createIn(
+    tx: Transaction,
+    req: rules.CreateRequest,
+    passwordHash: string,
+    actor: Actor,
+    personId: string | null = null,
+  ) {
+    const taken = await this.users.findTaken(tx, req.hrEmployeeNo, req.shortName);
+    const fields = [
+      ...(taken.employeeNo ? [duplicate('hr_employee_no')] : []),
+      ...(taken.shortName ? [duplicate('short_name')] : []),
+    ];
+    if (fields.length > 0) throw errors.validation(fields);
+    const id = await this.ids.allocate('USR', undefined, tx);
+    let row = await this.users.insertUser(tx, {
+      id,
+      hrEmployeeNo: req.hrEmployeeNo,
+      shortName: req.shortName,
+      roleCode: req.roleCode,
+      passwordHash,
+      createdBy: actor.userId,
+    });
+    if (personId !== null) {
+      await this.users.setPersonId(tx, id, personId, actor.userId);
+      await this.history.writeFields(tx, [
+        {
+          id: await this.ids.allocate('HIS', undefined, tx),
+          entity: 'users',
+          recordId: id,
+          field: 'person_id',
+          oldValue: null,
+          newValue: personId,
+          userId: actor.userId,
+        },
+      ]);
+      row = { ...row, row_version: row.row_version + 1 };
+    }
+    await this.audit.write(tx, {
+      id: await this.ids.allocate('AUD', undefined, tx),
+      action: 'USER.CREATED',
+      entity: 'users',
+      recordId: id,
+      oldValue: null,
+      newValue: {
+        hr_employee_no: row.hr_employee_no,
+        short_name: row.short_name,
+        role_code: row.role_code,
+        status: row.status,
+        must_change_password: true,
+        ...(personId !== null ? { person_id: personId } : {}),
+      },
+      userId: actor.userId,
+      hrEmployeeNo: actor.hrEmployeeNo,
+      reason: req.reason === '' ? null : req.reason,
+    });
+    return row;
   }
 
   async changeRole(userId: string, body: unknown, actor: Actor) {
