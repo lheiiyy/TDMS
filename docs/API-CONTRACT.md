@@ -289,7 +289,7 @@ Conventions: **K** = kind (R/W/J/F). **Conc** = `rv` (row_version), `sup` (super
 | --- | --- | --- | --- | --- |
 | `persons.get` | R | PERM-061 (M Sr A) | — | none. FS-34: `GET /api/v1/persons/:id` with its aliases |
 | `persons.matchCandidates` | R | PERM-061 (M Sr A) | — | Duplicate/possible-match check (D006, D044): returns proposals only. FS-34: `POST /api/v1/persons/duplicate-check` |
-| `persons.merge` | W | S M Sr A ⛔ (single writer PersonService; rule per packet) | rv | `PERSON.MERGED`; person ID never changes |
+| `persons.merge` | W | PERM-114 (A, reason) | rv | `PERSON.MERGED`; person ID never changes. FS-34: `POST /api/v1/persons/:id/merge`; `{into_id}` previews, `{into_id, confirm: true, reason, row_version, into_row_version}` merges; the merged-away person is deactivated and linked (`merged_into_id`), never deleted |
 | `persons.list` | R | PERM-061 (M Sr A) | — | none. FS-34: `GET /api/v1/persons`, `include_inactive`, cursor |
 | `persons.create` | W | PERM-110 (A) | — | `PERSON.CREATED`. FS-34: `POST /api/v1/persons`; a possible duplicate gives CONFLICT unless `confirm_not_duplicate` and `reason` are sent |
 | `persons.update` | W | PERM-110 (A) | rv | `PERSON.UPDATED`. FS-34: `PATCH /api/v1/persons/:id` |
