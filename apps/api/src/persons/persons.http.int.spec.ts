@@ -660,6 +660,35 @@ describe('Persons HTTP API (integration, real PostgreSQL)', () => {
       expect(await count(`persons where id = '${a.id}' and is_active`)).toBe(1);
     });
 
+    it('a person deactivated after the preview answers CONFLICT (stale row_version), and VALIDATION once the version is current', async () => {
+      const a = await create(76);
+      const b = await create(77);
+      const body = { into_id: b.id, confirm: true, reason: 'Same person' };
+      expect((await merge(a.id, { into_id: b.id })).status).toBe(200);
+      const off = await call('POST', `/api/v1/persons/${b.id}/deactivate`, {
+        role: 'admin',
+        body: { row_version: 1, reason: 'Synthetic test' },
+      });
+      expect(off.status).toBe(200);
+      const stale = await merge(a.id, { ...body, row_version: 1, into_row_version: 1 });
+      expect(stale.status).toBe(409);
+      const staleFrom = await merge(b.id, {
+        ...body,
+        into_id: a.id,
+        row_version: 1,
+        into_row_version: 1,
+      });
+      expect(staleFrom.status).toBe(409);
+      const current = await merge(a.id, { ...body, row_version: 1, into_row_version: 2 });
+      expect(current.status).toBe(400);
+      expect(
+        await count(
+          `audit_log where action = 'PERSON.MERGED' and record_id in ('${a.id}', '${b.id}')`,
+        ),
+      ).toBe(0);
+      expect(await count(`persons where id = '${a.id}' and is_active`)).toBe(1);
+    });
+
     it('refuses a self-merge, an unknown person, an inactive person and one already merged away', async () => {
       const a = await create(69);
       const b = await create(70);
@@ -701,7 +730,8 @@ describe('Persons HTTP API (integration, real PostgreSQL)', () => {
         into_row_version: 1,
       });
       const rs = await Promise.all([merge(a.id, body(b.id)), merge(b.id, body(a.id))]);
-      expect(rs.map((r) => r.status).sort()).toEqual([200, 400]);
+      // the winner changed the shared person, so the loser holds a stale row_version
+      expect(rs.map((r) => r.status).sort()).toEqual([200, 409]);
       expect(
         await count(
           `audit_log where action = 'PERSON.MERGED' and record_id in ('${a.id}', '${b.id}')`,
@@ -764,68 +794,86 @@ describe('Persons HTTP API (integration, real PostgreSQL)', () => {
         const a = await call('POST', '/api/v1/persons', { role: 'admin', body: full });
         expect(a.status).toBe(201);
         const id = a.body.data.id as string;
-        const note = (r: { status: number; body: unknown }) => {
+        const note = <T extends { status: number; body: unknown }>(expected: number, r: T): T => {
+          expect(r.status).toBe(expected);
           if (r.status >= 400) errorBodies.push(JSON.stringify(r.body));
           return r;
         };
         // failures first: duplicate hit, bad field, stale version, unknown person, denied role
-        note(await call('POST', '/api/v1/persons', { role: 'admin', body: full }));
+        note(409, await call('POST', '/api/v1/persons', { role: 'admin', body: full }));
         note(
+          400,
           await call('POST', '/api/v1/persons', {
             role: 'admin',
             body: { ...full, mobile: 'ZQ-bad', birth_date: 'ZQ-9' },
           }),
         );
         note(
+          409,
           await call('PATCH', `/api/v1/persons/${id}`, {
             role: 'admin',
             body: { row_version: 9, last_name: LAST },
           }),
         );
-        note(await call('GET', '/api/v1/persons/PER-999999', { role: 'admin' }));
-        note(await call('POST', '/api/v1/persons', { role: 'officer', body: full }));
+        note(404, await call('GET', '/api/v1/persons/PER-999999', { role: 'admin' }));
+        note(403, await call('POST', '/api/v1/persons', { role: 'officer', body: full }));
+        // duplicate-check takes only the key fields: the full body is refused, the key alone is answered
         note(
+          400,
           await call('POST', '/api/v1/persons/duplicate-check', { role: 'manager', body: full }),
         );
+        note(
+          200,
+          await call('POST', '/api/v1/persons/duplicate-check', {
+            role: 'manager',
+            body: { first_name: NAME, last_name: LAST, mobile: MOBILE, birth_date: BIRTH },
+          }),
+        );
         // successes: read, list, edit, alias add and end-date, deactivate, reactivate
-        note(await call('GET', `/api/v1/persons/${id}`, { role: 'admin' }));
-        note(await call('GET', '/api/v1/persons', { role: 'admin' }));
+        note(200, await call('GET', `/api/v1/persons/${id}`, { role: 'admin' }));
+        note(200, await call('GET', '/api/v1/persons', { role: 'admin' }));
         const dup = await call('POST', '/api/v1/persons', {
           role: 'admin',
           body: { ...full, confirm_not_duplicate: true, reason: 'ZQREASON synthetic' },
         });
-        note(dup);
+        note(201, dup);
         note(
+          200,
           await call('PATCH', `/api/v1/persons/${id}`, {
             role: 'admin',
             body: { row_version: 1, suffix: 'Zqsfx2' },
           }),
         );
         const al = note(
+          201,
           await call('POST', `/api/v1/persons/${id}/aliases`, {
             role: 'admin',
             body: { alias_type: 'TEMP', value: ALIAS, valid_from: '2026-01-01' },
           }),
         );
         note(
+          400,
           await call('POST', `/api/v1/persons/${id}/aliases`, {
             role: 'admin',
             body: { alias_type: 'TEMP', value: ALIAS, valid_from: '2026-02-01' },
           }),
         );
         note(
+          200,
           await call('POST', `/api/v1/persons/${id}/aliases/${al.body.data.id}/end-date`, {
             role: 'admin',
             body: { valid_to: '2026-06-30' },
           }),
         );
         note(
+          200,
           await call('POST', `/api/v1/persons/${id}/deactivate`, {
             role: 'admin',
             body: { row_version: 2, reason: 'Synthetic test' },
           }),
         );
         note(
+          200,
           await call('POST', `/api/v1/persons/${id}/reactivate`, {
             role: 'admin',
             body: { row_version: 3, reason: 'Synthetic test' },
@@ -834,18 +882,21 @@ describe('Persons HTTP API (integration, real PostgreSQL)', () => {
         // merge: preview, refusal, stale, done
         const other = dup.body.data.id as string;
         note(
+          200,
           await call('POST', `/api/v1/persons/${id}/merge`, {
             role: 'admin',
             body: { into_id: other },
           }),
         );
         note(
+          400,
           await call('POST', `/api/v1/persons/${id}/merge`, {
             role: 'admin',
             body: { into_id: id },
           }),
         );
         note(
+          409,
           await call('POST', `/api/v1/persons/${id}/merge`, {
             role: 'admin',
             body: {
@@ -858,6 +909,7 @@ describe('Persons HTTP API (integration, real PostgreSQL)', () => {
           }),
         );
         note(
+          200,
           await call('POST', `/api/v1/persons/${id}/merge`, {
             role: 'admin',
             body: {
@@ -873,6 +925,8 @@ describe('Persons HTTP API (integration, real PostgreSQL)', () => {
         cap.stop();
       }
       const logs = cap.text();
+      // proves that the request lines were captured, so the checks below do not pass on an empty text
+      expect(logs).toContain('/merge');
       for (const seed of SEEDS) expect(logs).not.toContain(seed);
       const bodies = errorBodies.join('\n');
       expect(errorBodies.length).toBeGreaterThan(5);

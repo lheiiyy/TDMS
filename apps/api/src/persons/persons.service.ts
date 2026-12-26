@@ -250,12 +250,16 @@ export class PersonsService {
       const refusal = personRules.mergeRefusal(from, into);
       if (refusal === 'SAME')
         throw errors.validation([{ path: 'into_id', code: 'VALUE', message: 'Same person.' }]);
+      // Stale versions answer CONFLICT before the status check: a person deactivated or merged after the preview is
+      // a change the caller has not seen, not bad input.
+      if (input.confirm) {
+        if (from.row_version !== input.rowVersion) throw errors.conflict(from);
+        if (into.row_version !== input.intoRowVersion) throw errors.conflict(into);
+      }
       if (refusal === 'INACTIVE')
         throw errors.validation([{ path: 'id', code: 'VALUE', message: 'Cannot merge.' }]);
       if (!input.confirm)
         return { merged: false, confirm_required: true, from: summary(from), into: summary(into) };
-      if (from.row_version !== input.rowVersion) throw errors.conflict(from);
-      if (into.row_version !== input.intoRowVersion) throw errors.conflict(into);
       const saved = await this.repo.update(
         tx,
         id,
