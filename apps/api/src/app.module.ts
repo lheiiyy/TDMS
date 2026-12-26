@@ -24,6 +24,7 @@ import { JobsModule } from './jobs/jobs.module.js';
 import { LookupsModule } from './lookups/lookups.module.js';
 import { MailModule } from './mail/mail.module.js';
 import { MasterDataModule } from './master-data/master-data.module.js';
+import { PersonsModule } from './persons/persons.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { WorkingDaysModule } from './working-days/working-days.module.js';
 
@@ -57,6 +58,8 @@ import { WorkingDaysModule } from './working-days/working-days.module.js';
     BackupModule,
     // FS-31: the import framework (PERM-044; the verify, commit and reject rule follows PERM-045).
     ImportsModule,
+    // FS-34: persons and aliases (PERM-061, PERM-110, PERM-114; duplicate check D006).
+    PersonsModule,
   ],
   controllers: [HealthController, ReadyController],
   providers: [

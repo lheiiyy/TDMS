@@ -81,6 +81,7 @@ test('the real db/migrations: up from empty, a second up is a no-op, down return
       '0020_delegations',
       '0021_import_framework',
       '0022_import_master_kinds',
+      '0023_persons',
     ]);
     assert.deepEqual(await userTables(url), [
       '_meta',
@@ -100,6 +101,8 @@ test('the real db/migrations: up from empty, a second up is a no-op, down return
       'locations',
       'lookups',
       'password_resets',
+      'person_aliases',
+      'persons',
       'positions',
       'reassignment_queue',
       'record_history',
@@ -144,6 +147,7 @@ test('the real db/migrations: up from empty, a second up is a no-op, down return
         '0020',
         '0021',
         '0022',
+        '0023',
       ],
     );
 
@@ -171,14 +175,15 @@ test('0022 down is refused while a master kind batch exists, and changes nothing
       "insert into import_batches (id, kind, uploaded_by) values ('IMP-000001', 'brand', 'USR-0001')",
     );
     await assert.rejects(
-      runMigrations({ url, dir: REAL_DIR, command: 'down' }),
+      runMigrations({ url, dir: REAL_DIR, command: 'down', steps: 2 }),
       /import_batches_kind_values/,
     );
     const batches = await query(url, 'select id, kind from import_batches');
     assert.deepEqual(batches.rows, [{ id: 'IMP-000001', kind: 'brand' }]);
     const latest = await runMigrations({ url, dir: REAL_DIR, command: 'up' });
-    assert.deepEqual(latest.ran, []);
-    assert.equal(latest.applied.at(-1).version, '0022');
+    // FS-34: 0023 sits above 0022, so the two-step down first rolled 0023 back (it has its own transaction); up re-applies it.
+    assert.deepEqual(latest.ran, ['0023_persons']);
+    assert.equal(latest.applied.at(-1).version, '0023');
     await query(
       url,
       "insert into import_batches (id, kind, uploaded_by) values ('IMP-000002', 'station', 'USR-0001')",

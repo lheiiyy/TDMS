@@ -23,6 +23,7 @@ const SENSITIVE_KEY_PARTS = [
   'empno',
   'email',
   'address',
+  'alias',
 ];
 
 const MAX_DEPTH = 8;

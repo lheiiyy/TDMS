@@ -287,9 +287,14 @@ Conventions: **K** = kind (R/W/J/F). **Conc** = `rv` (row_version), `sup` (super
 
 | Method | K | Perm | Conc | Audit / note |
 | --- | --- | --- | --- | --- |
-| `persons.get` | R | all TDD (scope) | — | none |
-| `persons.matchCandidates` | R | O S M Sr A | — | Duplicate/possible-match check (D006, D044): returns proposals only |
+| `persons.get` | R | PERM-061 (M Sr A) | — | none. FS-34: `GET /api/v1/persons/:id` with its aliases |
+| `persons.matchCandidates` | R | PERM-061 (M Sr A) | — | Duplicate/possible-match check (D006, D044): returns proposals only. FS-34: `POST /api/v1/persons/duplicate-check` |
 | `persons.merge` | W | S M Sr A ⛔ (single writer PersonService; rule per packet) | rv | `PERSON.MERGED`; person ID never changes |
+| `persons.list` | R | PERM-061 (M Sr A) | — | none. FS-34: `GET /api/v1/persons`, `include_inactive`, cursor |
+| `persons.create` | W | PERM-110 (A) | — | `PERSON.CREATED`. FS-34: `POST /api/v1/persons`; a possible duplicate gives CONFLICT unless `confirm_not_duplicate` and `reason` are sent |
+| `persons.update` | W | PERM-110 (A) | rv | `PERSON.UPDATED`. FS-34: `PATCH /api/v1/persons/:id` |
+| `persons.deactivate` / `reactivate` | W | PERM-114 (A, reason) | rv | `PERSON.DEACTIVATED` / `PERSON.REACTIVATED`. FS-34 |
+| `persons.aliasAdd` / `aliasEndDate` | W | PERM-110 (A) | — | `PERSON.ALIAS_ADDED` / `PERSON.ALIAS_ENDED`. FS-34: `POST /api/v1/persons/:id/aliases` and `.../aliases/:aliasId/end-date`; no remove |
 | `employees.list` / `get` | R | all TDD; SH/AM scope (v2) | — | none |
 | `employees.create` | W | A (HR import) / single add ⛔ AMB-04 | — | `EMPLOYEE.CREATED` |
 | `employees.update` | W | ⛔ AMB-04; A(reason) | rv | `EMPLOYEE.UPDATED` (field history) |

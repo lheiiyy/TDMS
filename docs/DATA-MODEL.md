@@ -98,11 +98,15 @@ Resolved 2026-10-17 (D072): §7.10 "one row per changed field" applies to histor
 - **Deactivation / delete:** D; B only if no references. A person is never merged silently: merge = reviewed action with audit.
 - **Version:** optimistic `row_version`.
 
+- **Schema note (FS-34, migration `0023`):** `persons` has `id` (`PER-nnnnnn`), the name fields, `mobile` (stored as digits only, 7 to 15, L2), `birth_date`, `legacy_ref`, `is_active`, the MUT columns, and one added column `merged_into_id` (nullable key to `persons`, set only with `is_active = false`; it links a merged-away person, L3). Index `(lower(last_name), lower(first_name), mobile)` serves the duplicate check D006. `users.person_id` now has its key to `persons`. No row is deleted.
+
 ### ENT-021 person_aliases — `PAL-`† — APP
 
 - **Purpose:** keep TEMP ID and HR number as aliases of one person (D044, §7.10).
 - **Fields:** person_id, alias_type (TEMP / HR_NO), value (text), valid_from, valid_to.
 - **PK / FK:** PK id; FK person_id. **Status:** none. **History:** A. **Owner:** PersonService. **Deact/Delete:** X (end-dated, never removed). **Version:** none.
+
+- **Schema note (FS-34, migration `0023`):** `person_aliases` has `id` (`PAL-nnnnnn`), `person_id`, `alias_type` (`TEMP` or `HR_NO`), `value`, `valid_from`, `valid_to` (null while open; never earlier than `valid_from`), `created_at`, `created_by`. Index `(alias_type, value)`. An alias is end-dated once and never removed; overlapping windows of the same type and value are refused by the service.
 
 ### ENT-022 employees — `EMP-` — MUT
 
