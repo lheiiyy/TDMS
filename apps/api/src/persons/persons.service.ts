@@ -6,6 +6,8 @@ import { IdService } from '../database/id.service.js';
 import type { Transaction } from '../database/transaction.js';
 import { UnitOfWork } from '../database/unit-of-work.js';
 import { requireInScope } from '../authz/scope.js';
+import { UserPersonLinkService } from '../auth/user-person-link.service.js';
+import { EmployeesService } from '../employees/employees.service.js';
 import { PersonsRepository, type AliasRow, type PersonRow } from './persons.repository.js';
 
 const ENTITY = 'persons';
@@ -68,6 +70,8 @@ export interface MergeResult {
   confirm_required: boolean;
   from: MatchSummary;
   into: MatchSummary;
+  /** What the merge moves to the survivor (FS-35 L4): ids only, never a value. */
+  moves: { employee: boolean; user: boolean };
 }
 
 export type PersonWithAliases = PersonRow & { aliases: AliasRow[] };
@@ -88,6 +92,8 @@ const summary = (p: PersonRow): MatchSummary => ({
 });
 
 /** Fixed text: a message never carries a name, a number or a date. */
+const LINK_REFUSED_MESSAGE =
+  'Both persons already have an employee record or a user account; resolve this first.';
 const DUPLICATE_MESSAGE = 'A possible duplicate person exists.';
 
 /**
@@ -104,6 +110,8 @@ export class PersonsService {
     private readonly audit: AuditWriter,
     private readonly history: HistoryWriter,
     private readonly ids: IdService,
+    private readonly employees: EmployeesService,
+    private readonly userLinks: UserPersonLinkService,
   ) {}
 
   async list(query: unknown): Promise<{ items: PersonRow[]; page: CursorPage }> {
@@ -258,8 +266,23 @@ export class PersonsService {
       }
       if (refusal === 'INACTIVE')
         throw errors.validation([{ path: 'id', code: 'VALUE', message: 'Cannot merge.' }]);
+      // L4: the employee and the user account follow the merge to the survivor; if both persons already have one, a
+      // human resolves it first, so the merge is refused and nothing is written.
+      const employeePlan = await this.employees.planPersonLink(tx, id, into.id);
+      const userPlan = await this.userLinks.plan(tx, id, into.id);
+      if (employeePlan === 'refuse' || userPlan === 'refuse')
+        throw errors.validation([
+          { path: 'into_id', code: 'VALUE', message: LINK_REFUSED_MESSAGE },
+        ]);
+      const moves = { employee: employeePlan === 'move', user: userPlan === 'move' };
       if (!input.confirm)
-        return { merged: false, confirm_required: true, from: summary(from), into: summary(into) };
+        return {
+          merged: false,
+          confirm_required: true,
+          from: summary(from),
+          into: summary(into),
+          moves,
+        };
       const saved = await this.repo.update(
         tx,
         id,
@@ -276,7 +299,15 @@ export class PersonsService {
         actor,
         input.reason,
       );
-      return { merged: true, confirm_required: false, from: summary(saved), into: summary(into) };
+      if (moves.employee) await this.employees.movePersonLink(tx, id, into.id, actor, input.reason);
+      if (moves.user) await this.userLinks.move(tx, id, into.id, actor, input.reason);
+      return {
+        merged: true,
+        confirm_required: false,
+        from: summary(saved),
+        into: summary(into),
+        moves,
+      };
     });
   }
 

@@ -12,6 +12,7 @@ import { PasswordResetsRepository } from './password-resets.repository.js';
 import { proxyHopsFromEnv, ResetRateLimiter, TRUSTED_PROXY_HOPS } from './reset-rate-limiter.js';
 import { SessionGuard } from './session.guard.js';
 import { SessionsRepository } from './sessions.repository.js';
+import { UserPersonLinkService } from './user-person-link.service.js';
 import { UsersRepository } from './users.repository.js';
 
 @Module({
@@ -21,6 +22,7 @@ import { UsersRepository } from './users.repository.js';
   providers: [
     { provide: PasswordHasher, useClass: Argon2idHasher },
     UsersRepository,
+    UserPersonLinkService,
     SessionsRepository,
     AuthService,
     SessionGuard,
@@ -34,6 +36,7 @@ import { UsersRepository } from './users.repository.js';
     SessionGuard,
     PasswordHasher,
     UsersRepository,
+    UserPersonLinkService,
     SessionsRepository,
     PasswordResetsRepository,
   ],
