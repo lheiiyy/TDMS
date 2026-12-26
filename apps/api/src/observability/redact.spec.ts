@@ -35,6 +35,10 @@ describe('redact (by key name, case-insensitive, any depth)', () => {
     'emp_no',
     'email',
     'homeAddress',
+    'suffix',
+    'middle_name',
+    'legacy_ref',
+    'aliasValue',
   ];
 
   it.each(sensitive)('redacts the value under the key %s', (key) => {
