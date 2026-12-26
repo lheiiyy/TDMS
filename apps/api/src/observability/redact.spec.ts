@@ -42,6 +42,12 @@ describe('redact (by key name, case-insensitive, any depth)', () => {
     'agency_name',
     'agencyName',
     'hr_employee_no',
+    // FS-37: the TDD team importer's fields and its one-time passwords
+    'temporary_password',
+    'temporaryPassword',
+    'temporary_passwords',
+    'short_name',
+    'shortName',
   ];
 
   it.each(sensitive)('redacts the value under the key %s', (key) => {
