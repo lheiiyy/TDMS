@@ -35,4 +35,8 @@ Commits: every commit starts with `FS-33`.
 
 READY: repository access (public repository, so no personal data or real names in the file), labels, skill, CI workflows (3), merge commits allowed. NOT REQUIRED: branch protection (`loop_gh.py merge` is the gate), hosting (deploy off). Owner checklist: review the draft, answer each "Leo must confirm" item and sign in a later step.
 
-AWAITING APPROVAL
+APPROVED by Leo (lheiiyy) on 2026-12-26
+
+## Status
+
+Built. T1 `docs/PERSONAL-DATA-GATE.md`, T2 D096, T3 PLAN §6 and §15, T4 PROJECT-STATE, CHANGELOG. The gate is not passed. Tests: see the PR.
