@@ -26,6 +26,7 @@ describe('AuditWriter (unit)', () => {
       'IMPORT.REJECTED',
       'MONTH.REOPENED',
       'PERSON.DEACTIVATED',
+      'PERSON.MERGED',
       'PERSON.REACTIVATED',
       'USER.DEACTIVATED',
       'USER.REACTIVATED',

@@ -145,8 +145,8 @@ export class PersonsRepository extends BaseRepository {
     const rows = await tx.$queryRawUnsafe<Record<string, unknown>[]>(
       `select ${SELECT} from persons
        where mobile = $1
-         and lower(regexp_replace(btrim(last_name), '\\s+', ' ', 'g')) = $2
-         and lower(regexp_replace(btrim(first_name), '\\s+', ' ', 'g')) = $3
+         and lower(last_name) = $2
+         and lower(first_name) = $3
          and merged_into_id is null
        order by id`,
       key.mobile,
@@ -166,6 +166,19 @@ export class PersonsRepository extends BaseRepository {
       `select pg_advisory_xact_lock(hashtext($1))`,
       `person:${personRules.normaliseName(key.last_name)}|${personRules.normaliseName(key.first_name)}|${key.mobile}`,
     );
+  }
+
+  /** Locks two persons in id order (no deadlock between two merges that name the same pair the other way round). */
+  async getPairForUpdate(
+    tx: Transaction,
+    a: string,
+    b: string,
+  ): Promise<{ first: PersonRow | null; second: PersonRow | null }> {
+    assertTransaction(tx, 'PersonsRepository.getPairForUpdate');
+    const [lo, hi] = a <= b ? [a, b] : [b, a];
+    const rowLo = await this.getForUpdate(tx, lo);
+    const rowHi = lo === hi ? rowLo : await this.getForUpdate(tx, hi);
+    return a <= b ? { first: rowLo, second: rowHi } : { first: rowHi, second: rowLo };
   }
 
   async insert(

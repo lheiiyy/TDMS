@@ -24,6 +24,8 @@ const SENSITIVE_KEY_PARTS = [
   'email',
   'address',
   'alias',
+  'suffix',
+  'legacyref',
 ];
 
 const MAX_DEPTH = 8;

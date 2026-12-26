@@ -46,6 +46,7 @@ export const PERSON_EVENTS = {
   updated: 'PERSON.UPDATED',
   deactivated: 'PERSON.DEACTIVATED',
   reactivated: 'PERSON.REACTIVATED',
+  merged: 'PERSON.MERGED',
   aliasAdded: 'PERSON.ALIAS_ADDED',
   aliasEnded: 'PERSON.ALIAS_ENDED',
 } as const;
@@ -59,6 +60,14 @@ export interface MatchSummary {
   suffix: string | null;
   is_active: boolean;
   row_version: number;
+}
+
+/** The answer of `persons.merge`: a preview (`merged: false`) or the done merge. Never a mobile or a birth date. */
+export interface MergeResult {
+  merged: boolean;
+  confirm_required: boolean;
+  from: MatchSummary;
+  into: MatchSummary;
 }
 
 export type PersonWithAliases = PersonRow & { aliases: AliasRow[] };
@@ -173,6 +182,11 @@ export class PersonsService {
     const { rowVersion, ...changes } = input;
     return this.uow.run(async (tx) => {
       const old = await this.lockedFor(tx, id, rowVersion);
+      // A request that changes no value is no change: the current row is returned, row_version stays, nothing is written.
+      const changed = Object.entries(changes).some(
+        ([k, v]) => old[k as keyof PersonRow] !== (v as unknown),
+      );
+      if (!changed) return old;
       const saved = await this.repo.update(tx, id, rowVersion, changes, actor.userId);
       const fields = await this.writeHistory(tx, old, saved, actor);
       if (fields.length > 0)
@@ -219,6 +233,50 @@ export class PersonsService {
         input.reason,
       );
       return saved;
+    });
+  }
+
+  /**
+   * Merge by confirmation (D006; plan item 5). Without `confirm: true` it is a preview (both persons as match
+   * summaries with their `row_version`, nothing written). With it, a written reason and both `row_version` values,
+   * the merged-away person is deactivated and linked to the survivor in one transaction with history and audit rows.
+   * Nothing is deleted; aliases stay on the person that holds them.
+   */
+  async merge(id: string, body: unknown, actor: Actor): Promise<MergeResult> {
+    const input = check(personRules.checkPersonMerge(body));
+    return this.uow.run(async (tx) => {
+      const { first: from, second: into } = await this.repo.getPairForUpdate(tx, id, input.intoId);
+      if (!from || !into) throw errors.notFound();
+      const refusal = personRules.mergeRefusal(from, into);
+      if (refusal === 'SAME')
+        throw errors.validation([{ path: 'into_id', code: 'VALUE', message: 'Same person.' }]);
+      // Stale versions answer CONFLICT before the status check: a person deactivated or merged after the preview is
+      // a change the caller has not seen, not bad input.
+      if (input.confirm) {
+        if (from.row_version !== input.rowVersion) throw errors.conflict(from);
+        if (into.row_version !== input.intoRowVersion) throw errors.conflict(into);
+      }
+      if (refusal === 'INACTIVE')
+        throw errors.validation([{ path: 'id', code: 'VALUE', message: 'Cannot merge.' }]);
+      if (!input.confirm)
+        return { merged: false, confirm_required: true, from: summary(from), into: summary(into) };
+      const saved = await this.repo.update(
+        tx,
+        id,
+        from.row_version,
+        { is_active: false, merged_into_id: into.id },
+        actor.userId,
+      );
+      await this.writeHistory(tx, from, saved, actor);
+      await this.writeAudit(
+        tx,
+        PERSON_EVENTS.merged,
+        id,
+        { into_id: into.id },
+        actor,
+        input.reason,
+      );
+      return { merged: true, confirm_required: false, from: summary(saved), into: summary(into) };
     });
   }
 

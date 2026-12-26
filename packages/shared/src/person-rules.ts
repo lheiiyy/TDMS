@@ -98,7 +98,7 @@ export function aliasKey(value: string): string {
   return value.trim().toUpperCase();
 }
 
-// ---------- merge eligibility (used by FS-34 PR 2) ----------
+// ---------- merge eligibility (FS-34 T5) ----------
 
 export interface MergeSide {
   id: string;
@@ -141,6 +141,13 @@ export interface AliasCreateInput {
   valid_from: string;
   valid_to: string | null;
 }
+export interface PersonMergeInput {
+  intoId: string;
+  confirm: boolean;
+  reason: string | null;
+  rowVersion: number | null;
+  intoRowVersion: number | null;
+}
 export interface PersonListQuery {
   includeInactive: boolean;
   pageSize: number;
@@ -182,6 +189,16 @@ export const DUPLICATE_CHECK_SCHEMA: ObjectSchema = {
     last_name: { ...NAME, required: true },
     mobile: { ...MOBILE, required: true },
     birth_date: { type: 'date', nullable: true },
+  },
+};
+export const PERSON_MERGE_SCHEMA: ObjectSchema = {
+  type: 'object',
+  fields: {
+    into_id: { type: 'text', required: true, min: 1, max: 20, pattern: PERSON_ID_PATTERN },
+    confirm: { type: 'bool' },
+    reason: { ...REASON, nullable: true },
+    row_version: { type: 'int', min: 1, nullable: true },
+    into_row_version: { type: 'int', min: 1, nullable: true },
   },
 };
 export const ALIAS_CREATE_SCHEMA: ObjectSchema = {
@@ -276,6 +293,31 @@ export function checkPersonTransition(body: unknown): Checked<PersonTransitionIn
   return {
     ok: true,
     value: { rowVersion: r.value.row_version as number, reason: r.value.reason as string },
+  };
+}
+
+/**
+ * Merge (D006: merge only by confirmation). Without `confirm: true` the call is a preview and needs only `into_id`.
+ * With `confirm: true` a written reason and both `row_version` values are required (a stale one gives CONFLICT).
+ */
+export function checkPersonMerge(body: unknown): Checked<PersonMergeInput> {
+  const r = run(trimmed(body, TRIM_KEYS), PERSON_MERGE_SCHEMA);
+  if (!r.ok) return r;
+  const v = r.value;
+  const confirm = v.confirm === true;
+  const reason = textOrNull(v.reason);
+  const rowVersion = (v.row_version as number | null | undefined) ?? null;
+  const intoRowVersion = (v.into_row_version as number | null | undefined) ?? null;
+  const fields: FieldProblem[] = [];
+  if (confirm) {
+    if (reason === null) fields.push(REQUIRED('reason'));
+    if (rowVersion === null) fields.push(REQUIRED('row_version'));
+    if (intoRowVersion === null) fields.push(REQUIRED('into_row_version'));
+  }
+  if (fields.length > 0) return { ok: false, fields };
+  return {
+    ok: true,
+    value: { intoId: v.into_id as string, confirm, reason, rowVersion, intoRowVersion },
   };
 }
 
