@@ -177,6 +177,12 @@ export class ApprovalsService {
     });
   }
 
+  /** One request by id for the owning module (no inbox filter); null when unknown. A service method only. */
+  async findRequest(id: string): Promise<ApprovalRow | null> {
+    if (!approvalRules.isApprovalId(id)) return null;
+    return this.uow.run((tx) => this.repo.getForUpdate(tx, id));
+  }
+
   private async transition(
     tx: Transaction,
     row: ApprovalRow,

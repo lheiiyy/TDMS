@@ -199,6 +199,8 @@ Required data on the case: location, audit type (shared list), audit failed date
 
 ## WF-008 Employee deactivation (MOD-002) — ENT-022, 114, 115, 060, 072
 
+*Built (FS-36 PR 1 of 2, 2026-12-26):* the request, withdraw and Admin decision run through `POST /api/v1/deactivations`, `POST /api/v1/deactivations/:approvalId/withdraw` and `POST /api/v1/approvals/:id/decision` (kind `EMPLOYEE_DEACTIVATION`, subject type `employees`); on approval the employee is deactivated, the status history and audit rows are written and `enqueueForDeactivation` runs in the same transaction. The user path (WF-012) follows in PR 2.
+
 **States:** Active → Deactivation requested → Deactivated (Active and Deactivated are system statuses). Reactivation: **TBD**.
 
 | # | Transition | Actor | Required fields and validation | Side effects | Notifications | Tag |
@@ -207,7 +209,7 @@ Required data on the case: location, audit type (shared list), audit failed date
 | 2 | Requested → Active (rejected) | Admin (rejects the request) | reason | request rejected | requester | I |
 | 3 | Requested → **Deactivated** | **Admin** (E-03; approves the request) | reason | request approved; employee hidden from new entry; history, certifications and past records kept; **open items go to the supervisor queue (WF-013)**: their open TL enrollment, expiry tasks that reference their certifications, other open enrollments (D042) | supervisors (queue) | A |
 **Prohibited:** direct deactivation by a Supervisor · deleting a referenced employee (only deactivation; delete only if unreferenced, §7.9) · losing history · silently dropping open items.
-**Audit events:** EMPLOYEE.DEACTIVATION_REQUESTED, .DEACTIVATED, .REJECTED.
+**Audit events:** EMPLOYEE.DEACTIVATION_REQUESTED, .DEACTIVATED, .REJECTED. Built (FS-36 PR 1): the request writes `APPROVAL.CREATED` (no `EMPLOYEE.DEACTIVATION_REQUESTED` row); the other events are written as named, plus `.WITHDRAWN`. See PLAN section 15 item 21(g).
 **Historical records:** status_history; assignments and certifications preserved; "as of" reports still show the employee.
 **Open:** requester role; reactivation; whether a linked TDD user account is deactivated with the employee (not stated).
 

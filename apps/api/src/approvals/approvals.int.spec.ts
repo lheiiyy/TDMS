@@ -78,6 +78,18 @@ describe('Approvals core (integration, real PostgreSQL; FS-19)', () => {
       }
       subjectId = id;
     }
+    if (kind === 'EMPLOYEE_DEACTIVATION') {
+      // FS-36: the deactivation hook needs a real active employee as the subject (synthetic values only).
+      subjectType = 'employees';
+      const n = String(++seq).padStart(6, '0');
+      subjectId = `EMP-${n}`;
+      await db.prisma.$executeRawUnsafe(
+        `insert into persons (id, first_name, last_name, mobile) values ('PER-${n}', 'Test', 'Person ${n}', '0900${n}')`,
+      );
+      await db.prisma.$executeRawUnsafe(
+        `insert into employees (id, person_id, hr_employee_no, location_id, position_id) values ('${subjectId}', 'PER-${n}', 'TEST-${n}', 'LOC-0001', 'POS-0001')`,
+      );
+    }
     return app
       .get(ApprovalsService)
       .create(
@@ -111,6 +123,15 @@ describe('Approvals core (integration, real PostgreSQL; FS-19)', () => {
         insert into users (id, hr_employee_no, short_name, role_code, password_hash)
         values (${id}, ${no}, ${'Synthetic ' + who}, ${ROLE[who]}, ${hash})`;
     }
+    await db.prisma.$executeRawUnsafe(
+      `insert into brands (id, code, name) values ('BRD-0001', 'TST', 'Test Brand')`,
+    );
+    await db.prisma.$executeRawUnsafe(
+      `insert into locations (id, location_type, name, brand_id) values ('LOC-0001', 'Store', 'Test Store 1', 'BRD-0001')`,
+    );
+    await db.prisma.$executeRawUnsafe(
+      `insert into positions (id, name, level, requires_ho_techval) values ('POS-0001', 'Test Position 1', 'staff', false)`,
+    );
     const uow = new UnitOfWork(db.prisma);
     await new SeedRunner('test', (fn) => uow.run(fn)).run([
       permissionMatrixSeed(new IdService(new IdCounterRepository())),

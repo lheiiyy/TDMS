@@ -225,28 +225,64 @@ export class EmployeesService {
         const holder = await this.repo.activeHolderOfHrNumber(tx, old.hr_employee_no);
         if (holder !== null && holder !== id) throw errors.conflict({}, HR_TAKEN);
       }
-      const saved = await this.repo.update(tx, id, input.rowVersion, { status: to }, actor.userId);
-      const fields = await this.writeHistory(tx, old, saved, actor);
-      await this.history.writeStatus(tx, {
-        id: await this.ids.allocate('HIS', undefined, tx),
-        entity: ENTITY,
-        recordId: id,
-        fromStatus: old.status,
-        toStatus: saved.status,
-        effectiveDate: this.clock.today(),
-        remark: input.reason,
-        userId: actor.userId,
-      });
-      await this.writeAudit(
-        tx,
-        to === 'active' ? EMPLOYEE_EVENTS.reactivated : EMPLOYEE_EVENTS.deactivated,
-        id,
-        { fields },
-        actor,
-        input.reason,
-      );
-      return saved;
+      return this.applyStatus(tx, old, to, input.reason, actor);
     });
+  }
+
+  /**
+   * Deactivates the employee inside the caller's transaction (FS-36, the approval hook). The row is locked first; a
+   * missing employee gives NOT_FOUND and one that is no longer active gives CONFLICT, so a stale request rolls the
+   * whole decision back. Writes the same field history, status history and audit rows as `deactivate`.
+   */
+  async deactivateInTx(
+    tx: Transaction,
+    id: string,
+    reason: string,
+    actor: Actor,
+  ): Promise<EmployeeRow> {
+    const probe = await this.repo.findById(tx, scopes.SCOPE_ALL, id);
+    if (!probe) throw errors.notFound();
+    await this.repo.lockKey(tx, `employee-hr:${probe.hr_employee_no}`);
+    const old = await this.repo.getForUpdate(tx, id);
+    if (!old) throw errors.notFound();
+    if (!employeeRules.canTransition(old.status, 'deactivated')) throw errors.conflict(old);
+    return this.applyStatus(tx, old, 'deactivated', reason, actor);
+  }
+
+  /** The employee as a request needs it (status, HR number, person); null when unknown. Read only. */
+  async findForRequest(tx: Transaction, id: string): Promise<EmployeeRow | null> {
+    return this.repo.findById(tx, scopes.SCOPE_ALL, id);
+  }
+
+  /** Writes the status change with its field history, status history and audit rows; the row is locked by the caller. */
+  private async applyStatus(
+    tx: Transaction,
+    old: EmployeeRow,
+    to: employeeRules.EmployeeStatus,
+    reason: string | null,
+    actor: Actor,
+  ): Promise<EmployeeRow> {
+    const saved = await this.repo.update(tx, old.id, old.row_version, { status: to }, actor.userId);
+    const fields = await this.writeHistory(tx, old, saved, actor);
+    await this.history.writeStatus(tx, {
+      id: await this.ids.allocate('HIS', undefined, tx),
+      entity: ENTITY,
+      recordId: old.id,
+      fromStatus: old.status,
+      toStatus: saved.status,
+      effectiveDate: this.clock.today(),
+      remark: reason,
+      userId: actor.userId,
+    });
+    await this.writeAudit(
+      tx,
+      to === 'active' ? EMPLOYEE_EVENTS.reactivated : EMPLOYEE_EVENTS.deactivated,
+      old.id,
+      { fields },
+      actor,
+      reason,
+    );
+    return saved;
   }
 
   /**
