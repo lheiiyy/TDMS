@@ -73,7 +73,7 @@ export class PersonsController {
     return this.ok(await this.persons.duplicateCheck(body));
   }
 
-  /** `persons.create`: a possible duplicate gives CONFLICT with the matches unless `confirm_not_duplicate` and `reason` are sent. */
+  /** `persons.create`: a possible duplicate gives CONFLICT (a fixed message; read the matches with `duplicate-check`) unless `confirm_not_duplicate` and `reason` are sent. */
   @Post()
   @Perm(WRITE)
   async create(@Req() req: AuthRequest, @Body() body: unknown) {

@@ -156,6 +156,18 @@ export class PersonsRepository extends BaseRepository {
     return rows.map(toPerson);
   }
 
+  /** Serialises creates of the same normalised name and mobile, so the duplicate check cannot race (D006). */
+  async lockPersonKey(
+    tx: Transaction,
+    key: { first_name: string; last_name: string; mobile: string },
+  ): Promise<void> {
+    assertTransaction(tx, 'PersonsRepository.lockPersonKey');
+    await tx.$executeRawUnsafe(
+      `select pg_advisory_xact_lock(hashtext($1))`,
+      `person:${personRules.normaliseName(key.last_name)}|${personRules.normaliseName(key.first_name)}|${key.mobile}`,
+    );
+  }
+
   async insert(
     tx: Transaction,
     row: personRules.PersonFields & { id: string },

@@ -203,10 +203,14 @@ function trimmed(body: unknown, keys: readonly string[]): unknown {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) return body;
   const out: Record<string, unknown> = { ...(body as Record<string, unknown>) };
   for (const k of keys) if (typeof out[k] === 'string') out[k] = (out[k] as string).trim();
+  // Inner white space (including no-break space) is collapsed so that JS and SQL compare the same stored name.
+  for (const k of NAME_KEYS)
+    if (typeof out[k] === 'string') out[k] = (out[k] as string).replace(/\s+/g, ' ');
   // a blank optional text means none
   for (const k of ['middle_name', 'suffix']) if (out[k] === '') out[k] = null;
   return out;
 }
+const NAME_KEYS = ['first_name', 'middle_name', 'last_name', 'suffix'] as const;
 const TRIM_KEYS = ['first_name', 'middle_name', 'last_name', 'suffix', 'mobile', 'reason', 'value'];
 
 /** A blank middle name or suffix means none (null). */

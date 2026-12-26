@@ -354,6 +354,23 @@ describe('Persons HTTP API (integration, real PostgreSQL)', () => {
       expect(matches.body.data.possible_matches[0]).not.toHaveProperty('birth_date');
     });
 
+    it('four parallel creates of the same person make exactly one; the rest get CONFLICT', async () => {
+      const before = await count('persons');
+      const body = { ...person(7), first_name: 'Race', last_name: 'Twin', mobile: '09170000777' };
+      const rs = await Promise.all(
+        [1, 2, 3, 4].map(() => call('POST', '/api/v1/persons', { role: 'admin', body })),
+      );
+      expect(rs.filter((r) => r.status === 201)).toHaveLength(1);
+      expect(rs.filter((r) => r.status === 409)).toHaveLength(3);
+      expect(await count('persons')).toBe(before + 1);
+    });
+
+    it('a no-break space inside a name is the same name for the duplicate check', async () => {
+      const dup = { ...person(1), first_name: 'Test\u00a0', last_name: 'Person\u00a0001' };
+      const r = await call('POST', '/api/v1/persons', { role: 'admin', body: dup });
+      expect(r.status).toBe(409);
+    });
+
     it('a miss creates: same name with another mobile, and same mobile with another name', async () => {
       expect(
         (
@@ -467,7 +484,9 @@ describe('Persons HTTP API (integration, real PostgreSQL)', () => {
         'TMP-30',
       ]);
       expect(
-        await count(`audit_log where action = 'PERSON.ALIAS_ADDED' and record_id = '${p.id}'`),
+        await count(
+          `audit_log where action = 'PERSON.ALIAS_ADDED' and record_id like 'PAL-%' and new_value->>'person_id' = '${p.id}'`,
+        ),
       ).toBe(2);
     });
 
@@ -511,7 +530,9 @@ describe('Persons HTTP API (integration, real PostgreSQL)', () => {
         ).status,
       ).toBe(404);
       expect(
-        await count(`audit_log where action = 'PERSON.ALIAS_ENDED' and record_id = '${p.id}'`),
+        await count(
+          `audit_log where action = 'PERSON.ALIAS_ENDED' and record_id like 'PAL-%' and new_value->>'person_id' = '${p.id}'`,
+        ),
       ).toBe(1);
     });
 

@@ -144,6 +144,7 @@ export class PersonsService {
   async create(body: unknown, actor: Actor): Promise<PersonRow> {
     const input = check(personRules.checkPersonCreate(body));
     return this.uow.run(async (tx) => {
+      await this.repo.lockPersonKey(tx, input);
       const matches = await this.matchesIn(tx, input);
       if (matches.length > 0 && !input.confirmNotDuplicate)
         // The failure envelope keeps only row_version, updated_by_name and updated_at of `current` (envelope.ts, a global
@@ -174,7 +175,8 @@ export class PersonsService {
       const old = await this.lockedFor(tx, id, rowVersion);
       const saved = await this.repo.update(tx, id, rowVersion, changes, actor.userId);
       const fields = await this.writeHistory(tx, old, saved, actor);
-      await this.writeAudit(tx, PERSON_EVENTS.updated, id, { fields }, actor, null);
+      if (fields.length > 0)
+        await this.writeAudit(tx, PERSON_EVENTS.updated, id, { fields }, actor, null);
       return saved;
     });
   }
@@ -238,8 +240,8 @@ export class PersonsService {
       await this.writeAudit(
         tx,
         PERSON_EVENTS.aliasAdded,
-        personId,
-        { alias_id: saved.id, alias_type: saved.alias_type },
+        saved.id,
+        { person_id: personId, alias_type: saved.alias_type },
         actor,
         null,
       );
@@ -267,8 +269,8 @@ export class PersonsService {
       await this.writeAudit(
         tx,
         PERSON_EVENTS.aliasEnded,
-        personId,
-        { alias_id: aliasId, alias_type: saved.alias_type },
+        aliasId,
+        { person_id: personId, alias_type: saved.alias_type },
         actor,
         null,
       );
