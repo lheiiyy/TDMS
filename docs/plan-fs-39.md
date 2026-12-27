@@ -73,32 +73,32 @@ Files in scope: apps/web/src/people/, apps/web/src/imports/, apps/web/src/shell/
 
 ## Request coverage
 
-| Request item | Task(s) |
-| --- | --- |
-| 1. Employee list (search, filter, paging) and profile | T1, T2, T3 |
-| 2. Match prompts and merge by confirmation | T4, T5 |
-| 3. Deactivation request, withdraw, Admin decision, no self-approval shown | T6 |
-| 4. HR import review: TDD team and HR masterlist upload, dry run, report, reconciliation, commit and reject, one-time passwords | T7, T8 |
-| 5. Three widths, keyboard and screen reader, no horizontal scroll at phone width | T2, T3, T4, T6, T8, T9 |
-| 6. Personal fields only as the API returns; no personal data in logs, URLs or storage | T1, T3, T4, T6, T8 |
-| 7. Tests on clearly fake synthetic values | T2, T3, T4, T6, T8 |
-| 8. Status documents in each PR | T3, T6, T9 |
-| 9. Out of scope respected (no API change beyond a listed helper, no PERM id, no dependency, no error mapping change) | Goal; Files in scope; L(e), L(f) picks need no API change |
-| Leo decides (a) screens and placement, (b) roles, (c) field visibility, (d) number of PRs | L(a), L(b), L(c), L(d) |
-| BLOCKED triggers (PERM id, API or schema change not approved, dependency, secret, error mapping, real data) | none needed with the picks; L(e) B and L(f) B would need a separate OK |
+| Request item                                                                                                                   | Task(s)                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| 1. Employee list (search, filter, paging) and profile                                                                          | T1, T2, T3                                                             |
+| 2. Match prompts and merge by confirmation                                                                                     | T4, T5                                                                 |
+| 3. Deactivation request, withdraw, Admin decision, no self-approval shown                                                      | T6                                                                     |
+| 4. HR import review: TDD team and HR masterlist upload, dry run, report, reconciliation, commit and reject, one-time passwords | T7, T8                                                                 |
+| 5. Three widths, keyboard and screen reader, no horizontal scroll at phone width                                               | T2, T3, T4, T6, T8, T9                                                 |
+| 6. Personal fields only as the API returns; no personal data in logs, URLs or storage                                          | T1, T3, T4, T6, T8                                                     |
+| 7. Tests on clearly fake synthetic values                                                                                      | T2, T3, T4, T6, T8                                                     |
+| 8. Status documents in each PR                                                                                                 | T3, T6, T9                                                             |
+| 9. Out of scope respected (no API change beyond a listed helper, no PERM id, no dependency, no error mapping change)           | Goal; Files in scope; L(e), L(f) picks need no API change              |
+| Leo decides (a) screens and placement, (b) roles, (c) field visibility, (d) number of PRs                                      | L(a), L(b), L(c), L(d)                                                 |
+| BLOCKED triggers (PERM id, API or schema change not approved, dependency, secret, error mapping, real data)                    | none needed with the picks; L(e) B and L(f) B would need a separate OK |
 
 ## Readiness
 
-| Item | Status | Evidence | Note |
-| --- | --- | --- | --- |
-| Repository, labels, CI, merge commits | READY | github-loop readiness check | |
-| Persons, employees, deactivations, approvals and imports APIs | READY | merged (PLAN section 6 FS-31, FS-34 to FS-38; PROJECT-STATE) | |
-| Web shell, API client, nav, Imports screen, e2e setup | READY | `apps/web/src/shell/`, `apps/web/src/imports/`, `apps/web/e2e/` | |
-| Employee status-history list route | NOT REQUIRED | no route exists | L(f) A shows the visible history without it |
-| Server-side search on the list routes | NOT REQUIRED | list routes take no query | L(e) A filters loaded pages |
-| New dependency, secret, account, cost, PERM id | NOT REQUIRED | none planned | BLOCKED if one turns out to be needed |
-| Real personal data | NOT REQUIRED | refused until FS-40 and the follow-ups | synthetic only |
-| Browser tests (Playwright Chromium) | READY | existing `apps/web/e2e/` and CI `e2e` | |
+| Item                                                          | Status       | Evidence                                                        | Note                                        |
+| ------------------------------------------------------------- | ------------ | --------------------------------------------------------------- | ------------------------------------------- |
+| Repository, labels, CI, merge commits                         | READY        | github-loop readiness check                                     |                                             |
+| Persons, employees, deactivations, approvals and imports APIs | READY        | merged (PLAN section 6 FS-31, FS-34 to FS-38; PROJECT-STATE)    |                                             |
+| Web shell, API client, nav, Imports screen, e2e setup         | READY        | `apps/web/src/shell/`, `apps/web/src/imports/`, `apps/web/e2e/` |                                             |
+| Employee status-history list route                            | NOT REQUIRED | no route exists                                                 | L(f) A shows the visible history without it |
+| Server-side search on the list routes                         | NOT REQUIRED | list routes take no query                                       | L(e) A filters loaded pages                 |
+| New dependency, secret, account, cost, PERM id                | NOT REQUIRED | none planned                                                    | BLOCKED if one turns out to be needed       |
+| Real personal data                                            | NOT REQUIRED | refused until FS-40 and the follow-ups                          | synthetic only                              |
+| Browser tests (Playwright Chromium)                           | READY        | existing `apps/web/e2e/` and CI `e2e`                           |                                             |
 
 Owner checklist: reply `APPROVED` to take every pick (L(a) A, L(b) A, L(c) A, L(d) A, L(e) A, L(f) A, L(g) A, L(h) A), or `REVISE:` with the letters you change.
 
@@ -109,4 +109,6 @@ APPROVED by Leo (via the owner proxy) on 2026-12-27, all picks A.
 - PR 1 of 3 (T1 to T3): built. Tests: `npm run test --workspace @tdms/web` and `npx playwright test e2e/people.e2e.ts --project=chromium` pass. Decision: the list becomes a table from 1024 px (cards below) so that tablet width needs no sideways scroll. The open profile is held by id in state, not in the URL.
 - Round 1 review fixes (PR 1): persons now load until every loaded employee is joined, and Load more is offered while either cursor remains; a persons failure is shown with a retry; locations and positions follow the cursor and include inactive rows; the People item needs the `all` scope (`allScope`); the profile separates loading, error and retry for the person; focus moves to the profile heading on open and returns to the opened row on Back (e2e by keyboard); unused `hasWriteAction` removed.
 - **Declared deviation:** the person's deactivation approvals from `GET /approvals` (L(f) A, part) move from PR 1 to PR 2 (T6), where the approvals client and the deactivation screens are built. PR 1 shows the current status, dates and assignments only.
-- PR 2 and PR 3: not started.
+- PR 1 merged (PR #233, 2132bc8).
+- PR 2 of 3 (T4 to T6): built on `claude/fs-39-2`. Decisions: the employee ID of a deactivation request comes from the open record (no pattern check), a TDD user ID is typed and checked as `USR-nnnn`; the withdraw button is offered in the visit where the request was sent, because the approvals inbox excludes a person's own requests (AR-15) and no route lists them (declared deviation: a later withdraw needs an API change, listed in PLAN section 15 item 24). A person record view (`PersonView.tsx`) hosts Edit and Merge, reached from the profile, a match or a new person. Tests: `apps/web/src/people/actions.test.tsx` and `apps/web/e2e/people-actions.e2e.ts`.
+- PR 3: not started.

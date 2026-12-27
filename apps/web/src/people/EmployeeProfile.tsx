@@ -49,7 +49,10 @@ export function EmployeeProfileView({
   personState,
   onRetryPerson,
   onBack,
+  children,
 }: {
+  /** FS-39 PR 2: the action panels (open person, deactivation request, approvals), below the record. */
+  children?: React.ReactNode;
   employee: EmployeeDetail;
   person: PersonRow | undefined;
   /** 'loading' while the person loads, 'error' when it failed (a retry is offered). */
@@ -139,6 +142,7 @@ export function EmployeeProfileView({
           </ul>
         )}
       </section>
+      {children}
       <p className="text-xs text-ink-muted">Record version {employee.row_version}.</p>
     </div>
   );
