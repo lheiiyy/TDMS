@@ -22,6 +22,11 @@ function ProfileScreen({ id, onBack }: { id: string; onBack: () => void }) {
   );
   const locations = useLoad(() => peopleApi.locations(), 'people-locations');
   const positions = useLoad(() => peopleApi.positions(), 'people-positions');
+  const namesFailed = locations.state.status === 'error' || positions.state.status === 'error';
+  const reloadNames = () => {
+    if (locations.state.status === 'error') locations.reload();
+    if (positions.state.status === 'error') positions.reload();
+  };
   const personStatus = personId === '' ? 'loading' : person.state.status;
   if (employee.state.status === 'loading') {
     return (
@@ -49,15 +54,31 @@ function ProfileScreen({ id, onBack }: { id: string; onBack: () => void }) {
     );
   }
   return (
-    <EmployeeProfileView
-      employee={employee.state.data}
-      person={person.state.status === 'ready' ? person.state.data : undefined}
-      personState={personStatus}
-      onRetryPerson={person.reload}
-      locations={namedMap(locations.state.status === 'ready' ? locations.state.data : undefined)}
-      positions={namedMap(positions.state.status === 'ready' ? positions.state.data : undefined)}
-      onBack={onBack}
-    />
+    <>
+      {namesFailed && (
+        <div role="alert" className="mb-3 flex flex-col gap-2 text-sm">
+          <p className="font-semibold text-danger">
+            The location or position names could not be loaded. IDs are shown instead.
+          </p>
+          <button
+            type="button"
+            onClick={reloadNames}
+            className="min-h-touch w-fit rounded-lg border border-input-line px-4 text-sm font-semibold"
+          >
+            Try again
+          </button>
+        </div>
+      )}
+      <EmployeeProfileView
+        employee={employee.state.data}
+        person={person.state.status === 'ready' ? person.state.data : undefined}
+        personState={personStatus}
+        onRetryPerson={person.reload}
+        locations={namedMap(locations.state.status === 'ready' ? locations.state.data : undefined)}
+        positions={namedMap(positions.state.status === 'ready' ? positions.state.data : undefined)}
+        onBack={onBack}
+      />
+    </>
   );
 }
 
@@ -78,6 +99,12 @@ export function PeopleScreen({
   const persons = usePaged((cursor) => peopleApi.persons(cursor), 'persons');
   const locations = useLoad(() => peopleApi.locations(), 'people-locations');
   const locationRows = locations.state.status === 'ready' ? locations.state.data : [];
+  const positions = useLoad(() => peopleApi.positions(), 'people-positions');
+  const namesFailed = locations.state.status === 'error' || positions.state.status === 'error';
+  const reloadNames = () => {
+    if (locations.state.status === 'error') locations.reload();
+    if (positions.state.status === 'error') positions.reload();
+  };
   const personMap = useMemo(
     () => indexById(persons.state.status === 'ready' ? persons.state.data : []),
     [persons.state],
@@ -146,6 +173,20 @@ export function PeopleScreen({
               <button
                 type="button"
                 onClick={persons.reload}
+                className="min-h-touch w-fit rounded-lg border border-input-line px-4 text-sm font-semibold"
+              >
+                Try again
+              </button>
+            </div>
+          )}
+          {namesFailed && (
+            <div role="alert" className="flex flex-col gap-2 text-sm">
+              <p className="font-semibold text-danger">
+                The location or position names could not be loaded. IDs are shown instead.
+              </p>
+              <button
+                type="button"
+                onClick={reloadNames}
                 className="min-h-touch w-fit rounded-lg border border-input-line px-4 text-sm font-semibold"
               >
                 Try again

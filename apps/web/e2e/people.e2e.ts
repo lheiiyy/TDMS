@@ -55,7 +55,20 @@ async function mockApi(context: BrowserContext): Promise<void> {
     async (route) => {
       const request = route.request();
       if (request.method() === 'OPTIONS') return answer(route, 200, { ok: true, data: null });
-      const path = new URL(request.url()).pathname.replace('/api/v1', '');
+      const requestUrl = new URL(request.url());
+      const path = requestUrl.pathname.replace('/api/v1', '');
+      // Like the real list routes: an unknown query key is refused.
+      const allowed =
+        path === '/locations' || path === '/positions'
+          ? ['status', 'page_size', 'cursor']
+          : ['include_inactive', 'page_size', 'cursor'];
+      for (const key of requestUrl.searchParams.keys()) {
+        if (!allowed.includes(key))
+          return answer(route, 400, {
+            ok: false,
+            error: { code: 'UNKNOWN_FIELD', message: 'Unknown field.' },
+          });
+      }
       const ok = (data: unknown) => answer(route, 200, { ok: true, data, meta: { page: {} } });
       if (path === '/employees') return ok(employees);
       if (path === '/persons') return ok(persons);

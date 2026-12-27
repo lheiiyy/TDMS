@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import type { ReactElement } from 'react';
+import { allPages } from './client';
 import type { EmployeeDetail, EmployeeRow, NamedRow, PersonRow } from './client';
 import { EmployeeListView, ListFilterBar } from './EmployeeList';
 import { EmployeeProfileView } from './EmployeeProfile';
@@ -224,5 +225,37 @@ describe('employee profile', () => {
   });
   it('makes the heading focusable so opening a profile can move focus to it', () => {
     expect(view()).toContain('tabindex="-1"');
+  });
+});
+
+describe('master data name lists', () => {
+  it('ask with status=all and follow the cursor, with no unknown parameter', async () => {
+    vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:3000');
+    const seen: string[] = [];
+    const original = globalThis.fetch;
+    globalThis.fetch = ((url: string) => {
+      seen.push(url.replace(/^.*\/api\/v1/, ''));
+      const first = !url.includes('cursor=');
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            ok: true,
+            data: [{ id: first ? 'LOC-1' : 'LOC-2', name: 'Test' }],
+            meta: { page: first ? { next_cursor: 'LOC-1' } : {} },
+          }),
+        ),
+      );
+    }) as typeof fetch;
+    try {
+      const result = await allPages('/locations');
+      expect(result.ok && result.data.map((r) => r.id)).toEqual(['LOC-1', 'LOC-2']);
+    } finally {
+      globalThis.fetch = original;
+      vi.unstubAllEnvs();
+    }
+    expect(seen).toEqual([
+      '/locations?status=all&page_size=50',
+      '/locations?status=all&page_size=50&cursor=LOC-1',
+    ]);
   });
 });

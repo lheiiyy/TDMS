@@ -1,6 +1,6 @@
 // FS-39 PR 1: typed read calls of the People screens. Existing `/api/v1` routes only (FS-34, FS-35,
 // FS-29). Every call goes through the FS-16 client, so errors are the failure envelope and no value
-// is logged. The list routes take only `include_inactive`, `page_size` and `cursor`.
+// is logged. The employee and person list routes take `include_inactive`, `page_size` and `cursor`; the master data routes take `status`, `page_size` and `cursor`.
 import { request, type ApiResult } from '../auth/client';
 import { queryString } from '../admin/client';
 
@@ -52,13 +52,13 @@ export interface NamedRow {
 }
 
 /** Every page of a name list, active and inactive rows, so no raw ID is shown for a known row. */
-async function allPages(path: string): Promise<ApiResult<NamedRow[]>> {
+export async function allPages(path: string): Promise<ApiResult<NamedRow[]>> {
   const rows: NamedRow[] = [];
   let cursor: string | undefined;
   for (let guard = 0; guard < 100; guard += 1) {
     const result = await request<NamedRow[]>(
       'GET',
-      `${path}${queryString({ include_inactive: 'true', page_size: PEOPLE_PAGE_SIZE, cursor })}`,
+      `${path}${queryString({ status: 'all', page_size: PEOPLE_PAGE_SIZE, cursor })}`,
     );
     if (!result.ok) return result;
     rows.push(...result.data);
