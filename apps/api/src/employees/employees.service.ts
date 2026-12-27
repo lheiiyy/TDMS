@@ -143,6 +143,37 @@ export class EmployeesService {
     return this.repo.activeHolderOfHrNumber(tx, hrNumber);
   }
 
+  /** Read only (FS-38): the active holder of an HR number with the person's id and name, or null. The caller owns the transaction. */
+  holderIdentity(
+    tx: Transaction,
+    hrNumber: string,
+  ): Promise<{
+    employee_id: string;
+    person_id: string;
+    first_name: string;
+    last_name: string;
+  } | null> {
+    return this.repo.holderIdentity(tx, hrNumber);
+  }
+
+  /** Read only (FS-38): the active holders of these HR numbers, by number, in one query (no personal data besides the names). */
+  holderIdentities(
+    tx: Transaction,
+    hrNumbers: readonly string[],
+  ): Promise<Map<string, { person_id: string; first_name: string; last_name: string }>> {
+    return this.repo.holderIdentities(tx, hrNumbers);
+  }
+
+  /** Read only (FS-38): how many active employees at the location (open assignment) have this name. Counts only. */
+  countNameAtLocation(
+    tx: Transaction,
+    locationId: string,
+    first: string,
+    last: string,
+  ): Promise<number> {
+    return this.repo.countNameAtLocation(tx, locationId, first, last);
+  }
+
   /** Read only (FS-37): do the location and position exist and are they active? Returns the failing field or null. */
   async referenceProblem(
     tx: Transaction,

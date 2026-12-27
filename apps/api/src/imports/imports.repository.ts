@@ -205,18 +205,23 @@ export class ImportsRepository {
   /** Bulk `markCommitted` (one statement per 1,000 rows). */
   async markManyCommitted(
     tx: Transaction,
-    rows: { id: string; rec: { type: string; id: string } }[],
+    rows: {
+      id: string;
+      rec: { type: string; id: string };
+      note?: { field: string; code: string };
+    }[],
   ): Promise<void> {
     assertTransaction(tx, 'ImportsRepository.markManyCommitted');
     for (let i = 0; i < rows.length; i += 1000) {
       const part = rows.slice(i, i + 1000);
       await tx.$executeRawUnsafe(
         `update import_rows r set row_status = 'committed', created_record_type = t.rtype,
-           created_record_id = t.rid, row_version = r.row_version + 1, updated_at = now()
-         from unnest($1::text[], $2::text[], $3::text[]) as t(id, rtype, rid) where r.id = t.id`,
+           created_record_id = t.rid, errors = t.errs::jsonb, row_version = r.row_version + 1, updated_at = now()
+         from unnest($1::text[], $2::text[], $3::text[], $4::text[]) as t(id, rtype, rid, errs) where r.id = t.id`,
         part.map((r) => r.id),
         part.map((r) => r.rec.type),
         part.map((r) => r.rec.id),
+        part.map((r) => JSON.stringify(r.note ? [r.note] : [])),
       );
     }
   }

@@ -48,6 +48,9 @@ describe('redact (by key name, case-insensitive, any depth)', () => {
     'temporary_passwords',
     'short_name',
     'shortName',
+    // FS-38: the HR masterlist importer's person columns
+    'first_name',
+    'last_name',
   ];
 
   it.each(sensitive)('redacts the value under the key %s', (key) => {
