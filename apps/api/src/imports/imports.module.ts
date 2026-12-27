@@ -9,6 +9,7 @@ import { PersonsModule } from '../persons/persons.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 import { ImporterRegistry } from './importer.port.js';
 import { BrandImporter } from './importers/brand.importer.js';
+import { HrEmployeeImporter } from './importers/hr-employee.importer.js';
 import { PositionImporter } from './importers/position.importer.js';
 import { RegionImporter } from './importers/region.importer.js';
 import { StationImporter } from './importers/station.importer.js';
@@ -46,6 +47,7 @@ import { ImportsService } from './imports.service.js';
     PositionImporter,
     StationImporter,
     TddTeamImporter,
+    HrEmployeeImporter,
   ],
   exports: [ImporterRegistry, ImportsService],
 })
@@ -58,6 +60,7 @@ export class ImportsModule implements OnModuleInit {
     private readonly position: PositionImporter,
     private readonly station: StationImporter,
     private readonly tddTeam: TddTeamImporter,
+    private readonly hrEmployee: HrEmployeeImporter,
   ) {}
 
   onModuleInit(): void {
@@ -68,6 +71,7 @@ export class ImportsModule implements OnModuleInit {
       this.position,
       this.station,
       this.tddTeam,
+      this.hrEmployee,
     ])
       this.registry.register(importer);
   }

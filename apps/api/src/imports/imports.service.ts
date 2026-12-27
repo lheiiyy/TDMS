@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { errors, importRules as rules, masterImportRules } from '@tdms/shared';
+import { errors, hrMasterlistRules, importRules as rules, masterImportRules } from '@tdms/shared';
 import { BackupService } from '../backup/backup.service.js';
 import { AuditWriter } from '../database/audit.writer.js';
 import { HistoryWriter } from '../database/history.writer.js';
@@ -23,7 +23,7 @@ export interface TemporaryPassword {
 }
 export type CommitResult = BatchDetail & { temporary_passwords?: TemporaryPassword[] };
 const SEE_ALL = 'Only the uploader, an Admin or a FLAG-001 holder can open this import.';
-const ADMIN_KIND = 'Only an Admin can run a TDD team import.';
+const ADMIN_KIND = 'Only an Admin can run a TDD team or HR masterlist import.';
 
 export interface BatchView {
   id: string;
@@ -48,6 +48,8 @@ export interface ReportView {
   can_submit: boolean;
   /** FS-32: counts per outcome and the checksum of the source rows; null for a kind with no master contract. */
   summary: ImportSummary | null;
+  /** FS-38: the signed reconciliation of an `hr_employee` batch; null for any other kind. */
+  reconciliation: hrMasterlistRules.Reconciliation | null;
 }
 
 /**
@@ -276,7 +278,36 @@ export class ImportsService {
       rejected: await this.repo.rejectedRows(tx, b.id),
       can_submit: rules.canTransition(b.status, 'submitted') && rules.canSubmit(counts),
       summary: await this.summary(tx, b, counts),
+      reconciliation: await this.reconciliation(tx, b, counts),
     };
+  }
+
+  /**
+   * FS-38: source rows against created, matched, unchanged, review, rejected, skipped and pending, with the SHA-256 of
+   * the uploaded copy. Counts and codes only (no cell value). Leo signs the report outside the system (plan L(e)).
+   */
+  private async reconciliation(
+    tx: Transaction,
+    b: BatchRow,
+    counts: rules.RowCounts,
+  ): Promise<hrMasterlistRules.Reconciliation | null> {
+    if (b.kind !== 'hr_employee') return null;
+    const importer = this.importerFor(b.kind);
+    const rows = await this.repo.allRows(tx, b.id);
+    const tally = (await importer.tally?.(rows, tx)) ?? { created: 0, matched: 0 };
+    const invalid = rows.filter((r) => r.row_status === 'invalid');
+    const review = invalid.filter((r) => r.errors.some(hrMasterlistRules.isReviewError)).length;
+    return hrMasterlistRules.reconcile({
+      sourceRows: b.row_count,
+      created: tally.created,
+      matched: tally.matched,
+      unchanged: counts.already_imported,
+      review,
+      rejected: invalid.length - review,
+      skipped: counts.skipped,
+      pending: counts.pending,
+      sha256: b.file_sha256,
+    });
   }
 
   private async summary(
@@ -363,6 +394,15 @@ export class ImportsService {
             path: `csv.${c}`,
             code: 'REQUIRED',
             message: 'Column is missing.',
+          })),
+        );
+      const refused = (importer.refusedColumns ?? []).filter((c) => csv.header.includes(c));
+      if (refused.length > 0)
+        throw errors.validation(
+          refused.map((c) => ({
+            path: `csv.${c}`,
+            code: 'NOT_ALLOWED',
+            message: 'This column is not allowed for this kind of import.',
           })),
         );
       const csvBytes = new TextEncoder().encode(checked.value.csv);

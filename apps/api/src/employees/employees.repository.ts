@@ -173,6 +173,54 @@ export class EmployeesRepository extends BaseRepository {
     return rows[0]?.id ?? null;
   }
 
+  /** FS-38 (read only): the active employee that holds the HR number, with the person's id and name, or null. */
+  async holderIdentity(
+    tx: Transaction,
+    hrNumber: string,
+  ): Promise<{
+    employee_id: string;
+    person_id: string;
+    first_name: string;
+    last_name: string;
+  } | null> {
+    assertTransaction(tx, 'EmployeesRepository.holderIdentity');
+    const rows = await tx.$queryRawUnsafe<
+      { employee_id: string; person_id: string; first_name: string; last_name: string }[]
+    >(
+      `select e.id as employee_id, e.person_id, p.first_name, p.last_name
+       from employees e join persons p on p.id = e.person_id
+       where e.hr_employee_no = $1 and e.status = 'active'`,
+      hrNumber,
+    );
+    return rows[0] ?? null;
+  }
+
+  /**
+   * FS-38 (read only): how many active employees with an open assignment at the location have this normalised name
+   * (first and last name; trimmed, inner spaces collapsed, case ignored: the same rule as `normaliseName`).
+   */
+  async countNameAtLocation(
+    tx: Transaction,
+    locationId: string,
+    first: string,
+    last: string,
+  ): Promise<number> {
+    assertTransaction(tx, 'EmployeesRepository.countNameAtLocation');
+    const norm = (c: string): string => `lower(regexp_replace(btrim(${c}), '\\s+', ' ', 'g'))`;
+    const rows = await tx.$queryRawUnsafe<{ n: number }[]>(
+      `select count(distinct e.id)::int as n
+       from employees e
+       join persons p on p.id = e.person_id
+       join employee_assignments a on a.employee_id = e.id and a.effective_to is null
+       where e.status = 'active' and a.location_id = $1
+         and ${norm('p.first_name')} = $2 and ${norm('p.last_name')} = $3`,
+      locationId,
+      first,
+      last,
+    );
+    return rows[0]?.n ?? 0;
+  }
+
   /** The id of the employee of a person (any status), or null: one employee per person. */
   async employeeOfPerson(tx: Transaction, personId: string): Promise<string | null> {
     assertTransaction(tx, 'EmployeesRepository.employeeOfPerson');

@@ -48,11 +48,25 @@ export interface ImporterPort {
   readonly columns: readonly string[];
   /** Columns read when the file has them (FS-32); a missing optional column is not an upload error. */
   readonly optionalColumns?: readonly string[];
+  /** Columns the file must NOT have (FS-38: an account column); a file with one is refused at upload (`NOT_ALLOWED`). */
+  readonly refusedColumns?: readonly string[];
   /**
    * Keys that must be unique among the rows of one file besides `legacy_ref` (FS-32: the code and name a master
    * record is unique by). The framework flags the later row with `DUPLICATE` on `field`. Pure, reads no database.
    */
   naturalKeys?(raw: Readonly<Record<string, string>>): NaturalKey[];
+  /**
+   * FS-38: splits the rows that make (or made) a record into created and matched (a matched row is recorded without a
+   * write), for the signed reconciliation report. Reads only; given the batch's `valid` and `committed` rows.
+   */
+  tally?(
+    rows: readonly {
+      raw: Readonly<Record<string, string>>;
+      row_status: string;
+      created_record_id: string | null;
+    }[],
+    tx: Transaction,
+  ): Promise<{ created: number; matched: number }>;
   /** Validates one row's raw text values. Reads only; a dry run runs this and nothing else. */
   validate(raw: Readonly<Record<string, string>>, tx: Transaction): Promise<RowCheck>;
   /** The record already created for this `legacy_ref` key (`<kind>:<ref>`), or null. Reads only. */
