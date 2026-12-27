@@ -112,7 +112,10 @@ async function mockApi(context: BrowserContext): Promise<{ commits: string[]; re
       if (path === '/imports')
         return answer(route, 200, {
           ok: true,
-          data: [batch('IMP-000001'), batch('IMP-000002')].map(({ report: _r, ...b }) => b),
+          data: [batch('IMP-000001'), batch('IMP-000002')].map((b) => ({
+            ...b,
+            report: undefined,
+          })),
           meta: { page: {} },
         });
       const seg = path.split('/');
