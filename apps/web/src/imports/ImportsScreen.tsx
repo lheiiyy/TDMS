@@ -16,9 +16,12 @@ import {
   type Batch,
   type BatchDetail,
   type ImportRow,
+  type TemporaryPassword,
 } from './client';
 import { actionErrorText } from './errorText';
+import { ReconciliationBlock } from './ReconciliationBlock';
 import { RowTable } from './RowTable';
+import { TemporaryPasswords } from './TemporaryPasswords';
 
 export const IMPORT_PERM = 'PERM-044';
 const BTN = 'min-h-touch w-fit rounded-lg border border-input-line px-4 text-sm font-semibold';
@@ -156,8 +159,22 @@ const COUNT_LABELS: [keyof BatchDetail['report']['counts'], string][] = [
   ['committed', 'Committed'],
 ];
 
+/** A review row: an ambiguous match (D006) a person decides, as opposed to a plain rejection. */
+const isReviewRow = (r: { errors: readonly { field: string; code: string }[] }): boolean =>
+  r.errors.some(
+    (e) =>
+      e.code === 'POSSIBLE_DUPLICATE' || (e.code === 'DUPLICATE' && e.field === 'hr_employee_no'),
+  );
+
 export function ReportView({ batch }: { batch: BatchDetail }) {
-  const { counts, rejected, summary } = batch.report;
+  const { counts, summary, reconciliation } = batch.report;
+  const duplicates = batch.report.rejected.filter(isReviewRow);
+  const rejected = batch.report.rejected.filter((r) => !isReviewRow(r));
+  const line = (r: (typeof rejected)[number]) => (
+    <li key={r.row_no}>
+      Row {r.row_no}: {r.errors.map((e) => `${e.field} ${e.code}`).join(', ')}
+    </li>
+  );
   return (
     <section aria-labelledby="report-title" className="flex flex-col gap-2">
       <h2 id="report-title" className="text-lg font-extrabold">
@@ -181,13 +198,22 @@ export function ReportView({ batch }: { batch: BatchDetail }) {
         <p className="text-sm text-ink-secondary">No rejected rows.</p>
       ) : (
         <ul className="flex flex-col gap-1 text-sm" aria-label="Rejected rows">
-          {rejected.map((r) => (
-            <li key={r.row_no}>
-              Row {r.row_no}: {r.errors.map((e) => `${e.field} ${e.code}`).join(', ')}
-            </li>
-          ))}
+          {rejected.map(line)}
         </ul>
       )}
+      {duplicates.length > 0 && (
+        <>
+          <h3 className="text-base font-bold">Possible duplicates</h3>
+          <p className="text-sm text-ink-secondary">
+            These rows are never written. Check each one against the existing record, then fix or
+            skip it.
+          </p>
+          <ul className="flex flex-col gap-1 text-sm" aria-label="Possible duplicates">
+            {duplicates.map(line)}
+          </ul>
+        </>
+      )}
+      {reconciliation && <ReconciliationBlock reconciliation={reconciliation} />}
     </section>
   );
 }
@@ -397,15 +423,21 @@ export function BatchDetailView({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
   const [stale, setStale] = useState(false);
+  // The one-time passwords of a TDD team commit: component state only, gone on dismiss or when the screen closes.
+  const [passwords, setPasswords] = useState<readonly TemporaryPassword[] | undefined>(undefined);
   const run = useCallback(
-    async (call: () => Promise<ApiResult<BatchDetail>>) => {
+    async (
+      call: () => Promise<ApiResult<BatchDetail & { temporary_passwords?: TemporaryPassword[] }>>,
+    ) => {
       setBusy(true);
       setError(undefined);
       const result = await call();
       setBusy(false);
       if (result.ok) {
         setStale(false);
-        onChanged(result.data);
+        const { temporary_passwords: issued, ...next } = result.data;
+        if (issued && issued.length > 0) setPasswords(issued);
+        onChanged(next);
         return;
       }
       reportError(result.error);
@@ -468,6 +500,14 @@ export function BatchDetailView({
           void run(() => importsApi.reject(batch.id, batch.row_version, reason))
         }
       />
+      {passwords && (
+        <TemporaryPasswords
+          passwords={passwords}
+          onDismiss={() => {
+            setPasswords(undefined);
+          }}
+        />
+      )}
       <ReportView batch={batch} />
       {rowsSlot(a.editRows)}
     </section>
