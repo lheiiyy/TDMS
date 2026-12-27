@@ -85,4 +85,10 @@ Files in scope: apps/api/src/imports/, apps/api/src/persons/, apps/api/src/emplo
 
 Owner checklist: reply `APPROVED` to take every pick (L(a) A, L(b) A, L(c) A, L(d) A, L(e) A), or `REVISE:` with the letters you change.
 
-AWAITING APPROVAL
+APPROVED by Leo on 2026-12-27 (picks L(a) A, L(b) A, L(c) A, L(d) A, L(e) A).
+
+## Status
+
+- Built T1 to T6 in one PR (#230), no migration. `npm ci`, lint, typecheck, `npm test`, `npm run test:db`, `check:deps`, `lint:layers` and `npm ls --all` exit 0 on the build head; no file mode 100755 added.
+- Decisions as picked. Added to the plan's file list by need: none outside `Files in scope`.
+- Known limits: PLAN section 15 item 23.

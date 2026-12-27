@@ -337,6 +337,8 @@ session_id, **person_id** (trainees and employees both), attended, post_test_sco
 
 - **FS-32 (migration 0022):** the kind CHECK `import_batches_kind_values` also lists `brand`, `region`, `store`, `position` and `station`. The five master tables get no `legacy_ref` column: the idempotency lookup reads `import_rows` (`legacy_ref` = `<kind>:<ref>`, `created_record_type` = the table) and confirms the record still exists. Import rows of a master kind are the only record of which source row made which record.
 - **FS-37 (migration 0025):** the kind CHECK `import_batches_kind_values` also lists `tdd_team` (persons, employees and users in one file). No table, column or index is added: the idempotency lookup reads `import_rows` (`legacy_ref` = `tdd_team:<ref>`, `created_record_type` = `persons`); the employee also keeps the row's reference in `employees.legacy_ref`.
+- **FS-38 (no migration):** the kind `hr_employee` is allowed by `import_batches_kind_values` since migration 0021. The importer adds no table, column or index; the idempotency lookup reads `import_rows` as before, and `employees.legacy_ref` carries the row's `legacy_ref` for a created employee. A `matched` row keeps the existing person as its `created_record_id` and writes nothing.
+
 
 ### ENT-048 memo_templates / issued_memos — `MTP-`† / `MEM-` — **proposed (D051 pending)**
 
