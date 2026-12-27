@@ -36,8 +36,28 @@ export interface Batch {
   readonly created_at: string;
   readonly updated_at: string;
 }
+/** FS-38: the signed reconciliation of an `hr_employee` batch. Counts and a hash only; null for any other kind. */
+export interface Reconciliation {
+  readonly source_rows: number;
+  readonly created: number;
+  readonly matched: number;
+  readonly unchanged: number;
+  readonly review: number;
+  readonly rejected: number;
+  readonly skipped: number;
+  readonly pending: number;
+  readonly source_sha256: string | null;
+  readonly reconciled: boolean;
+}
+/** FS-37: one account made by a `tdd_team` commit. The plain value exists in the commit answer only. */
+export interface TemporaryPassword {
+  readonly legacy_ref: string;
+  readonly user_id: string;
+  readonly temporary_password: string;
+}
 export interface BatchDetail extends Batch {
   readonly report: {
+    readonly reconciliation?: Reconciliation | null;
     readonly counts: RowCounts;
     readonly rejected: readonly { row_no: number; errors: readonly RowError[] }[];
     readonly can_submit: boolean;
@@ -50,6 +70,8 @@ export interface BatchDetail extends Batch {
     };
   };
 }
+/** The commit answer: the batch, plus the one-time passwords when the call made accounts. */
+export type CommitAnswer = BatchDetail & { readonly temporary_passwords?: TemporaryPassword[] };
 export interface ImportRow {
   readonly id: string;
   readonly row_no: number;
@@ -92,7 +114,7 @@ export const importsApi = {
     id: string,
     action: 'submit' | 'verify' | 'commit',
     rowVersion: number,
-  ): Promise<ApiResult<BatchDetail>> =>
+  ): Promise<ApiResult<CommitAnswer>> =>
     request('POST', `${base(id)}/${action}`, { body: { row_version: rowVersion } }),
   reject: (id: string, rowVersion: number, reason: string): Promise<ApiResult<BatchDetail>> =>
     request('POST', `${base(id)}/reject`, { body: { row_version: rowVersion, reason } }),
@@ -106,6 +128,7 @@ export const KIND_OPTIONS: readonly { value: string; label: string }[] = [
   { value: 'position', label: 'Positions' },
   { value: 'station', label: 'Stations' },
   { value: 'trainee', label: 'Trainees' },
+  { value: 'tdd_team', label: 'TDD team' },
   { value: 'hr_employee', label: 'HR employees' },
   { value: 'history', label: 'History' },
   { value: 'other', label: 'Other' },
