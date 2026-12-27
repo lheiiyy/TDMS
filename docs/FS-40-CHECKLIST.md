@@ -8,7 +8,7 @@ Stop rule: if a step shows something that is not in "Expected", stop and report 
 
 ## 0. Blockers found while writing (read first)
 
-These are gaps in the repository, not in this checklist. Each one stops a step below until a slice fixes it. Each is also a new open item in [PLAN](PLAN.md) §15 (items 25 to 29).
+These are gaps in the repository, not in this checklist. Each one stops a step below until a slice fixes it. Each is also a new open item in [PLAN](PLAN.md) §15, item 25.
 
 | Id | Gap | Where it was found | Stops |
 | --- | --- | --- | --- |

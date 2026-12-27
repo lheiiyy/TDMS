@@ -75,4 +75,8 @@ Note on Risk: the request says `Risk: normal (documents only)`. The loop's risk 
 
 Readiness: ready to build. No decision is needed from Leo and nothing is BLOCKED. Reply `APPROVED` to build.
 
-AWAITING APPROVAL
+APPROVED by lheiiyy on 2026-12-27
+
+## Status
+
+Built (PR #237): T1 and T2 `docs/FS-40-CHECKLIST.md`, T3 `docs/UAT-PLATFORM.md`, T4 status documents. Decisions: PLAN §15 item 25 holds the gaps found (production refused by the settings rule, no production file store, no restore drill route, no `/ship-check`, no security headers, no hostile-string web test, API-CONTRACT sign-in field name, secret scanning off). The secret-scan tool was UNVERIFIED and is a Leo decision in the checklist (A-14). Tests: `npm ci`, `npm run lint`, `npm run typecheck` and `npm test` exit 0 on the branch; no file mode 100755 added; no secret, real address or real personal data in the diff.
