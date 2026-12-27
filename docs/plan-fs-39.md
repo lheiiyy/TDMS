@@ -102,4 +102,9 @@ Files in scope: apps/web/src/people/, apps/web/src/imports/, apps/web/src/shell/
 
 Owner checklist: reply `APPROVED` to take every pick (L(a) A, L(b) A, L(c) A, L(d) A, L(e) A, L(f) A, L(g) A, L(h) A), or `REVISE:` with the letters you change.
 
-AWAITING APPROVAL
+APPROVED by Leo (via the owner proxy) on 2026-12-27, all picks A.
+
+## Status
+
+- PR 1 of 3 (T1 to T3): built. Tests: `npm run test --workspace @tdms/web` and `npx playwright test e2e/people.e2e.ts --project=chromium` pass. Decision: the list becomes a table from 1024 px (cards below) so that tablet width needs no sideways scroll. The open profile is held by id in state, not in the URL.
+- PR 2 and PR 3: not started.
