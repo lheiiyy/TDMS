@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { EmployeeDetail, NamedRow, PersonRow } from './client';
-import { maskValue, nameOf } from './rules';
+import { fullName, maskValue, nameOf } from './rules';
 import { STATUS_TEXT } from './EmployeeList';
 
 const BTN = 'min-h-touch w-fit rounded-lg border border-input-line px-4 text-sm font-semibold';
@@ -46,25 +46,33 @@ export function EmployeeProfileView({
   person,
   locations,
   positions,
+  personState,
+  onRetryPerson,
   onBack,
 }: {
   employee: EmployeeDetail;
   person: PersonRow | undefined;
+  /** 'loading' while the person loads, 'error' when it failed (a retry is offered). */
+  personState?: 'loading' | 'error' | 'ready';
+  onRetryPerson?: () => void;
   locations: ReadonlyMap<string, NamedRow>;
   positions: ReadonlyMap<string, NamedRow>;
   onBack: () => void;
 }) {
-  const name = person
-    ? [person.first_name, person.middle_name, person.last_name, person.suffix]
-        .filter((p): p is string => p !== null && p !== '')
-        .join(' ')
-    : employee.hr_employee_no;
+  const name = fullName(person) ?? employee.hr_employee_no;
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    // Opening a profile moves focus to its heading, so a keyboard or screen reader user lands on it.
+    heading.current?.focus();
+  }, []);
   return (
     <div className="flex flex-col gap-4">
       <button type="button" onClick={onBack} className={BTN}>
         Back to the list
       </button>
-      <h2 className="text-xl font-extrabold">{name}</h2>
+      <h2 ref={heading} tabIndex={-1} className="text-xl font-extrabold outline-none">
+        {name}
+      </h2>
       <section aria-labelledby="profile-person" className="flex flex-col gap-1">
         <h3 id="profile-person" className="font-bold">
           Person
@@ -76,8 +84,21 @@ export function EmployeeProfileView({
             <SensitiveValue label="Birth date" value={person.birth_date} />
             <Row label="Person record">{person.is_active ? 'Active' : 'Not active'}</Row>
           </dl>
+        ) : personState === 'loading' ? (
+          <p role="status" className="text-sm text-ink-muted">
+            Loading the person record
+          </p>
         ) : (
-          <p className="text-sm text-ink-secondary">The person record could not be shown.</p>
+          <div className="flex flex-col gap-2">
+            <p role="alert" className="text-sm text-ink-secondary">
+              The person record could not be shown.
+            </p>
+            {onRetryPerson && (
+              <button type="button" onClick={onRetryPerson} className={BTN}>
+                Try again
+              </button>
+            )}
+          </div>
         )}
       </section>
       <section aria-labelledby="profile-employment" className="flex flex-col gap-1">

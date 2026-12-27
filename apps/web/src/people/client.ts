@@ -51,6 +51,23 @@ export interface NamedRow {
   readonly name: string;
 }
 
+/** Every page of a name list, active and inactive rows, so no raw ID is shown for a known row. */
+async function allPages(path: string): Promise<ApiResult<NamedRow[]>> {
+  const rows: NamedRow[] = [];
+  let cursor: string | undefined;
+  for (let guard = 0; guard < 100; guard += 1) {
+    const result = await request<NamedRow[]>(
+      'GET',
+      `${path}${queryString({ include_inactive: 'true', page_size: PEOPLE_PAGE_SIZE, cursor })}`,
+    );
+    if (!result.ok) return result;
+    rows.push(...result.data);
+    if (result.nextCursor === undefined) return { ok: true, data: rows };
+    cursor = result.nextCursor;
+  }
+  return { ok: true, data: rows };
+}
+
 export const peopleApi = {
   employees: (cursor?: string): Promise<ApiResult<EmployeeRow[]>> =>
     request(
@@ -66,8 +83,6 @@ export const peopleApi = {
     request('GET', `/employees/${encodeURIComponent(id)}`),
   person: (id: string): Promise<ApiResult<PersonRow>> =>
     request('GET', `/persons/${encodeURIComponent(id)}`),
-  locations: (): Promise<ApiResult<NamedRow[]>> =>
-    request('GET', `/locations${queryString({ page_size: '50' })}`),
-  positions: (): Promise<ApiResult<NamedRow[]>> =>
-    request('GET', `/positions${queryString({ page_size: '50' })}`),
+  locations: (): Promise<ApiResult<NamedRow[]>> => allPages('/locations'),
+  positions: (): Promise<ApiResult<NamedRow[]>> => allPages('/positions'),
 };

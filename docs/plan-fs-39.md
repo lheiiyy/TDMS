@@ -107,4 +107,6 @@ APPROVED by Leo (via the owner proxy) on 2026-12-27, all picks A.
 ## Status
 
 - PR 1 of 3 (T1 to T3): built. Tests: `npm run test --workspace @tdms/web` and `npx playwright test e2e/people.e2e.ts --project=chromium` pass. Decision: the list becomes a table from 1024 px (cards below) so that tablet width needs no sideways scroll. The open profile is held by id in state, not in the URL.
+- Round 1 review fixes (PR 1): persons now load until every loaded employee is joined, and Load more is offered while either cursor remains; a persons failure is shown with a retry; locations and positions follow the cursor and include inactive rows; the People item needs the `all` scope (`allScope`); the profile separates loading, error and retry for the person; focus moves to the profile heading on open and returns to the opened row on Back (e2e by keyboard); unused `hasWriteAction` removed.
+- **Declared deviation:** the person's deactivation approvals from `GET /approvals` (L(f) A, part) move from PR 1 to PR 2 (T6), where the approvals client and the deactivation screens are built. PR 1 shows the current status, dates and assignments only.
 - PR 2 and PR 3: not started.

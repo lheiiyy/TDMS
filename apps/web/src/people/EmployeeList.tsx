@@ -119,6 +119,7 @@ export function EmployeeListView({
               <li key={row.id} className="rounded-lg border border-card-line bg-surface p-3">
                 <button
                   type="button"
+                  data-employee-id={row.id}
                   onClick={() => {
                     onOpen(row.id);
                   }}
@@ -147,6 +148,7 @@ export function EmployeeListView({
                 <button
                   key="open"
                   type="button"
+                  data-employee-id={row.id}
                   className={BTN}
                   aria-label={`Open ${nameFor(row)}`}
                   onClick={() => {

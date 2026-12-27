@@ -48,7 +48,14 @@ export function maskValue(value: string | null): string {
   return '•'.repeat(Math.min(value.length, 10));
 }
 
-/** True when the capability list may change people records (create, edit, deactivation). */
-export function hasWriteAction(perms: readonly string[]): boolean {
-  return ['PERM-110', 'PERM-114', 'PERM-115'].some((perm) => perms.includes(perm));
+/**
+ * True while a loaded employee has no person yet and more persons can be loaded. The two lists
+ * page independently, so names are joined by loading persons until nothing is missing.
+ */
+export function needsMorePersons(
+  employees: readonly EmployeeRow[],
+  persons: ReadonlyMap<string, PersonRow>,
+  personsNextCursor: string | undefined,
+): boolean {
+  return personsNextCursor !== undefined && employees.some((row) => !persons.has(row.person_id));
 }

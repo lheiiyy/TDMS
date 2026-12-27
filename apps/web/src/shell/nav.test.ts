@@ -100,6 +100,15 @@ describe('canOpen (scope narrower than all)', () => {
   });
 });
 
+describe('people navigation (FS-39)', () => {
+  it('needs the all scope, because the persons and employees routes refuse any narrower scope', () => {
+    const people = findItem('#/people');
+    expect(people.allScope).toBe(true);
+    expect(canOpen(people, [{ perm: 'PERM-061', scope: 'all' }])).toBe(true);
+    expect(canOpen(people, [{ perm: 'PERM-061', scope: 'stores' }])).toBe(false);
+  });
+});
+
 describe('master data navigation (FS-30)', () => {
   const brands = findItem('#/brands');
   it('has a Brands item under Administration that needs PERM-061 with the all scope', () => {

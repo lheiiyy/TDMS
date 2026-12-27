@@ -7,9 +7,9 @@ import { EmployeeProfileView } from './EmployeeProfile';
 import {
   filterEmployees,
   fullName,
-  hasWriteAction,
   indexById,
   maskValue,
+  needsMorePersons,
   NO_FILTERS,
 } from './rules';
 
@@ -77,9 +77,22 @@ describe('rules', () => {
     expect(maskValue('09000000001234567')).toHaveLength(10);
     expect(maskValue(null)).toBe('Not recorded');
   });
-  it('shows write actions only for Admin permissions', () => {
-    expect(hasWriteAction(['PERM-061'])).toBe(false);
-    expect(hasWriteAction(['PERM-061', 'PERM-110'])).toBe(true);
+});
+
+describe('unequal paging of employees and persons', () => {
+  it('asks for more persons while an employee has no person and a cursor remains', () => {
+    expect(needsMorePersons(employees, indexById([person(1)]), 'PER-1')).toBe(true);
+  });
+  it('stops when every employee is joined or no cursor remains', () => {
+    expect(needsMorePersons(employees, persons, 'PER-2')).toBe(false);
+    expect(needsMorePersons(employees, indexById([person(1)]), undefined)).toBe(false);
+  });
+  it('finds a person by name once its page is joined, and not before', () => {
+    const only = indexById([person(1)]);
+    const f = (map: ReadonlyMap<string, PersonRow>) =>
+      filterEmployees(employees, map, { ...NO_FILTERS, search: 'person 002' }).map((e) => e.id);
+    expect(f(only)).toEqual([]);
+    expect(f(persons)).toEqual(['EMP-2']);
   });
 });
 
@@ -179,8 +192,37 @@ describe('employee profile', () => {
     expect(out).toContain('(current)');
     expect(out).toContain('Active');
   });
-  it('has no write action in this PR and a not-shown note when the person is missing', () => {
+  it('has no write action in this PR and a not-shown note with a retry when the person failed', () => {
     expect(view()).not.toContain('Deactivate');
-    expect(view(null)).toContain('The person record could not be shown.');
+    const failed = html(
+      <EmployeeProfileView
+        employee={detail}
+        person={undefined}
+        personState="error"
+        onRetryPerson={noop}
+        locations={indexById(LOCS)}
+        positions={indexById([])}
+        onBack={noop}
+      />,
+    );
+    expect(failed).toContain('The person record could not be shown.');
+    expect(failed).toContain('Try again');
+  });
+  it('shows a loading state, not an error, while the person loads', () => {
+    const loading = html(
+      <EmployeeProfileView
+        employee={detail}
+        person={undefined}
+        personState="loading"
+        locations={indexById(LOCS)}
+        positions={indexById([])}
+        onBack={noop}
+      />,
+    );
+    expect(loading).toContain('Loading the person record');
+    expect(loading).not.toContain('could not be shown');
+  });
+  it('makes the heading focusable so opening a profile can move focus to it', () => {
+    expect(view()).toContain('tabindex="-1"');
   });
 });

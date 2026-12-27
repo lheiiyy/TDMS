@@ -120,12 +120,15 @@ for (const size of WIDTHS) {
     await page.getByLabel('Status').selectOption('all');
 
     // Open a profile by keyboard-reachable button; values are masked until Show.
-    await page
+    const openButton = page
       .getByRole('button', { name: /Test Person 001/ })
       .locator('visible=true')
-      .first()
-      .click();
+      .first();
+    await openButton.focus();
+    await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { name: 'Employment' })).toBeVisible();
+    // Focus moves to the profile heading on open.
+    await expect(page.getByRole('heading', { name: 'Test Person 001', level: 2 })).toBeFocused();
     await expect(page.getByTestId('value-Mobile')).not.toContainText('0900');
     await page.getByRole('button', { name: 'Show Mobile' }).click();
     await expect(page.getByTestId('value-Mobile')).toContainText('0900');
@@ -142,7 +145,15 @@ for (const size of WIDTHS) {
     );
     expect(overflow2).toBeLessThanOrEqual(0);
     await page.screenshot({ path: `${dir}/people-profile-${String(size.width)}.png` });
-    await page.getByRole('button', { name: 'Back to the list' }).click();
+    await page.getByRole('button', { name: 'Back to the list' }).focus();
+    await page.keyboard.press('Enter');
     await expect(page.getByText('Showing 3 of 3 loaded.')).toBeVisible();
+    // Focus returns to the row that was opened.
+    await expect(
+      page
+        .getByRole('button', { name: /Test Person 001/ })
+        .locator('visible=true')
+        .first(),
+    ).toBeFocused();
   });
 }
