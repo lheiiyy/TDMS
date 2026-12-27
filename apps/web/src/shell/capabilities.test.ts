@@ -77,3 +77,14 @@ describe('navigation filtering', () => {
     expect(isAllowed(settings, MANAGER)).toBe(false);
   });
 });
+
+describe('FS-39 People item', () => {
+  it('needs PERM-061: Manager, Senior and Admin see it; Officer and Supervisor do not', () => {
+    const has = (list: readonly Capability[]) => ids(list).includes('people');
+    expect(has(MANAGER)).toBe(true);
+    expect(has(SENIOR)).toBe(true);
+    expect(has(ADMIN)).toBe(true);
+    expect(has(OFFICER)).toBe(false);
+    expect(has(SUPERVISOR)).toBe(false);
+  });
+});

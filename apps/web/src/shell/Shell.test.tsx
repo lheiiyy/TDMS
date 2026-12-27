@@ -159,10 +159,10 @@ describe('Shell protected paths and reduced navigation (FS-27b)', () => {
     expect(html).toContain('aria-label="Lookups"');
     expect(html).not.toContain('aria-label="Audit log"');
     expect(html).not.toContain('aria-label="Users"');
-    // Lookups, Holidays and (FS-30) the six master data items: the items of PERM-061.
+    // Lookups, Holidays, (FS-30) the six master data items and (FS-39) People: the items of PERM-061.
     for (const label of ['Brands', 'Regions', 'Locations', 'Positions', 'Stations', 'Programs'])
       expect(html).toContain(`aria-label="${label}"`);
-    expect(links(html)).toHaveLength(allItems().filter((i) => i.perm === undefined).length + 8);
+    expect(links(html)).toHaveLength(allItems().filter((i) => i.perm === undefined).length + 9);
   });
 
   it('FS-30: shows the Brands screen with PERM-061 (all scope) and permission-denied without it', () => {
