@@ -225,12 +225,15 @@ export class EmployeesRepository extends BaseRepository {
     assertTransaction(tx, 'EmployeesRepository.countNameAtLocation');
     const norm = (c: string): string => `lower(regexp_replace(btrim(${c}), '\\s+', ' ', 'g'))`;
     const rows = await tx.$queryRawUnsafe<{ n: number }[]>(
-      `select count(distinct e.id)::int as n
-       from employees e
-       join persons p on p.id = e.person_id
+      `with m as materialized (
+         select p.id from persons p
+         where ${norm('p.first_name')} = $2 and ${norm('p.last_name')} = $3
+       )
+       select count(distinct e.id)::int as n
+       from m
+       join employees e on e.person_id = m.id
        join employee_assignments a on a.employee_id = e.id and a.effective_to is null
-       where e.status = 'active' and a.location_id = $1
-         and ${norm('p.first_name')} = $2 and ${norm('p.last_name')} = $3`,
+       where e.status = 'active' and a.location_id = $1`,
       locationId,
       first,
       last,

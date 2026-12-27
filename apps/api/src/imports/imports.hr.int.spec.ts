@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import 'reflect-metadata';
 import { jest } from '@jest/globals';
 import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { AppModule } from '../app.module.js';
 import { Argon2idHasher } from '../auth/password-hasher.js';
@@ -14,6 +15,7 @@ import { SeedRunner } from '../database/seed/seed-runner.js';
 import { UnitOfWork } from '../database/unit-of-work.js';
 import { configureApp } from '../observability/configure-app.js';
 import { Clock, FixedClock } from '../settings/clock.port.js';
+import { configureBodyParsers } from '../startup/upload-body-limit.js';
 import { setUpTestDatabase, type TestDatabase } from '../test-support/test-database.js';
 
 const GOOD = 'Synthetic-pass-1';
@@ -161,7 +163,8 @@ describe('HR masterlist importer (integration, real PostgreSQL; FS-38)', () => {
       .overrideProvider(Clock)
       .useValue(clock)
       .compile();
-    app = moduleRef.createNestApplication();
+    app = moduleRef.createNestApplication({ bodyParser: false });
+    configureBodyParsers(app as NestExpressApplication);
     configureApp(app);
     await app.listen(0);
     base = await app.getUrl();
@@ -585,6 +588,14 @@ describe('HR masterlist importer (integration, real PostgreSQL; FS-38)', () => {
       );
       expect(v.status).toBe(200);
     }, 120_000);
+    it('commits 2,000 rows (the documented limit) inside the bulk time limit', async () => {
+      const rows = Array.from({ length: 2000 }, (_, i) =>
+        line(3000 + i, { mobile: `09${String(3000 + i).padStart(9, '0')}` }),
+      );
+      const c = await recorded(csvOf(...rows), 'hr_employee');
+      expect(c.status).toBe(200);
+      expect(c.body.data.report.reconciliation).toMatchObject({ created: 2000, reconciled: true });
+    }, 300_000);
     it('flags two rows of one file that share an HR number', async () => {
       const { detail: d } = await dry(csvOf(line(301), line(302, { hr_employee_no: 'TEST-301' })));
       expect(d.report.reconciliation).toMatchObject({ created: 1, review: 1, reconciled: true });
