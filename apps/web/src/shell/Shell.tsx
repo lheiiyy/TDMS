@@ -7,6 +7,7 @@ import { AccountControls, type Account } from './AccountControls';
 import { BottomBar } from './BottomBar';
 import { adminScreen } from '../admin/screens';
 import { ImportsScreen } from '../imports/ImportsScreen';
+import { PeopleScreen } from '../people/PeopleScreen';
 import { canOpen, findItem, visibleGroups } from './nav';
 import { Rail } from './Rail';
 import { Sidebar } from './Sidebar';
@@ -130,6 +131,8 @@ export function Shell({
           {allowed ? (
             active.id === 'imports' ? (
               <ImportsScreen capabilities={capabilities} />
+            ) : active.id === 'people' ? (
+              <PeopleScreen capabilities={capabilities} />
             ) : (
               (adminScreen(active.id) ?? <PlaceholderPage item={active} />)
             )

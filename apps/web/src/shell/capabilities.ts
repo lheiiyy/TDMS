@@ -15,4 +15,5 @@ export const PERM = {
   matrix: 'PERM-118',
   masterData: 'PERM-061',
   imports: 'PERM-044',
+  people: 'PERM-061',
 } as const;
