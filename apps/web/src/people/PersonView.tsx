@@ -59,7 +59,9 @@ export function PersonView({
       <PersonForm
         person={p}
         onCancel={() => {
+          // Read again: after a conflict the row on this screen (and its version) is out of date.
           setMode('view');
+          person.reload();
         }}
         onSaved={() => {
           setMode('view');
@@ -76,6 +78,7 @@ export function PersonView({
         suggestions={matches?.map((m) => m.id)}
         onCancel={() => {
           setMode('view');
+          person.reload();
         }}
         onMerged={() => {
           setMode('view');

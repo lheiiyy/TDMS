@@ -1,15 +1,18 @@
 import { useState } from 'react';
-import type { ApiError } from '../auth/client';
+import type { ApiError, SessionUser } from '../auth/client';
 import { useAuth } from '../auth/useAuth';
 import { usePaged } from '../admin/paging';
+import { useLoad } from '../admin/useLoad';
 import { FailedState, LoadMore } from '../admin/ScreenFrame';
-import { peopleWriteApi, type ApprovalItem } from './client';
+import { peopleApi, peopleWriteApi, type ApprovalItem } from './client';
 import {
   approvalsOfSubject,
+  canApprove,
   canDecide,
   checkDeactivation,
   checkReason,
   decisionBody,
+  isOwnRecord,
   type SubjectType,
 } from './rules';
 import { BTN, CARD, Field, FailureNote, Panel, PRIMARY, useReport } from './ui';
@@ -20,6 +23,20 @@ const STATUS_TEXT: Record<ApprovalItem['status'], string> = {
   rejected: 'Rejected',
   withdrawn: 'Withdrawn',
 };
+
+type Me = Pick<SessionUser, 'user_id' | 'hr_employee_no'>;
+
+/** One line: the status, the dates, who decided, and the reason (pending) or the remark (decided). */
+function requestSummary(i: ApprovalItem): string {
+  const parts = [STATUS_TEXT[i.status], `requested ${i.created_at.slice(0, 10)}`];
+  if (i.decided_at !== null)
+    parts.push(
+      `decided ${i.decided_at.slice(0, 10)}${i.decided_by === null ? '' : ` by ${i.decided_by}`}`,
+    );
+  if (i.remark !== null && i.remark !== '')
+    parts.push(`${i.status === 'pending' ? 'Reason' : 'Remark'}: ${i.remark}`);
+  return parts.join(' · ');
+}
 
 /**
  * Request the deactivation of an employee (the id comes from the open record) or of a TDD user
@@ -150,14 +167,23 @@ export function DeactivationRequest({
   );
 }
 
-/** One request row with its decision form. No approve or reject button on one's own request. */
+/**
+ * One request row with its decision form. No approve or reject button on a request the viewer
+ * raised, and no approve button on a request about the viewer's own record.
+ */
 export function ApprovalCard({
   item,
   meUserId,
+  ownRecord,
+  onRetrySubject,
   onDecided,
 }: {
   item: ApprovalItem;
   meUserId: string | undefined;
+  /** Is the request about the viewer's own record? Undefined while that is not known: no Approve. */
+  ownRecord: boolean | undefined;
+  /** Set when the subject could not be read, so the check can be tried again. */
+  onRetrySubject?: (() => void) | undefined;
   onDecided: () => void;
 }) {
   const report = useReport();
@@ -199,6 +225,19 @@ export function ApprovalCard({
       )}
       {canDecide(item, meUserId) && (
         <div className="flex flex-col gap-2">
+          {ownRecord === true && (
+            <span className="text-ink-secondary">
+              This request is about your own record. Another System Admin approves it.
+            </span>
+          )}
+          {onRetrySubject !== undefined && (
+            <span role="alert" className="flex flex-col gap-2 text-ink-secondary">
+              The employee could not be read, so this request cannot be approved here yet.
+              <button type="button" className={BTN} onClick={onRetrySubject}>
+                Try again
+              </button>
+            </span>
+          )}
           <Field
             id={`remark-${item.id}`}
             label="Remark (required)"
@@ -208,14 +247,16 @@ export function ApprovalCard({
             onChange={setRemark}
           />
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={busy}
-              className={PRIMARY}
-              onClick={() => void decide('approved')}
-            >
-              Approve deactivation
-            </button>
+            {canApprove(item, meUserId, ownRecord) && (
+              <button
+                type="button"
+                disabled={busy}
+                className={PRIMARY}
+                onClick={() => void decide('approved')}
+              >
+                Approve deactivation
+              </button>
+            )}
             <button
               type="button"
               disabled={busy}
@@ -232,10 +273,36 @@ export function ApprovalCard({
   );
 }
 
+/** A request about an employee: reads the employee to know whether it is the viewer's own record. */
+function EmployeeApprovalCard({
+  item,
+  me,
+  onDecided,
+}: {
+  item: ApprovalItem;
+  me: Me | undefined;
+  onDecided: () => void;
+}) {
+  const employee = useLoad(
+    () => peopleApi.employee(item.subject_id),
+    `approval-subject:${item.subject_id}`,
+  );
+  const hrNo = employee.state.status === 'ready' ? employee.state.data.hr_employee_no : undefined;
+  return (
+    <ApprovalCard
+      item={item}
+      meUserId={me?.user_id}
+      ownRecord={isOwnRecord(item, me, hrNo)}
+      onRetrySubject={employee.state.status === 'error' ? employee.reload : undefined}
+      onDecided={onDecided}
+    />
+  );
+}
+
 /** The inbox: pending deactivation requests the API lets this approver see. */
 export function DeactivationQueue({ canRequest }: { canRequest: boolean }) {
   const { state: auth } = useAuth();
-  const meUserId = auth.status === 'signed-in' ? auth.user.user_id : undefined;
+  const me = auth.status === 'signed-in' ? auth.user : undefined;
   const list = usePaged((cursor) => peopleWriteApi.approvals('pending', cursor), 'deactivations');
   return (
     <div className="flex flex-col gap-3">
@@ -258,14 +325,24 @@ export function DeactivationQueue({ canRequest }: { canRequest: boolean }) {
             <ul className="flex flex-col gap-2">
               {list.state.data
                 .filter((i) => i.kind === 'EMPLOYEE_DEACTIVATION')
-                .map((item) => (
-                  <ApprovalCard
-                    key={item.id}
-                    item={item}
-                    meUserId={meUserId}
-                    onDecided={list.reload}
-                  />
-                ))}
+                .map((item) =>
+                  item.subject_type === 'users' ? (
+                    <ApprovalCard
+                      key={item.id}
+                      item={item}
+                      meUserId={me?.user_id}
+                      ownRecord={isOwnRecord(item, me, undefined)}
+                      onDecided={list.reload}
+                    />
+                  ) : (
+                    <EmployeeApprovalCard
+                      key={item.id}
+                      item={item}
+                      me={me}
+                      onDecided={list.reload}
+                    />
+                  ),
+                )}
             </ul>
           )}
           <LoadMore nextCursor={list.state.nextCursor} onMore={list.more} />
@@ -278,10 +355,10 @@ export function DeactivationQueue({ canRequest }: { canRequest: boolean }) {
   );
 }
 
-/** The deactivation requests of one employee, for the profile (status and remark). */
+/** The deactivation requests of one employee with their decisions, for the profile (every status). */
 export function EmployeeApprovals({ employeeId }: { employeeId: string }) {
   const list = usePaged(
-    (cursor) => peopleWriteApi.approvals('pending', cursor),
+    (cursor) => peopleWriteApi.approvals(undefined, cursor),
     `approvals:${employeeId}`,
   );
   if (list.state.status === 'loading')
@@ -304,13 +381,15 @@ export function EmployeeApprovals({ employeeId }: { employeeId: string }) {
     <div className="flex flex-col gap-2">
       {own.length === 0 ? (
         <p className="text-sm text-ink-secondary">
-          No pending deactivation request is listed for you.
+          {list.state.nextCursor === undefined
+            ? 'No deactivation request is listed for you.'
+            : 'No deactivation request is in the records loaded so far.'}
         </p>
       ) : (
         <ul className="flex flex-col gap-2">
           {own.map((i) => (
             <li key={i.id} className="rounded-lg border border-card-line p-3 text-sm">
-              {STATUS_TEXT[i.status]} · requested {i.created_at.slice(0, 10)}
+              {requestSummary(i)}
             </li>
           ))}
         </ul>

@@ -203,6 +203,18 @@ export function matchName(m: MatchRow): string {
 
 export type PeopleFailure = 'create-conflict' | 'text';
 
+/** A VALIDATION on something no form field shows (a chosen record, a reason) is named here instead. */
+function validationText(error: ApiError): string {
+  const paths = (error.fields ?? []).map((f) => f.path);
+  if (paths.includes('subject_id'))
+    return 'This record cannot be deactivated. Check the ID, and that the record is still active.';
+  if (paths.includes('id'))
+    return 'These persons cannot be merged. One of the two records is no longer active; reload and check.';
+  if (paths.includes('reason')) return 'Check the reason and try again.';
+  if (paths.includes('remark')) return 'Check the remark and try again.';
+  return 'Check the highlighted entries and try again.';
+}
+
 /** One plain text for a failed write; the API's own message is never shown (it may name a value). */
 export function writeFailureText(error: ApiError): string {
   switch (error.code) {
@@ -215,7 +227,7 @@ export function writeFailureText(error: ApiError): string {
     case 'BLOCKED_BY_RULE':
       return 'This is not allowed by a rule (for example a request on your own record).';
     case 'VALIDATION':
-      return 'Check the highlighted entries and try again.';
+      return validationText(error);
     case 'NETWORK':
     case 'TIMEOUT':
     case 'BAD_RESPONSE':
@@ -277,6 +289,33 @@ export function canDecide(item: ApprovalItem, meUserId: string | undefined): boo
   );
 }
 
+/**
+ * Whether the request is about the signed-in user's own record: the user ID, or for an employee the
+ * HR number of the employee read from the API. Undefined when that is not known (still loading, or
+ * the read failed).
+ */
+export function isOwnRecord(
+  item: ApprovalItem,
+  me: { readonly user_id: string; readonly hr_employee_no: string } | undefined,
+  subjectHrNo: string | undefined,
+): boolean | undefined {
+  if (me === undefined) return undefined;
+  if (item.subject_type === 'users') return item.subject_id === me.user_id;
+  return subjectHrNo === undefined ? undefined : subjectHrNo === me.hr_employee_no;
+}
+
+/**
+ * Approve needs more than `canDecide`: the request must be known to be about someone else (WF-008,
+ * WF-012). The subject may still reject (PLAN section 15 item 21(j)), so Reject uses `canDecide`.
+ */
+export function canApprove(
+  item: ApprovalItem,
+  meUserId: string | undefined,
+  ownRecord: boolean | undefined,
+): boolean {
+  return canDecide(item, meUserId) && ownRecord === false;
+}
+
 /** A deactivation always needs a remark, to approve and to reject (API-CONTRACT approvals.decide). */
 export function decisionBody(
   item: ApprovalItem,
@@ -291,7 +330,7 @@ export function decisionBody(
   };
 }
 
-/** The pending requests of one employee, for the profile. */
+/** The loaded deactivation requests of one employee (every status), for the profile. */
 export function approvalsOfSubject(
   items: readonly ApprovalItem[],
   subjectId: string,

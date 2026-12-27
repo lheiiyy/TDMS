@@ -257,6 +257,8 @@ export function PeopleScreen({
   if (personId !== undefined) {
     return frame(
       <PersonView
+        // One instance per person: an open edit form or merge never carries over to another record.
+        key={personId}
         id={personId}
         capabilities={capabilities}
         onBack={() => {

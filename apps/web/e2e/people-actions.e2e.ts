@@ -46,6 +46,7 @@ const pending = {
   requested_by: 'USR-OTHER',
   status: 'pending',
   decided_by: null,
+  decided_at: null,
   remark: null,
   row_version: 1,
   created_at: '2026-12-01T08:00:00.000Z',
@@ -171,6 +172,16 @@ for (const size of WIDTHS) {
     await page.getByRole('button', { name: 'Create person' }).click();
     await expect(page.getByRole('heading', { name: 'Possible duplicate' })).toBeVisible();
     await expect(page.getByText('PER-000001 · Active')).toBeVisible();
+    // The prompt takes the focus and is on the screen, also on a phone.
+    await expect(page.getByRole('heading', { name: 'Possible duplicate' })).toBeFocused();
+    await expect(page.getByRole('heading', { name: 'Possible duplicate' })).toBeInViewport();
+    await expect(page.getByText('PER-000001 · Active')).toBeInViewport();
+    // An edit of a checked field withdraws the prompt; the new values are checked again (D006).
+    await page.getByLabel('Mobile').fill('09000000019');
+    await expect(page.getByRole('button', { name: 'This is a different person' })).toHaveCount(0);
+    await page.getByLabel('Mobile').fill('09000000010');
+    await page.getByRole('button', { name: 'Create person' }).click();
+    await expect(page.getByRole('heading', { name: 'Possible duplicate' })).toBeFocused();
     await noOverflow();
     await page.screenshot({ path: `${dir}/match-prompt-${String(size.width)}.png` });
     await page.getByRole('button', { name: 'This is a different person' }).click();
@@ -178,7 +189,7 @@ for (const size of WIDTHS) {
     await page.getByLabel('Why is this a different person?').fill('Different birth date');
     await page.getByRole('button', { name: 'This is a different person' }).click();
     await expect(page.getByRole('heading', { name: 'Test Person 009' })).toBeVisible();
-    expect(calls.filter((c) => c === 'POST /persons')).toHaveLength(2);
+    expect(calls.filter((c) => c === 'POST /persons')).toHaveLength(3);
 
     // Merge by confirmation: preview first, the confirm needs a reason.
     await page.getByRole('button', { name: 'Back to the list' }).click();

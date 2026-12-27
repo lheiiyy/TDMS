@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { peopleWriteApi, type MatchRow, type PersonRow } from './client';
 import type { ApiError } from '../auth/client';
 import {
@@ -44,17 +44,31 @@ export function MatchPrompt({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    // The prompt opens below the form, off screen on a phone: focus brings it into view, and a
+    // keyboard or screen reader user lands on it. A new answer (new `matches`) does so again.
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView({ block: 'center' });
+  }, [matches]);
   return (
     <section aria-labelledby="match-title" className={CARD}>
-      <h2 id="match-title" className="text-lg font-extrabold">
-        {matches.length === 0 ? 'No possible duplicate found' : 'Possible duplicate'}
-      </h2>
-      {matches.length > 0 && (
-        <p className="text-sm text-ink-secondary">
-          {matches.length === 1 ? 'This person looks' : 'These people look'} like the one you
-          entered. Open the existing record, or confirm that this is a different person.
-        </p>
-      )}
+      <div role="alert" className="flex flex-col gap-3">
+        <h2
+          ref={heading}
+          id="match-title"
+          tabIndex={-1}
+          className="text-lg font-extrabold outline-none"
+        >
+          {matches.length === 0 ? 'No possible duplicate found' : 'Possible duplicate'}
+        </h2>
+        {matches.length > 0 && (
+          <p className="text-sm text-ink-secondary">
+            {matches.length === 1 ? 'This person looks' : 'These people look'} like the one you
+            entered. Open the existing record, or confirm that this is a different person.
+          </p>
+        )}
+      </div>
       <ul className="flex flex-col gap-2">
         {matches.map((m) => (
           <li
@@ -131,8 +145,17 @@ export function PersonForm({
   const [matches, setMatches] = useState<MatchRow[] | undefined>(undefined);
   const [reason, setReason] = useState('');
   const [reasonProblem, setReasonProblem] = useState<string | undefined>(undefined);
+  const closeMatches = () => {
+    setMatches(undefined);
+    setReason('');
+    setReasonProblem(undefined);
+  };
   const set = (key: keyof PersonFormValues) => (value: string) => {
+    if (busy) return;
     setValues({ ...values, [key]: value });
+    // D006: the matches and the override reason belong to the values that were checked. After an
+    // edit of a checked field (names, mobile, birth date) the server must check again.
+    if (key in duplicateBody(values)) closeMatches();
   };
 
   const fail = (error: ApiError) => {
@@ -210,6 +233,7 @@ export function PersonForm({
           id="pf-first"
           label="First name"
           value={values.first_name}
+          locked={busy}
           error={problems.first_name}
           maxLength={80}
           onChange={set('first_name')}
@@ -218,6 +242,7 @@ export function PersonForm({
           id="pf-middle"
           label="Middle name (optional)"
           value={values.middle_name}
+          locked={busy}
           error={problems.middle_name}
           maxLength={80}
           onChange={set('middle_name')}
@@ -226,6 +251,7 @@ export function PersonForm({
           id="pf-last"
           label="Last name"
           value={values.last_name}
+          locked={busy}
           error={problems.last_name}
           maxLength={80}
           onChange={set('last_name')}
@@ -234,6 +260,7 @@ export function PersonForm({
           id="pf-suffix"
           label="Suffix (optional)"
           value={values.suffix}
+          locked={busy}
           error={problems.suffix}
           maxLength={20}
           onChange={set('suffix')}
@@ -242,6 +269,7 @@ export function PersonForm({
           id="pf-mobile"
           label="Mobile"
           value={values.mobile}
+          locked={busy}
           error={problems.mobile}
           maxLength={20}
           onChange={set('mobile')}
@@ -251,6 +279,7 @@ export function PersonForm({
           label="Birth date (optional)"
           type="date"
           value={values.birth_date}
+          locked={busy}
           error={problems.birth_date}
           onChange={set('birth_date')}
         />
@@ -286,17 +315,14 @@ export function PersonForm({
           matches={matches}
           mode={person === undefined ? 'create' : 'info'}
           reason={reason}
-          reasonProblem={reasonProblem}
+          reasonProblem={reasonProblem ?? problems.reason}
           busy={busy}
           onReason={setReason}
           onOpen={onOpenPerson}
           onConfirm={() => {
             void confirmDifferent();
           }}
-          onCancel={() => {
-            setMatches(undefined);
-            setReason('');
-          }}
+          onCancel={closeMatches}
         />
       )}
     </div>

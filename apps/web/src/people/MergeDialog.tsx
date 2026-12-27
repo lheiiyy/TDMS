@@ -79,7 +79,8 @@ export function MergeDialog({
     setFailure(undefined);
     const answer = await peopleWriteApi.merge(
       person.id,
-      mergeBody(intoId, {
+      // The survivor the Admin has read in the preview, never the field (it may hold another ID).
+      mergeBody(preview.into.id, {
         reason,
         rowVersion: preview.from.row_version,
         intoRowVersion: preview.into.row_version,
@@ -105,7 +106,8 @@ export function MergeDialog({
             <button
               key={id}
               type="button"
-              className={BTN}
+              disabled={busy}
+              className={`${BTN} disabled:opacity-60`}
               onClick={() => {
                 setIntoId(id);
                 setPreview(undefined);
@@ -122,7 +124,9 @@ export function MergeDialog({
         value={intoId}
         error={idProblem}
         maxLength={20}
+        locked={busy}
         onChange={(v) => {
+          if (busy) return;
           setIntoId(v);
           setPreview(undefined);
         }}

@@ -41,6 +41,7 @@ export function Field({
   onChange,
   type = 'text',
   maxLength,
+  locked,
 }: {
   id: string;
   label: string;
@@ -49,6 +50,8 @@ export function Field({
   onChange: (value: string) => void;
   type?: string;
   maxLength?: number;
+  /** Read only while a call runs, so the value cannot differ from what was sent (it keeps focus). */
+  locked?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-1">
@@ -60,6 +63,7 @@ export function Field({
         type={type}
         value={value}
         maxLength={maxLength}
+        readOnly={locked}
         autoComplete="off"
         aria-invalid={error === undefined ? undefined : true}
         aria-describedby={error === undefined ? undefined : `${id}-error`}

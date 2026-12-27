@@ -116,6 +116,7 @@ export interface ApprovalItem {
   readonly requested_by: string;
   readonly status: 'pending' | 'approved' | 'rejected' | 'withdrawn';
   readonly decided_by: string | null;
+  readonly decided_at: string | null;
   readonly remark: string | null;
   readonly row_version: number;
   readonly created_at: string;
@@ -134,7 +135,8 @@ export const peopleWriteApi = {
     request('POST', '/deactivations', { body }),
   withdrawDeactivation: (approvalId: string, body: unknown): Promise<ApiResult<ApprovalItem>> =>
     request('POST', `/deactivations/${encodeURIComponent(approvalId)}/withdraw`, { body }),
-  approvals: (status: string, cursor?: string): Promise<ApiResult<ApprovalItem[]>> =>
+  /** No status: the requests of every status, decided ones included. */
+  approvals: (status: string | undefined, cursor?: string): Promise<ApiResult<ApprovalItem[]>> =>
     request('GET', `/approvals${queryString({ status, limit: '50', cursor })}`),
   decide: (id: string, body: unknown): Promise<ApiResult<ApprovalItem>> =>
     request('POST', `/approvals/${encodeURIComponent(id)}/decision`, { body }),
