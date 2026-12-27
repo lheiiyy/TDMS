@@ -77,7 +77,16 @@ describe('fileKeys', () => {
     eq(a, b);
     eq(
       a.map((k) => k.field),
-      ['hr_employee_no', 'mobile'],
+      ['hr_employee_no', 'mobile', 'location_ref'],
+    );
+    eq(a.find((k) => k.field === 'hr_employee_no')!.code, undefined);
+    eq(a.filter((k) => k.code === 'POSSIBLE_DUPLICATE').length, 2);
+    // The same name at another store is another key.
+    const other = fileKeys(good({ location_ref: 'LOC-0002', mobile: '09000000002' }));
+    eq(
+      a.find((k) => k.field === 'location_ref')!.key ===
+        other.find((k) => k.field === 'location_ref')!.key,
+      false,
     );
   });
 });

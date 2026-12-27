@@ -29,20 +29,6 @@ export class MasterImportRepository {
     return rows[0] ? { type: table, id: rows[0].id } : null;
   }
 
-  /** FS-38 (read only): the `legacy_ref` values among `refs` that an employee of one of `personIds` carries, as `ref|person` pairs. */
-  async employeeRefPairs(
-    tx: Transaction,
-    refs: readonly string[],
-    personIds: readonly string[],
-  ): Promise<Set<string>> {
-    assertTransaction(tx, 'MasterImportRepository.employeeRefPairs');
-    if (refs.length === 0) return new Set();
-    const rows = await tx.$queryRaw<{ legacy_ref: string; person_id: string }[]>`
-      select legacy_ref, person_id from employees
-      where legacy_ref = any(${refs as string[]}) and person_id = any(${personIds as string[]})`;
-    return new Set(rows.map((r) => `${r.legacy_ref}|${r.person_id}`));
-  }
-
   async brandByCode(tx: Transaction, code: string): Promise<{ id: string; status: string } | null> {
     assertTransaction(tx, 'MasterImportRepository.brandByCode');
     const rows = await tx.$queryRaw<{ id: string; status: string }[]>`

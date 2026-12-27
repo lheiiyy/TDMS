@@ -295,16 +295,23 @@ export class ImportsService {
     const importer = this.importerFor(b.kind);
     const rows = await this.repo.allRows(tx, b.id);
     const tally = (await importer.tally?.(rows, tx)) ?? { created: 0, matched: 0 };
-    const invalid = rows.filter((r) => r.row_status === 'invalid');
-    const review = invalid.filter((r) => r.errors.some(hrMasterlistRules.isReviewError)).length;
+    // A skipped row keeps the problems it had when it was set aside, so it is counted by cause: an ambiguous match
+    // is `review`, any other problem is `rejected`, and only a row set aside with no problem is `skipped`.
+    const open = rows.filter((r) => r.row_status === 'invalid' || r.row_status === 'skipped');
+    const review = open.filter((r) => r.errors.some(hrMasterlistRules.isReviewError)).length;
+    const rejected = open.filter(
+      (r) => r.errors.length > 0 && !r.errors.some(hrMasterlistRules.isReviewError),
+    ).length;
     return hrMasterlistRules.reconcile({
       sourceRows: b.row_count,
       created: tally.created,
       matched: tally.matched,
       unchanged: counts.already_imported,
       review,
-      rejected: invalid.length - review,
-      skipped: counts.skipped,
+      rejected,
+      skipped:
+        counts.skipped -
+        open.filter((r) => r.row_status === 'skipped' && r.errors.length > 0).length,
       pending: counts.pending,
       sha256: b.file_sha256,
     });
@@ -396,7 +403,12 @@ export class ImportsService {
             message: 'Column is missing.',
           })),
         );
-      const refused = (importer.refusedColumns ?? []).filter((c) => csv.header.includes(c));
+      const flat = (h: string): string => h.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const refusedFlat = new Set((importer.refusedColumns ?? []).map(flat));
+      const allowed = new Set([...importer.columns, ...(importer.optionalColumns ?? [])]);
+      const refused = csv.header.filter(
+        (h) => refusedFlat.has(flat(h)) || (importer.strictColumns === true && !allowed.has(h)),
+      );
       if (refused.length > 0)
         throw errors.validation(
           refused.map((c) => ({
@@ -476,7 +488,7 @@ export class ImportsService {
         if (c.errors.length === 0 && c.rowStatus !== 'already_imported')
           for (const nk of importer.naturalKeys?.(row.raw) ?? []) {
             if (seenNatural.has(nk.key)) {
-              c.errors.push({ field: nk.field, code: 'DUPLICATE' });
+              c.errors.push({ field: nk.field, code: nk.code ?? 'DUPLICATE' });
               c.rowStatus = 'invalid';
             } else seenNatural.add(nk.key);
           }
@@ -554,7 +566,7 @@ export class ImportsService {
               continue;
             const hit = importer.naturalKeys(other.raw).find((k) => mine.has(k.key));
             if (hit) {
-              c.errors.push({ field: hit.field, code: 'DUPLICATE' });
+              c.errors.push({ field: hit.field, code: hit.code ?? 'DUPLICATE' });
               c.rowStatus = 'invalid';
               break;
             }
@@ -604,7 +616,7 @@ export class ImportsService {
         value: { counts },
       });
       return this.detail(tx, (await this.repo.getBatch(tx, b.id, false))!);
-    });
+    }, BULK);
   }
 
   private assertMayDecide(b: BatchRow, who: rules.Decider): void {
@@ -632,7 +644,7 @@ export class ImportsService {
       });
       await this.note(tx, b, actor, { action: 'IMPORT.VERIFIED', to: 'verified' });
       return this.detail(tx, (await this.repo.getBatch(tx, b.id, false))!);
-    });
+    }, BULK);
   }
 
   /** `import.reject`: `{row_version, reason}`; a rejected batch is closed and writes nothing. Audit `IMPORT.REJECTED`. */
@@ -695,7 +707,8 @@ export class ImportsService {
       let created = 0;
       let existing = 0;
       const passwords: TemporaryPassword[] = [];
-      const committed: { id: string; rec: { type: string; id: string } }[] = [];
+      const committed: { id: string; rec: { type: string; id: string }; note?: rules.RowError }[] =
+        [];
       for (const row of await this.repo.allRows(tx, b.id)) {
         if (row.row_status === 'already_imported') {
           existing++;
@@ -716,7 +729,11 @@ export class ImportsService {
         }
         const rec = await importer.create(row.raw, { legacyKey: row.legacy_ref, actor }, tx);
         // Only the type and id are kept for the row; a one-time secret goes to the response alone (FS-37 L(d)).
-        committed.push({ id: row.id, rec: { type: rec.type, id: rec.id } });
+        committed.push({
+          id: row.id,
+          rec: { type: rec.type, id: rec.id },
+          ...(rec.note ? { note: rec.note } : {}),
+        });
         if (rec.secret)
           passwords.push({
             legacy_ref: row.legacy_ref.slice(importer.kind.length + 1),

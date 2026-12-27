@@ -19,6 +19,8 @@ export interface RowCheck {
 /** A value that must be unique inside one file (for example a brand code); `field` is the CSV column to flag. */
 export interface NaturalKey {
   field: string;
+  /** The code flagged on the later row; default `DUPLICATE`. FS-38 uses `POSSIBLE_DUPLICATE` (a review item). */
+  code?: string;
   key: string;
 }
 
@@ -30,6 +32,11 @@ export interface CreatedRecord {
    * is shown once in the commit response; the framework never writes it to a row, the summary, an audit row or a log.
    */
   secret?: OneTimeSecret;
+  /**
+   * FS-38: a note kept on the committed row (a stable field and code, never a cell value). The HR importer sets it on
+   * a matched row (nothing was written), so the signed report is fixed at commit and never inferred afterwards.
+   */
+  note?: importRules.RowError;
 }
 
 export interface OneTimeSecret {
@@ -50,6 +57,8 @@ export interface ImporterPort {
   readonly optionalColumns?: readonly string[];
   /** Columns the file must NOT have (FS-38: an account column); a file with one is refused at upload (`NOT_ALLOWED`). */
   readonly refusedColumns?: readonly string[];
+  /** FS-38: when true, a column that is neither required nor optional is refused at upload (`NOT_ALLOWED`). */
+  readonly strictColumns?: boolean;
   /**
    * Keys that must be unique among the rows of one file besides `legacy_ref` (FS-32: the code and name a master
    * record is unique by). The framework flags the later row with `DUPLICATE` on `field`. Pure, reads no database.
@@ -63,6 +72,7 @@ export interface ImporterPort {
     rows: readonly {
       raw: Readonly<Record<string, string>>;
       row_status: string;
+      errors: readonly importRules.RowError[];
       created_record_id: string | null;
     }[],
     tx: Transaction,

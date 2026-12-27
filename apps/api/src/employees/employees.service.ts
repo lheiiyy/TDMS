@@ -156,6 +156,14 @@ export class EmployeesService {
     return this.repo.holderIdentity(tx, hrNumber);
   }
 
+  /** Read only (FS-38): the active holders of these HR numbers, by number, in one query (no personal data besides the names). */
+  holderIdentities(
+    tx: Transaction,
+    hrNumbers: readonly string[],
+  ): Promise<Map<string, { person_id: string; first_name: string; last_name: string }>> {
+    return this.repo.holderIdentities(tx, hrNumbers);
+  }
+
   /** Read only (FS-38): how many active employees at the location (open assignment) have this name. Counts only. */
   countNameAtLocation(
     tx: Transaction,

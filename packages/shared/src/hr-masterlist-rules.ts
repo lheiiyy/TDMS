@@ -10,6 +10,9 @@ import * as per from './person-rules.js';
 
 export const KIND = 'hr_employee' as const;
 
+/** The code of the note kept on a row that the commit recorded without a write (the HR number was already held by the same person). */
+export const MATCHED_NOTE = 'MATCHED';
+
 /** The CSV contract (docs/API-CONTRACT.md, import section, kind `hr_employee`). Plan L(b) option A: ids for location and position. */
 export const REQUIRED_COLUMNS = [
   'legacy_ref',
@@ -133,19 +136,31 @@ export function checkHrRow(raw: Readonly<Record<string, string>>): HrRowCheck {
   return out;
 }
 
-/** Natural keys inside one file: two rows must not share an HR number or make the same person (D006 key). Pure. */
-export function fileKeys(raw: Readonly<Record<string, string>>): { field: string; key: string }[] {
-  const keys: { field: string; key: string }[] = [];
+/**
+ * Natural keys inside one file. Two rows must not share an HR number (`DUPLICATE`). Two rows that would make the same
+ * person (name and mobile, the D006 key) or the same name at the same store (D006 second key) are ambiguous, and
+ * the later one is listed for review (`POSSIBLE_DUPLICATE`), as the same pair is against the database. Pure.
+ */
+export function fileKeys(
+  raw: Readonly<Record<string, string>>,
+): { field: string; key: string; code?: string }[] {
+  const keys: { field: string; key: string; code?: string }[] = [];
   const hr = cell(raw, 'hr_employee_no', false);
   if (hr !== null) keys.push({ field: 'hr_employee_no', key: `hr:hr:${hr}` });
   const first = cell(raw, 'first_name');
   const last = cell(raw, 'last_name');
+  if (first === null || last === null) return keys;
+  const name = `${per.normaliseName(first)}|${per.normaliseName(last)}`;
   const mobile = cell(raw, 'mobile');
   const m = mobile === null ? null : per.normaliseMobile(mobile);
-  if (first !== null && last !== null && m !== null)
+  if (m !== null)
+    keys.push({ field: 'mobile', key: `hr:person:${name}|${m}`, code: 'POSSIBLE_DUPLICATE' });
+  const store = cell(raw, 'location_ref');
+  if (store !== null)
     keys.push({
-      field: 'mobile',
-      key: `hr:person:${per.normaliseName(first)}|${per.normaliseName(last)}|${m}`,
+      field: 'location_ref',
+      key: `hr:store:${name}|${store}`,
+      code: 'POSSIBLE_DUPLICATE',
     });
   return keys;
 }

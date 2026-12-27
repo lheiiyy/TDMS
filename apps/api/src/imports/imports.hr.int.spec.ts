@@ -291,7 +291,14 @@ describe('HR masterlist importer (integration, real PostgreSQL; FS-38)', () => {
       expect((await call('POST', '/api/v1/imports', { kind: 'hr_employee' })).status).toBe(201);
     });
     it('refuses a file with an account column at upload', async () => {
-      for (const col of ['user_role', 'short_name', 'password']) {
+      for (const col of [
+        'user_role',
+        'short_name',
+        'password',
+        'Temp_Password',
+        'Password ',
+        'x',
+      ]) {
         const s = await call('POST', '/api/v1/imports', { kind: 'hr_employee' });
         const csv = `${HEAD},${col}\n${line(1)},x`;
         const u = await call('POST', `/api/v1/imports/${s.body.data.id}/upload`, {
@@ -372,7 +379,8 @@ describe('HR masterlist importer (integration, real PostgreSQL; FS-38)', () => {
         source_rows: 4,
         created: 3,
         matched: 0,
-        skipped: 1,
+        rejected: 1,
+        skipped: 0,
         reconciled: true,
       });
       const hrs = (
@@ -492,6 +500,14 @@ describe('HR masterlist importer (integration, real PostgreSQL; FS-38)', () => {
       });
       expect(await count('persons')).toBe(before.p + 1);
       expect(await count('employees')).toBe(before.e + 1);
+      // The commit recorded what it did: the matched row carries the note, the created row does not.
+      const notes = await q<{ legacy_ref: string; errors: unknown }>(
+        `select legacy_ref, errors from import_rows where import_id = '${r.body.data.id}' order by row_no`,
+      );
+      expect(notes.map((n) => n.errors)).toEqual([
+        [{ field: 'hr_employee_no', code: 'MATCHED' }],
+        [],
+      ]);
       // The same file again: both rows are unchanged.
       const again = await recorded(csv, 'hr_employee');
       expect(again.body.data.report.reconciliation).toMatchObject({
@@ -502,6 +518,73 @@ describe('HR masterlist importer (integration, real PostgreSQL; FS-38)', () => {
       });
       expect(await count('persons')).toBe(before.p + 1);
     });
+    it('lists the later of two new rows with the same name and store for review, and the same name and mobile', async () => {
+      const { id, detail: d } = await dry(
+        csvOf(
+          line(311),
+          line(312, { first_name: 'Test', last_name: 'Person 311', mobile: '09000003120' }),
+          line(313, { first_name: 'Test', last_name: 'Person 311', mobile: '09000003110' }),
+        ),
+      );
+      expect(d.report.reconciliation).toMatchObject({
+        created: 1,
+        review: 2,
+        rejected: 0,
+        reconciled: true,
+      });
+      const rows = await rowsOf(id);
+      expect(rows.find((r) => r.row_no === 2)!.errors).toEqual([
+        { field: 'location_ref', code: 'POSSIBLE_DUPLICATE' },
+      ]);
+      // Row 3 shares the name and mobile of row 1 and the name and store of rows 1 and 2: both keys are flagged.
+      expect(rows.find((r) => r.row_no === 3)!.errors).toEqual([
+        { field: 'mobile', code: 'POSSIBLE_DUPLICATE' },
+        { field: 'location_ref', code: 'POSSIBLE_DUPLICATE' },
+      ]);
+    });
+    it('reports review and rejected rows set aside before the submit by their cause', async () => {
+      const { id, detail: d } = await dry(
+        csvOf(line(321), line(322, { hr_employee_no: 'TEST-321' }), line(323, { mobile: 'abc' })),
+      );
+      expect(d.report.reconciliation).toMatchObject({ created: 1, review: 1, rejected: 1 });
+      for (const r of (await call('GET', `/api/v1/imports/${id}/rows?limit=200`)).body.data as {
+        id: string;
+        row_status: string;
+        row_version: number;
+      }[])
+        if (r.row_status === 'invalid')
+          expect(
+            (
+              await call('PATCH', `/api/v1/imports/${id}/rows/${r.id}`, {
+                decision: 'skip',
+                row_version: r.row_version,
+              })
+            ).status,
+          ).toBe(200);
+      const after = await detail(id);
+      expect(after.report.reconciliation).toMatchObject({
+        created: 1,
+        review: 1,
+        rejected: 1,
+        skipped: 0,
+        reconciled: true,
+      });
+    });
+    it('validates, submits and verifies 400 rows inside the bulk time limit', async () => {
+      const rows = Array.from({ length: 400 }, (_, i) => line(500 + i));
+      const { id, detail: d } = await dry(csvOf(...rows));
+      expect(d.report.reconciliation).toMatchObject({ created: 400, reconciled: true });
+      const s = await call('POST', `/api/v1/imports/${id}/submit`, { row_version: d.row_version });
+      expect(s.status).toBe(200);
+      expect(s.body.data.report.reconciliation).toMatchObject({ created: 400, reconciled: true });
+      const v = await call(
+        'POST',
+        `/api/v1/imports/${id}/verify`,
+        { row_version: s.body.data.row_version },
+        'admin2',
+      );
+      expect(v.status).toBe(200);
+    }, 120_000);
     it('flags two rows of one file that share an HR number', async () => {
       const { detail: d } = await dry(csvOf(line(301), line(302, { hr_employee_no: 'TEST-301' })));
       expect(d.report.reconciliation).toMatchObject({ created: 1, review: 1, reconciled: true });

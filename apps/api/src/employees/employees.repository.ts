@@ -195,6 +195,23 @@ export class EmployeesRepository extends BaseRepository {
     return rows[0] ?? null;
   }
 
+  /** FS-38 (read only): the active holders of these HR numbers in one query, keyed by the number as stored. */
+  async holderIdentities(
+    tx: Transaction,
+    hrNumbers: readonly string[],
+  ): Promise<Map<string, { person_id: string; first_name: string; last_name: string }>> {
+    assertTransaction(tx, 'EmployeesRepository.holderIdentities');
+    const out = new Map<string, { person_id: string; first_name: string; last_name: string }>();
+    if (hrNumbers.length === 0) return out;
+    const rows = await tx.$queryRaw<
+      { hr_employee_no: string; person_id: string; first_name: string; last_name: string }[]
+    >`select e.hr_employee_no, e.person_id, p.first_name, p.last_name
+      from employees e join persons p on p.id = e.person_id
+      where e.hr_employee_no = any(${hrNumbers as string[]}) and e.status = 'active'`;
+    for (const r of rows) out.set(r.hr_employee_no, r);
+    return out;
+  }
+
   /**
    * FS-38 (read only): how many active employees with an open assignment at the location have this normalised name
    * (first and last name; trimmed, inner spaces collapsed, case ignored: the same rule as `normaliseName`).

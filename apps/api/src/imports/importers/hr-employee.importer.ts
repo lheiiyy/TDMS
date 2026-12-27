@@ -35,6 +35,8 @@ export class HrEmployeeImporter implements ImporterPort {
   readonly columns = hr.REQUIRED_COLUMNS;
   readonly optionalColumns = hr.OPTIONAL_COLUMNS;
   readonly refusedColumns = hr.REFUSED_COLUMNS;
+  /** An unknown column (for example `temp_password`) is refused at upload, so no account data reaches `import_rows.raw`. */
+  readonly strictColumns = true;
 
   constructor(
     private readonly repo: MasterImportRepository,
@@ -62,13 +64,6 @@ export class HrEmployeeImporter implements ImporterPort {
 
   findExisting(legacyKey: string, tx: Transaction): Promise<CreatedRecord | null> {
     return this.repo.createdRecord(tx, legacyKey, 'persons');
-  }
-
-  /** The outcome of a row for the report: used on rows that are `valid` (not yet committed). Reads only. */
-  async outcomeOf(raw: Raw, tx: Transaction): Promise<HrRowOutcome> {
-    const row = hr.checkHrRow(raw);
-    if (row.errors.length > 0) return { kind: 'invalid', errors: row.errors };
-    return this.decide(row, tx);
   }
 
   private async decide(row: hr.HrRowCheck, tx: Transaction): Promise<HrRowOutcome> {
@@ -123,7 +118,12 @@ export class HrEmployeeImporter implements ImporterPort {
       );
     // Matched: the person and employee already exist with this HR number and name. Nothing is written or updated;
     // the row keeps the matched person as its record, so a re-run of the same `legacy_ref` is unchanged.
-    if (outcome.kind === 'matched') return { type: 'persons', id: outcome.personId };
+    if (outcome.kind === 'matched')
+      return {
+        type: 'persons',
+        id: outcome.personId,
+        note: { field: 'hr_employee_no', code: hr.MATCHED_NOTE },
+      };
     const person = await this.persons.createIn(
       tx,
       { ...row.person, confirm_not_duplicate: false },
@@ -137,31 +137,45 @@ export class HrEmployeeImporter implements ImporterPort {
     return { type: 'persons', id: person.id };
   }
 
-  /** Created and matched counts of the rows that make or made a record (FS-38 report). Reads only. */
+  /**
+   * Created and matched counts for the report (FS-38). Reads only, no per-row query. A committed row says what the
+   * commit did (the `MATCHED` note written in the commit transaction), so a report signed after the commit never
+   * changes. A `valid` row is counted from one read of the HR numbers it carries: it is matched when an active
+   * employee holds the number (the dry run already refused a holder with another name), otherwise it will be created.
+   */
   async tally(
     rows: readonly {
       raw: Raw;
       row_status: string;
+      errors: readonly importRules.RowError[];
       created_record_id: string | null;
     }[],
     tx: Transaction,
   ): Promise<{ created: number; matched: number }> {
     let created = 0;
     let matched = 0;
-    const done = rows.filter((r) => r.row_status === 'committed' && r.created_record_id !== null);
-    // A committed row created its person when that person's employee carries the row's `legacy_ref`.
-    const pairs = await this.repo.employeeRefPairs(
+    for (const r of rows)
+      if (r.row_status === 'committed' && r.created_record_id !== null) {
+        if (r.errors.some((e) => e.code === hr.MATCHED_NOTE)) matched++;
+        else created++;
+      }
+    const open = rows.filter((r) => r.row_status === 'valid');
+    if (open.length === 0) return { created, matched };
+    const holders = await this.employees.holderIdentities(
       tx,
-      done.map((r) => (r.raw.legacy_ref ?? '').trim()),
-      done.map((r) => r.created_record_id!),
+      open.map((r) => r.raw.hr_employee_no ?? ''),
     );
-    for (const r of done)
-      if (pairs.has(`${(r.raw.legacy_ref ?? '').trim()}|${r.created_record_id}`)) created++;
-      else matched++;
-    for (const r of rows.filter((x) => x.row_status === 'valid')) {
-      const o = await this.outcomeOf(r.raw, tx);
-      if (o.kind === 'matched') matched++;
-      else if (o.kind === 'create') created++;
+    for (const r of open) {
+      const h = holders.get(r.raw.hr_employee_no ?? '');
+      if (
+        h !== undefined &&
+        hr.sameName(h, {
+          first_name: r.raw.first_name ?? '',
+          last_name: r.raw.last_name ?? '',
+        })
+      )
+        matched++;
+      else created++;
     }
     return { created, matched };
   }
