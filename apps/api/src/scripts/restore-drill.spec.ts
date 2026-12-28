@@ -3,7 +3,11 @@ import { runRestoreDrill, type DrillRuntime } from './restore-drill.js';
 const ID = 'BKP-20261221T010203Z-nightly';
 const MAIN = 'postgres://main_user:main-secret@db.example.test:5432/tdms';
 const TARGET = 'postgres://drill_user:drill-secret@localhost:5432/tdms_drill';
-const ENV = { DATABASE_URL: MAIN, RESTORE_TARGET_DATABASE_URL: TARGET };
+const ENV = {
+  DATABASE_URL: MAIN,
+  RESTORE_TARGET_DATABASE_URL: TARGET,
+  RESTORE_TARGET_CONFIRM_DB: 'tdms_drill',
+};
 
 function run(argv: string[], env: Record<string, string | undefined>, runtime?: DrillRuntime) {
   const out: string[] = [];
@@ -59,13 +63,35 @@ describe('restore:drill command (FS-40-GAPS B3)', () => {
     ['two backup ids', [ID, ID], ENV],
     ['a path instead of an id', ['../../etc/passwd'], ENV],
     ['a blank id', ['  '], ENV],
-    ['no DATABASE_URL', [ID], { RESTORE_TARGET_DATABASE_URL: TARGET }],
-    ['no target URL', [ID], { DATABASE_URL: MAIN }],
-    ['a blank target URL', [ID], { DATABASE_URL: MAIN, RESTORE_TARGET_DATABASE_URL: ' ' }],
+    ['no DATABASE_URL', [ID], { ...ENV, DATABASE_URL: undefined }],
+    ['no target URL', [ID], { ...ENV, RESTORE_TARGET_DATABASE_URL: undefined }],
+    ['a blank target URL', [ID], { ...ENV, RESTORE_TARGET_DATABASE_URL: ' ' }],
+    ['a target that is not a URL', [ID], { ...ENV, RESTORE_TARGET_DATABASE_URL: 'drill-secret' }],
+    ['no confirmation of the target name', [ID], { ...ENV, RESTORE_TARGET_CONFIRM_DB: undefined }],
+    ['a wrong confirmation (the main name)', [ID], { ...ENV, RESTORE_TARGET_CONFIRM_DB: 'tdms' }],
     [
-      'a target that is not a URL',
+      'swapped variables (the main URL as target)',
       [ID],
-      { DATABASE_URL: MAIN, RESTORE_TARGET_DATABASE_URL: 'drill-secret' },
+      { ...ENV, RESTORE_TARGET_DATABASE_URL: MAIN },
+    ],
+    [
+      'a host override in the target query string',
+      [ID],
+      { ...ENV, RESTORE_TARGET_DATABASE_URL: `${TARGET}?host=db.example.test` },
+    ],
+    [
+      'a port override in the target query string',
+      [ID],
+      { ...ENV, RESTORE_TARGET_DATABASE_URL: `${TARGET}?port=5432` },
+    ],
+    [
+      'a pooled target host',
+      [ID],
+      {
+        ...ENV,
+        RESTORE_TARGET_DATABASE_URL:
+          'postgres://drill_user:drill-secret@ep-x-pooler.example.test/tdms_drill',
+      },
     ],
   ])('refuses %s, exit 1, runs nothing, echoes no secret', async (_n, argv, env) => {
     const r = await run(argv, env);

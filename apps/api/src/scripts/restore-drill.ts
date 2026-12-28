@@ -10,7 +10,10 @@ import { fileStoreFor } from '../files/files.module.js';
  * `npm run restore:drill -w apps/api -- <backup id>` (steps: docs/RESTORE-PROCEDURE.md). It restores one stored
  * backup into a clean, separate database and compares the data hash and the row count of every table with the
  * manifest. It needs, for this one run only: DATABASE_URL (the main database, so the service can refuse it),
- * RESTORE_TARGET_DATABASE_URL (the clean, migrated, empty target) and the FileStore variables (FILE_STORE_PROVIDER).
+ * RESTORE_TARGET_DATABASE_URL (the clean, migrated, empty target), RESTORE_TARGET_CONFIRM_DB (the target database
+ * name typed again: the restore ERASES the target, so a wrong or swapped variable must fail) and the FileStore
+ * variables (FILE_STORE_PROVIDER). A target with a host, port, hostaddr or service override in its query string, or a
+ * pooled host, is refused.
  * There is no HTTP route. It prints `ok`, `problems` and the table count; it never prints a connection string,
  * a key or a row. Exit code 0: the drill passed; 1: refused, failed or the data did not match.
  */
@@ -55,11 +58,31 @@ export async function runRestoreDrill(
     err('Refused: RESTORE_TARGET_DATABASE_URL is missing or blank.');
     return 1;
   }
+  let target: URL;
   try {
     new URL(mainUrl);
-    new URL(targetUrl);
+    target = new URL(targetUrl);
   } catch {
     err('Refused: a database setting is not a valid connection string.');
+    return 1;
+  }
+  for (const key of ['host', 'hostaddr', 'port', 'service', 'dbname', 'user', 'password']) {
+    if (target.searchParams.has(key)) {
+      err(
+        'Refused: RESTORE_TARGET_DATABASE_URL must not carry a query-string override of the connection.',
+      );
+      return 1;
+    }
+  }
+  if (/pooler|pgbouncer/i.test(target.hostname)) {
+    err('Refused: the restore target must be a direct connection, not a pooled host.');
+    return 1;
+  }
+  const targetName = decodeURIComponent(target.pathname.replace(/^\//, ''));
+  if (targetName === '' || (env['RESTORE_TARGET_CONFIRM_DB'] ?? '').trim() !== targetName) {
+    err(
+      'Refused: set RESTORE_TARGET_CONFIRM_DB to the exact name of the target database. The restore ERASES the target.',
+    );
     return 1;
   }
   let runtime: DrillRuntime;
