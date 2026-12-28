@@ -34,7 +34,7 @@ export function* readBatches(data: Uint8Array): Generator<RestoreBatch> {
 /**
  * The restore drill (FS-26 request item 3). It restores one stored backup into a clean, separate database that the
  * caller created and migrated, and proves that the data hash and the row count of every table equal the manifest.
- * It refuses the main database. There is no route for it and the app never restores into the main database.
+ * It refuses the main database. There is no route for it (the operator runs `npm run restore:drill -w apps/api`) and the app never restores into the main database.
  */
 @Injectable()
 export class RestoreDrill {
