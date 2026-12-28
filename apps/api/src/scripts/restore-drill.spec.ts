@@ -75,6 +75,53 @@ describe('restore:drill command (FS-40-GAPS B3)', () => {
       { ...ENV, RESTORE_TARGET_DATABASE_URL: MAIN },
     ],
     [
+      'swapped variables with the same database name on both (both named tdms)',
+      [ID],
+      {
+        DATABASE_URL: 'postgres://u:drill-secret@localhost:5433/tdms',
+        RESTORE_TARGET_DATABASE_URL: 'postgres://main_user:main-secret@db.example.test:5432/tdms',
+        RESTORE_TARGET_CONFIRM_DB: 'tdms',
+      },
+    ],
+    [
+      'a target name that differs from the main name only in case',
+      [ID],
+      {
+        ...ENV,
+        RESTORE_TARGET_DATABASE_URL: TARGET,
+        DATABASE_URL: `${MAIN.slice(0, -4)}TDMS_Drill`,
+      },
+    ],
+    [
+      'a percent-encoded host on the main URL with the same database name',
+      [ID],
+      {
+        DATABASE_URL: 'postgres://u:main-secret@%6cocalhost:5432/tdms',
+        RESTORE_TARGET_DATABASE_URL: 'postgres://u:drill-secret@localhost:5432/tdms',
+        RESTORE_TARGET_CONFIRM_DB: 'tdms',
+      },
+    ],
+    [
+      'a percent-encoded database name equal to the main name',
+      [ID],
+      {
+        DATABASE_URL: MAIN,
+        RESTORE_TARGET_DATABASE_URL: 'postgres://u:drill-secret@localhost:5432/%74dms',
+        RESTORE_TARGET_CONFIRM_DB: 'tdms',
+      },
+    ],
+    [
+      'a socket scheme on the target',
+      [ID],
+      { ...ENV, RESTORE_TARGET_DATABASE_URL: 'socket:/var/run/postgresql?db=tdms_drill' },
+    ],
+    ['a non-postgres scheme on the main URL', [ID], { ...ENV, DATABASE_URL: 'socket:/x?db=tdms' }],
+    [
+      'a malformed percent sequence in the database name',
+      [ID],
+      { ...ENV, RESTORE_TARGET_DATABASE_URL: 'postgres://u:drill-secret@localhost:5432/td%zz' },
+    ],
+    [
       'a host override in the target query string',
       [ID],
       { ...ENV, RESTORE_TARGET_DATABASE_URL: `${TARGET}?host=db.example.test` },

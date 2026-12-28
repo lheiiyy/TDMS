@@ -9,7 +9,7 @@ Status: written and tested in CI against a fake file store and a throwaway datab
 ## What you need
 
 - A backup id, for example `BKP-20261221T010203Z-nightly` (listed by `GET /api/v1/admin/backups`, or printed by `npm run backup:nightly -w apps/api`).
-- An empty, migrated PostgreSQL 16 database that is NOT the main database on a direct (not pooled) connection, whose role is a superuser: the restore sets `session_replication_role`, which PostgreSQL allows only to a superuser (a plain role fails with `42501`). A local PostgreSQL 16 from `docker-compose.yml` is the recommended target; a managed host (for example Neon) usually gives no superuser and will probably fail. Run `node tools/migrate.mjs up` against it first, with `DATABASE_URL` pointing at it for that one command.
+- An empty, migrated PostgreSQL 16 database that is NOT the main database and has a different name from it (create a separate, empty database first, for example `tdms_drill`) on a direct (not pooled) connection, whose role is a superuser: the restore sets `session_replication_role`, which PostgreSQL allows only to a superuser (a plain role fails with `42501`). A local PostgreSQL 16 from `docker-compose.yml` is the recommended target; a managed host (for example Neon) usually gives no superuser and will probably fail. Run `node tools/migrate.mjs up` against it first, with `DATABASE_URL` pointing at it for that one command.
 - The FileStore settings of the environment that holds the backup (`FILE_STORE_PROVIDER` and its variables).
 - Node 22 and a clone of this repository with `npm ci` and `npm run build` done.
 
@@ -30,7 +30,7 @@ Status: written and tested in CI against a fake file store and a throwaway datab
 ```
 backup: BKP-20261221T010203Z-nightly
 ok: true
-tables_checked: 45
+tables_checked: 35
 problems: []
 ```
 
@@ -51,7 +51,10 @@ It never prints a connection string, a key or a row. Exit code 0 means the drill
 | `Refused: set RESTORE_TARGET_CONFIRM_DB ...` | The confirmation is missing or is not the target database name (a swapped variable shows up here). | Type the target database name exactly (step 2). |
 | `Refused: RESTORE_TARGET_DATABASE_URL must not carry a query-string override` or `must be a direct connection` | The target has a `host`, `port`, `hostaddr` or similar override, or is a pooled host. | Use a plain direct URL. |
 | `Refused: the file store settings are missing or invalid.` | The FileStore variables are absent or wrong; `local` needs `APP_ENV=development` or `test` plus `FILE_STORE_ROOT`. | Set them as in step 2. |
-| `Restore drill failed (EXTERNAL).` | The file store or the database could not be reached. | Check the network and the file store settings, then repeat. |
+| `Restore drill failed (ECONNREFUSED).` | The target (or main) database could not be reached. | Start the local PostgreSQL and check the host and port, then repeat. |
+| `Restore drill failed (EXTERNAL).` | The file store is not available (for example `FILE_STORE_PROVIDER=off`). | Set the file store variables as in step 2, then repeat. |
+| `Refused: the restore target database must have a different name ...` | The target database has the same name as the main database (a swap of the two variables is caught here, whatever the host). | Create a separate, empty database with a different name, for example `tdms_drill`. |
+| `Refused: a database setting must use the postgres or postgresql connection scheme` | A URL uses another scheme. | Use a `postgres://` or `postgresql://` URL. |
 | `Restore drill failed (42501).` | The target role is not a superuser (`session_replication_role` was refused). | Use a local PostgreSQL 16 with a superuser role. |
 | `Restore drill failed (BLOCKED_BY_RULE).` | The target is the same host, port and database as `DATABASE_URL`. | Use a separate database. |
 | `Restore drill failed (NOT_FOUND).` | The backup manifest or data was not found in the file store. | Check the id and the file store settings. |

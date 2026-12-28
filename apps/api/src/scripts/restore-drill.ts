@@ -11,7 +11,7 @@ import { fileStoreFor } from '../files/files.module.js';
  * backup into a clean, separate database and compares the data hash and the row count of every table with the
  * manifest. It needs, for this one run only: DATABASE_URL (the main database, so the service can refuse it),
  * RESTORE_TARGET_DATABASE_URL (the clean, migrated, empty target), RESTORE_TARGET_CONFIRM_DB (the target database
- * name typed again: the restore ERASES the target, so a wrong or swapped variable must fail) and the FileStore
+ * name typed again: the restore ERASES the target, so a wrong or swapped variable must fail; the target name must also differ from the main database name, whatever the host) and the FileStore
  * variables (FILE_STORE_PROVIDER). A target with a host, port, hostaddr or service override in its query string, or a
  * pooled host, is refused.
  * There is no HTTP route. It prints `ok`, `problems` and the table count; it never prints a connection string,
@@ -59,9 +59,17 @@ export async function runRestoreDrill(
     return 1;
   }
   let target: URL;
+  let mainName: string;
+  let targetName: string;
   try {
-    new URL(mainUrl);
+    const main = new URL(mainUrl);
     target = new URL(targetUrl);
+    if (!/^postgres(ql)?:$/.test(main.protocol) || !/^postgres(ql)?:$/.test(target.protocol)) {
+      err('Refused: a database setting must use the postgres or postgresql connection scheme.');
+      return 1;
+    }
+    mainName = decodeURIComponent(main.pathname.replace(/^\//, ''));
+    targetName = decodeURIComponent(target.pathname.replace(/^\//, ''));
   } catch {
     err('Refused: a database setting is not a valid connection string.');
     return 1;
@@ -78,7 +86,12 @@ export async function runRestoreDrill(
     err('Refused: the restore target must be a direct connection, not a pooled host.');
     return 1;
   }
-  const targetName = decodeURIComponent(target.pathname.replace(/^\//, ''));
+  if (targetName.toLowerCase() === mainName.toLowerCase()) {
+    err(
+      'Refused: the restore target database must have a different name from the main database (the restore ERASES the target).',
+    );
+    return 1;
+  }
   if (targetName === '' || (env['RESTORE_TARGET_CONFIRM_DB'] ?? '').trim() !== targetName) {
     err(
       'Refused: set RESTORE_TARGET_CONFIRM_DB to the exact name of the target database. The restore ERASES the target.',
