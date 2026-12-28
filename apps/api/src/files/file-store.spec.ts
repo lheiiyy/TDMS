@@ -176,4 +176,107 @@ describe('filesConfigFromEnv', () => {
       expect((e as Error).message).not.toContain('secret-xyz');
     }
   });
+
+  describe('r2 (FS-40-FILESTORE)', () => {
+    // Made-up values on a reserved name (RFC 2606): no real endpoint, account or key.
+    const R2 = {
+      FILE_STORE_PROVIDER: 'r2',
+      APP_ENV: 'staging',
+      FILE_STORE_R2_ENDPOINT: 'https://store.example.invalid',
+      FILE_STORE_R2_BUCKET: 'planted-bucket',
+      FILE_STORE_R2_ACCESS_KEY_ID: 'planted-access-key',
+      FILE_STORE_R2_SECRET_ACCESS_KEY: 'planted-secret-key',
+    };
+    const refusal = (over: Record<string, string | undefined>): string => {
+      try {
+        filesConfigFromEnv({ ...R2, ...over });
+      } catch (e) {
+        return (e as Error).message;
+      }
+      return 'accepted';
+    };
+
+    it.each(['development', 'test', 'staging'])('is accepted when APP_ENV is %s', (appEnv) => {
+      expect(filesConfigFromEnv({ ...R2, APP_ENV: appEnv })).toEqual({
+        provider: 'r2',
+        root: null,
+        r2: {
+          endpoint: 'https://store.example.invalid',
+          bucket: 'planted-bucket',
+          accessKeyId: 'planted-access-key',
+          secretAccessKey: 'planted-secret-key',
+        },
+      });
+    });
+
+    it.each(['production', '', undefined, 'Staging', 'other'])(
+      'is refused when APP_ENV is %j',
+      (appEnv) => {
+        expect(refusal({ APP_ENV: appEnv })).toBe(
+          'File store settings refused: FILE_STORE_PROVIDER APP_ENV.',
+        );
+      },
+    );
+
+    it.each([
+      'FILE_STORE_R2_ENDPOINT',
+      'FILE_STORE_R2_BUCKET',
+      'FILE_STORE_R2_ACCESS_KEY_ID',
+      'FILE_STORE_R2_SECRET_ACCESS_KEY',
+    ])('needs %s', (name) => {
+      for (const value of [undefined, '', '  '])
+        expect(refusal({ [name]: value })).toBe(`File store settings refused: ${name} REQUIRED.`);
+    });
+
+    it.each([
+      'planted-not-a-url',
+      'ftp://planted.example.invalid',
+      'https://user:planted@store.example.invalid',
+      'https://store.example.invalid/planted-bucket',
+      'https://store.example.invalid/',
+      'https://store.example.invalid?planted=1',
+      'https://store.example.invalid?',
+      'https://store.example.invalid#planted',
+    ])('refuses the endpoint %j: an origin only', (value) => {
+      expect(refusal({ FILE_STORE_R2_ENDPOINT: value })).toBe(
+        'File store settings refused: FILE_STORE_R2_ENDPOINT FORMAT.',
+      );
+    });
+
+    it('takes an http endpoint in development and test only', () => {
+      const http = { FILE_STORE_R2_ENDPOINT: 'http://127.0.0.1:9000' };
+      expect(refusal({ ...http, APP_ENV: 'development' })).toBe('accepted');
+      expect(refusal({ ...http, APP_ENV: 'test' })).toBe('accepted');
+      expect(refusal(http)).toBe('File store settings refused: FILE_STORE_R2_ENDPOINT NOT_HTTPS.');
+    });
+
+    it.each([
+      'ab',
+      'a'.repeat(64),
+      'Planted',
+      'planted_bucket',
+      'planted.bucket',
+      '-planted',
+      'planted-',
+      'planted/x',
+    ])('refuses the bucket name %j', (value) => {
+      expect(refusal({ FILE_STORE_R2_BUCKET: value })).toBe(
+        'File store settings refused: FILE_STORE_R2_BUCKET FORMAT.',
+      );
+    });
+
+    it('never puts a value in a message', () => {
+      const messages = [
+        refusal({ APP_ENV: 'planted' }),
+        refusal({ FILE_STORE_PROVIDER: 'planted' }),
+        refusal({ FILE_STORE_R2_ENDPOINT: 'http://planted.example.invalid' }),
+        refusal({ FILE_STORE_R2_BUCKET: 'Planted' }),
+        refusal({ FILE_STORE_R2_SECRET_ACCESS_KEY: '' }),
+      ];
+      for (const m of messages) {
+        expect(m).toMatch(/^File store settings refused: [A-Z0-9_]+ [A-Z_]+\.$/);
+        expect(m).not.toMatch(/planted|example/i);
+      }
+    });
+  });
 });
