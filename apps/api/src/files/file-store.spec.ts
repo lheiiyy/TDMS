@@ -1,8 +1,10 @@
 import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { startFakeS3, type FakeS3 } from '../test-support/fake-s3-server.js';
 import { FakeFileStore } from './fake.file-store.js';
 import { filesConfigFromEnv } from './files.config.js';
+import { fileStoreFor } from './files.module.js';
 import { FileStore, OffFileStore, storageKeyOf } from './file-store.port.js';
 import { LocalFileStore } from './local.file-store.js';
 import { ObjectFileStore, type ObjectClient } from './object.file-store.js';
@@ -30,17 +32,33 @@ function memoryClient(): ObjectClient {
 }
 
 let dir: string;
+let s3: FakeS3;
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), 'tdms-files-'));
+  s3 = await startFakeS3();
 });
 afterAll(async () => {
+  await s3.close();
   await rm(dir, { recursive: true, force: true });
 });
+
+/** The r2 store as the settings build it, over a new empty bucket of the loopback server. */
+const r2Env = (bucket: string): Record<string, string> => ({
+  APP_ENV: 'test',
+  FILE_STORE_PROVIDER: 'r2',
+  FILE_STORE_R2_ENDPOINT: s3.endpoint,
+  FILE_STORE_R2_BUCKET: bucket,
+  FILE_STORE_R2_ACCESS_KEY_ID: s3.accessKeyId,
+  FILE_STORE_R2_SECRET_ACCESS_KEY: s3.secretAccessKey,
+});
+const r2Store = (over: Record<string, string> = {}): FileStore =>
+  fileStoreFor(filesConfigFromEnv({ ...r2Env(s3.newBucket()), ...over }));
 
 const stores: [string, () => FileStore][] = [
   ['fake', () => new FakeFileStore()],
   ['local', () => new LocalFileStore(join(dir, 'a'))],
   ['object (shape, in-memory client)', () => new ObjectFileStore(memoryClient())],
+  ['r2 (loopback S3 server)', () => r2Store()],
 ];
 
 describe.each(stores)('FileStore %s', (_name, make) => {
@@ -103,6 +121,36 @@ describe.each(stores)('FileStore %s', (_name, make) => {
     await expect(s.get(key)).rejects.toThrow('Invalid storage key');
     await expect(s.exists(key)).rejects.toThrow('Invalid storage key');
     await expect(s.remove(key)).rejects.toThrow('Invalid storage key');
+  });
+});
+
+describe('r2 over HTTP', () => {
+  it('lists every page', async () => {
+    const s = r2Store();
+    const keys = [1, 2, 3, 4, 5].map((n) => storageKeyOf(`FIL-00000${n}`));
+    for (const k of [...keys].reverse()) await s.put(k, bytes(1));
+    const before = s3.requests;
+    expect(await s.list()).toEqual(keys);
+    expect(s3.requests - before).toBeGreaterThan(1);
+  });
+
+  it('a wrong key, a missing bucket and a stopped server are the safe EXTERNAL error', async () => {
+    const gone = await startFakeS3();
+    await gone.close();
+    for (const s of [
+      r2Store({ FILE_STORE_R2_SECRET_ACCESS_KEY: 'wrong' }),
+      r2Store({ FILE_STORE_R2_BUCKET: 'no-such-bucket' }),
+      r2Store({ FILE_STORE_R2_ENDPOINT: gone.endpoint }),
+    ])
+      for (const call of [() => s.put(K1, bytes(1)), () => s.get(K1), () => s.list()])
+        await expect(call()).rejects.toMatchObject({
+          code: 'EXTERNAL',
+          message: 'File storage is not available.',
+        });
+  });
+
+  it('the server refuses an unsigned request', async () => {
+    expect((await fetch(`${s3.endpoint}/${s3.newBucket()}/${K1}`)).status).toBe(403);
   });
 });
 
