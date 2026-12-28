@@ -69,7 +69,7 @@ UI -> `api.js` -> `tdmsApi` pipeline -> services -> rules (pure) / repository / 
 
 ## Skills
 
-`/plan` before any slice -> wait for Leo's OK -> `/execute-plan` -> `/verify-before-complete`. `/tdd` for pure logic (rules, core). `/review` before a PR, `/ship-check` before a release, `/handoff` at the end of a session. `/one-shot` only for the slices marked "One-shot OK" in `docs/PLAN.md` §9 (never for schema, authentication, permissions, personal data, deploy, imports or calculation rules); everything else uses `/plan` then `/execute-plan`. Use `tdms-module-planning` before any new module.
+`/plan` before any slice -> wait for Leo's OK -> `/execute-plan` -> `/verify-before-complete`. `/tdd` for pure logic (rules, core). `/review` before a PR, `/ship-check` before a release (`npm run ship-check` runs the repository checks of the FS-40 checklist group A), `/handoff` at the end of a session. `/one-shot` only for the slices marked "One-shot OK" in `docs/PLAN.md` §9 (never for schema, authentication, permissions, personal data, deploy, imports or calculation rules); everything else uses `/plan` then `/execute-plan`. Use `tdms-module-planning` before any new module.
 
 ## Stop rule
 
