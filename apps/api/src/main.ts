@@ -7,6 +7,7 @@ import { configureApp } from './observability/configure-app.js';
 import { loadConfigOrExit } from './startup/load-config.js';
 import { configureBodyParsers } from './startup/upload-body-limit.js';
 import { enableWebCors } from './startup/cors.js';
+import { enableSecurityHeaders } from './startup/security-headers.js';
 
 async function bootstrap(): Promise<void> {
   // FS-04: refuse to start on a missing or mismatched setting, before Nest or the database starts.
@@ -19,6 +20,8 @@ async function bootstrap(): Promise<void> {
   configureBodyParsers(app);
   // FS-04: stop cleanly on SIGTERM (a Render redeploy) instead of being killed after the grace period.
   app.enableShutdownHooks();
+  // FS-40-GAPS (B5): security response headers on every response, before any route.
+  enableSecurityHeaders(app, config.appEnv);
   configureApp(app);
   enableWebCors(app, config.webOrigin);
   await app.listen(config.port);
