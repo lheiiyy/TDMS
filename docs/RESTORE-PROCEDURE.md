@@ -4,7 +4,7 @@ Written by FS-40-GAPS PR 2 (issue #238), closing checklist gap B3 and the restor
 
 **WARNING: the restore ERASES the target database** (it empties every table before loading the backup). Point it only at a throwaway database that holds nothing you need. The script refuses to start unless you type the target database name again (`RESTORE_TARGET_CONFIRM_DB`), and it refuses a target with a host or port override in its query string or a pooled host.
 
-Status: written and tested in CI against a fake file store and a throwaway database. It has not been run against a real backup target: no production file store exists yet (checklist B2). The first real run is checklist step B-7.
+Status: written and tested in CI against a fake file store and a throwaway database. It has not been run against a real backup target: the Cloudflare R2 adapter is built (FS-40-FILESTORE), but no bucket exists yet and it is not verified on a real one (checklist B2). The first real run is checklist step B-7.
 
 ## What you need
 
@@ -20,7 +20,7 @@ Status: written and tested in CI against a fake file store and a throwaway datab
    - `DATABASE_URL`: the main database. The drill uses it only to refuse a restore into it.
    - `RESTORE_TARGET_DATABASE_URL`: the empty, migrated test database.
    - `RESTORE_TARGET_CONFIRM_DB`: the exact name of the target database again (it is erased).
-   - `FILE_STORE_PROVIDER` and the file store variables. `local` needs `APP_ENV=development` or `test` plus `FILE_STORE_ROOT`.
+   - `FILE_STORE_PROVIDER` and the file store variables. `local` needs `APP_ENV=development` or `test` plus `FILE_STORE_ROOT`. `r2` needs `APP_ENV=development`, `test` or `staging` plus `FILE_STORE_R2_ENDPOINT`, `FILE_STORE_R2_BUCKET`, `FILE_STORE_R2_ACCESS_KEY_ID` and `FILE_STORE_R2_SECRET_ACCESS_KEY` of the bucket that holds the backup.
 3. Run: `npm run build -w apps/api` then `npm run restore:drill -w apps/api -- <backup id>`.
 4. Read the four lines it prints (below). Copy them to the issue. Do not copy any connection string.
 5. Unset the variables, and drop or empty the test database when you are done.
@@ -50,9 +50,9 @@ It never prints a connection string, a key or a row. Exit code 0 means the drill
 | `Refused: DATABASE_URL is missing or blank` or `RESTORE_TARGET_DATABASE_URL is missing or blank` | A setting is not set for this run. | Set both (step 2). |
 | `Refused: set RESTORE_TARGET_CONFIRM_DB ...` | The confirmation is missing or is not the target database name (a swapped variable shows up here). | Type the target database name exactly (step 2). |
 | `Refused: RESTORE_TARGET_DATABASE_URL must not carry a query-string override` or `must be a direct connection` | The target has a `host`, `port`, `hostaddr` or similar override, or is a pooled host. | Use a plain direct URL. |
-| `Refused: the file store settings are missing or invalid.` | The FileStore variables are absent or wrong; `local` needs `APP_ENV=development` or `test` plus `FILE_STORE_ROOT`. | Set them as in step 2. |
+| `Refused: the file store settings are missing or invalid.` | The FileStore variables are absent or wrong; `local` needs `APP_ENV=development` or `test` plus `FILE_STORE_ROOT`; `r2` needs the four `FILE_STORE_R2_` variables, an `https://` endpoint with no path, and `APP_ENV` that is not `production` or blank. | Set them as in step 2. |
 | `Restore drill failed (ECONNREFUSED).` | The target (or main) database could not be reached. | Start the local PostgreSQL and check the host and port, then repeat. |
-| `Restore drill failed (EXTERNAL).` | The file store is not available (for example `FILE_STORE_PROVIDER=off`). | Set the file store variables as in step 2, then repeat. |
+| `Restore drill failed (EXTERNAL).` | The file store is not available (for example `FILE_STORE_PROVIDER=off`; with `r2`: no network, a wrong endpoint, bucket or key, or no answer in time). The reason is never shown. | Check the file store variables of step 2 and the network, then repeat. |
 | `Refused: the restore target database must have a different name ...` | The target database has the same name as the main database (a swap of the two variables is caught here, whatever the host). | Create a separate, empty database with a different name, for example `tdms_drill`. |
 | `Refused: a database setting must use the postgres or postgresql connection scheme` | A URL uses another scheme. | Use a `postgres://` or `postgresql://` URL. |
 | `Restore drill failed (42501).` | The target role is not a superuser (`session_replication_role` was refused). | Use a local PostgreSQL 16 with a superuser role. |

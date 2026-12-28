@@ -34,6 +34,12 @@ The API reads one list of settings (`API_SETTINGS` in `packages/shared/src/confi
 | `MAIL_SMTP_PASSWORD` | Render, `tdms-api-staging`, Environment (FS-17 PR 2; optional) | yes | used only when `MAIL_PROVIDER` is `smtp`; set together with `MAIL_SMTP_USER`, or both unset |
 | `TRUSTED_PROXY_HOPS` | Render, `tdms-api-staging`, Environment (FS-17 PR 2; optional) | no | `0`, `1` or `2` (default `0`); see the known risk on the reset limit below |
 | `APP_BASE_URL`      | Render, `tdms-api-staging`, Environment (FS-17; optional)    | no         | `https://` origin with no path, not `localhost`; required unless `MAIL_PROVIDER` is `off`             |
+| `FILE_STORE_PROVIDER` | Render, `tdms-api-staging`, Environment (FS-25, FS-40-FILESTORE; optional) | no | `off` (default when unset; uploads, downloads and backups are refused), `fake` (memory, lost at every restart) or `r2`; `local` is refused on a host; `r2` is refused when `APP_ENV` is `production` |
+| `FILE_STORE_R2_ENDPOINT` | Render, `tdms-api-staging`, Environment (FS-40-FILESTORE; optional) | no, but it holds the account ID: do not post it | required for `r2`; `https://` origin with no path and no trailing slash |
+| `FILE_STORE_R2_BUCKET` | Render, `tdms-api-staging`, Environment (FS-40-FILESTORE; optional) | no, but do not post it | required for `r2`; 3 to 63 lower-case letters, digits and hyphens |
+| `FILE_STORE_R2_ACCESS_KEY_ID`, `FILE_STORE_R2_SECRET_ACCESS_KEY` | Render, `tdms-api-staging`, Environment (FS-40-FILESTORE; optional) | yes | required for `r2`; a key limited to the one bucket |
+
+The file store settings are read by `apps/api/src/files/files.config.ts` when the API starts. A wrong one stops the start with `File store settings refused: <NAME> <CODE>.`, which never holds a value.
 
 `render.yaml` lists `APP_ENV`, `DATABASE_URL` and `WEB_ORIGIN` (API) and `VITE_API_BASE_URL` and `NODE_VERSION` (web site, FS-04-BP) with `sync: false`, so it holds no value; Render asks for them once when the Blueprint is created or synced.
 
@@ -174,6 +180,21 @@ Do this after the FS-16 PR is merged and the staging web has redeployed.
    - Wrong password: "The Employee ID or password is not correct." Repeat until paused: "Too many attempts. Try again in N minutes."
    - No sideways scrolling at any width; buttons are easy to tap.
 4. If the page returns to sign-in right after a successful sign-in, the browser did not keep the session: stop and report BLOCKED.
+
+## File store on Cloudflare R2: Leo's steps (FS-40-FILESTORE)
+
+Status: **not done**. The adapter is built and tested only against a local test server. It has never called a real bucket, and staging has no file store until these steps are done. Do them when you choose, after the PR is merged and staging has redeployed. Only Leo does them. Synthetic data only. Never paste an endpoint, bucket name or key in an issue, a chat or git. The names of the Cloudflare screens may differ.
+
+1. Cloudflare: open R2 Object Storage. Check first whether Cloudflare asks for a payment method; if it does, that is your decision, so stop there if you do not want it.
+2. Create a bucket for staging only. The name has 3 to 63 lower-case letters, digits and hyphens.
+3. Bucket, Settings: public access stays off (no public development address, no custom domain).
+4. R2, API tokens: create a token with object read and write permission, limited to this one bucket. Cloudflare shows the Access Key ID, the Secret Access Key and the S3 endpoint once.
+5. Render, `tdms-api-staging`, Environment: set `FILE_STORE_R2_ENDPOINT` (only `https://` and the host; remove a bucket name or a slash at the end), `FILE_STORE_R2_BUCKET`, `FILE_STORE_R2_ACCESS_KEY_ID`, `FILE_STORE_R2_SECRET_ACCESS_KEY`, and last `FILE_STORE_PROVIDER` = `r2`. Save; Render redeploys the API.
+6. Worked when: the deploy is live and `/health` returns `{"status":"ok"}`. If the start is refused, the log names the setting; correct it.
+7. Trial: signed in as Admin, take one backup (`POST /api/v1/admin/backups`), then read the list (`GET /api/v1/admin/backups`). There is no screen for this; ask a Claude session for the exact call, and never give it the session cookie or a password.
+8. Worked when: the new backup is in the list and two objects under `backups/` are in the bucket. Write only "passed" or the error code on the issue. Until then the behaviour on real R2 stays UNVERIFIED.
+
+If a call answers with an error: the API never says why (no detail of the store is shown). Check the endpoint, the bucket name and the permission and bucket of the key. To stop using the store, set `FILE_STORE_PROVIDER` to `off`; nothing in the bucket is deleted.
 
 ## Rollback
 

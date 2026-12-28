@@ -1,8 +1,10 @@
 import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { startFakeS3, type FakeS3 } from '../test-support/fake-s3-server.js';
 import { FakeFileStore } from './fake.file-store.js';
 import { filesConfigFromEnv } from './files.config.js';
+import { fileStoreFor } from './files.module.js';
 import { FileStore, OffFileStore, storageKeyOf } from './file-store.port.js';
 import { LocalFileStore } from './local.file-store.js';
 import { ObjectFileStore, type ObjectClient } from './object.file-store.js';
@@ -20,6 +22,7 @@ function memoryClient(): ObjectClient {
       return Promise.resolve(true);
     },
     get: (k) => Promise.resolve(m.get(k) ?? null),
+    exists: (k) => Promise.resolve(m.has(k)),
     delete: (k) => {
       m.delete(k);
       return Promise.resolve();
@@ -29,17 +32,33 @@ function memoryClient(): ObjectClient {
 }
 
 let dir: string;
+let s3: FakeS3;
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), 'tdms-files-'));
+  s3 = await startFakeS3();
 });
 afterAll(async () => {
+  await s3.close();
   await rm(dir, { recursive: true, force: true });
 });
+
+/** The r2 store as the settings build it, over a new empty bucket of the loopback server. */
+const r2Env = (bucket: string): Record<string, string> => ({
+  APP_ENV: 'test',
+  FILE_STORE_PROVIDER: 'r2',
+  FILE_STORE_R2_ENDPOINT: s3.endpoint,
+  FILE_STORE_R2_BUCKET: bucket,
+  FILE_STORE_R2_ACCESS_KEY_ID: s3.accessKeyId,
+  FILE_STORE_R2_SECRET_ACCESS_KEY: s3.secretAccessKey,
+});
+const r2Store = (over: Record<string, string> = {}): FileStore =>
+  fileStoreFor(filesConfigFromEnv({ ...r2Env(s3.newBucket()), ...over }));
 
 const stores: [string, () => FileStore][] = [
   ['fake', () => new FakeFileStore()],
   ['local', () => new LocalFileStore(join(dir, 'a'))],
   ['object (shape, in-memory client)', () => new ObjectFileStore(memoryClient())],
+  ['r2 (loopback S3 server)', () => r2Store()],
 ];
 
 describe.each(stores)('FileStore %s', (_name, make) => {
@@ -102,6 +121,36 @@ describe.each(stores)('FileStore %s', (_name, make) => {
     await expect(s.get(key)).rejects.toThrow('Invalid storage key');
     await expect(s.exists(key)).rejects.toThrow('Invalid storage key');
     await expect(s.remove(key)).rejects.toThrow('Invalid storage key');
+  });
+});
+
+describe('r2 over HTTP', () => {
+  it('lists every page', async () => {
+    const s = r2Store();
+    const keys = [1, 2, 3, 4, 5].map((n) => storageKeyOf(`FIL-00000${n}`));
+    for (const k of [...keys].reverse()) await s.put(k, bytes(1));
+    const before = s3.requests;
+    expect(await s.list()).toEqual(keys);
+    expect(s3.requests - before).toBeGreaterThan(1);
+  });
+
+  it('a wrong key, a missing bucket and a stopped server are the safe EXTERNAL error', async () => {
+    const gone = await startFakeS3();
+    await gone.close();
+    for (const s of [
+      r2Store({ FILE_STORE_R2_SECRET_ACCESS_KEY: 'wrong' }),
+      r2Store({ FILE_STORE_R2_BUCKET: 'no-such-bucket' }),
+      r2Store({ FILE_STORE_R2_ENDPOINT: gone.endpoint }),
+    ])
+      for (const call of [() => s.put(K1, bytes(1)), () => s.get(K1), () => s.list()])
+        await expect(call()).rejects.toMatchObject({
+          code: 'EXTERNAL',
+          message: 'File storage is not available.',
+        });
+  });
+
+  it('the server refuses an unsigned request', async () => {
+    expect((await fetch(`${s3.endpoint}/${s3.newBucket()}/${K1}`)).status).toBe(403);
   });
 });
 
@@ -175,5 +224,108 @@ describe('filesConfigFromEnv', () => {
     } catch (e) {
       expect((e as Error).message).not.toContain('secret-xyz');
     }
+  });
+
+  describe('r2 (FS-40-FILESTORE)', () => {
+    // Made-up values on a reserved name (RFC 2606): no real endpoint, account or key.
+    const R2 = {
+      FILE_STORE_PROVIDER: 'r2',
+      APP_ENV: 'staging',
+      FILE_STORE_R2_ENDPOINT: 'https://store.example.invalid',
+      FILE_STORE_R2_BUCKET: 'planted-bucket',
+      FILE_STORE_R2_ACCESS_KEY_ID: 'planted-access-key',
+      FILE_STORE_R2_SECRET_ACCESS_KEY: 'planted-secret-key',
+    };
+    const refusal = (over: Record<string, string | undefined>): string => {
+      try {
+        filesConfigFromEnv({ ...R2, ...over });
+      } catch (e) {
+        return (e as Error).message;
+      }
+      return 'accepted';
+    };
+
+    it.each(['development', 'test', 'staging'])('is accepted when APP_ENV is %s', (appEnv) => {
+      expect(filesConfigFromEnv({ ...R2, APP_ENV: appEnv })).toEqual({
+        provider: 'r2',
+        root: null,
+        r2: {
+          endpoint: 'https://store.example.invalid',
+          bucket: 'planted-bucket',
+          accessKeyId: 'planted-access-key',
+          secretAccessKey: 'planted-secret-key',
+        },
+      });
+    });
+
+    it.each(['production', '', undefined, 'Staging', 'other'])(
+      'is refused when APP_ENV is %j',
+      (appEnv) => {
+        expect(refusal({ APP_ENV: appEnv })).toBe(
+          'File store settings refused: FILE_STORE_PROVIDER APP_ENV.',
+        );
+      },
+    );
+
+    it.each([
+      'FILE_STORE_R2_ENDPOINT',
+      'FILE_STORE_R2_BUCKET',
+      'FILE_STORE_R2_ACCESS_KEY_ID',
+      'FILE_STORE_R2_SECRET_ACCESS_KEY',
+    ])('needs %s', (name) => {
+      for (const value of [undefined, '', '  '])
+        expect(refusal({ [name]: value })).toBe(`File store settings refused: ${name} REQUIRED.`);
+    });
+
+    it.each([
+      'planted-not-a-url',
+      'ftp://planted.example.invalid',
+      'https://user:planted@store.example.invalid',
+      'https://store.example.invalid/planted-bucket',
+      'https://store.example.invalid/',
+      'https://store.example.invalid?planted=1',
+      'https://store.example.invalid?',
+      'https://store.example.invalid#planted',
+    ])('refuses the endpoint %j: an origin only', (value) => {
+      expect(refusal({ FILE_STORE_R2_ENDPOINT: value })).toBe(
+        'File store settings refused: FILE_STORE_R2_ENDPOINT FORMAT.',
+      );
+    });
+
+    it('takes an http endpoint in development and test only', () => {
+      const http = { FILE_STORE_R2_ENDPOINT: 'http://127.0.0.1:9000' };
+      expect(refusal({ ...http, APP_ENV: 'development' })).toBe('accepted');
+      expect(refusal({ ...http, APP_ENV: 'test' })).toBe('accepted');
+      expect(refusal(http)).toBe('File store settings refused: FILE_STORE_R2_ENDPOINT NOT_HTTPS.');
+    });
+
+    it.each([
+      'ab',
+      'a'.repeat(64),
+      'Planted',
+      'planted_bucket',
+      'planted.bucket',
+      '-planted',
+      'planted-',
+      'planted/x',
+    ])('refuses the bucket name %j', (value) => {
+      expect(refusal({ FILE_STORE_R2_BUCKET: value })).toBe(
+        'File store settings refused: FILE_STORE_R2_BUCKET FORMAT.',
+      );
+    });
+
+    it('never puts a value in a message', () => {
+      const messages = [
+        refusal({ APP_ENV: 'planted' }),
+        refusal({ FILE_STORE_PROVIDER: 'planted' }),
+        refusal({ FILE_STORE_R2_ENDPOINT: 'http://planted.example.invalid' }),
+        refusal({ FILE_STORE_R2_BUCKET: 'Planted' }),
+        refusal({ FILE_STORE_R2_SECRET_ACCESS_KEY: '' }),
+      ];
+      for (const m of messages) {
+        expect(m).toMatch(/^File store settings refused: [A-Z0-9_]+ [A-Z_]+\.$/);
+        expect(m).not.toMatch(/planted|example/i);
+      }
+    });
   });
 });
