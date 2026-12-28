@@ -12,6 +12,7 @@ Claude Code reads, in order: `CLAUDE.md` -> [PROJECT-STATE](PROJECT-STATE.md) ->
 | [ROADMAP](ROADMAP.md) | Phases PH-0..PH-17, slices, gates, first task packet (PLAN) |
 | [DECISIONS](DECISIONS.md) | Approved decisions D001.. (adr); long form in [adr/](adr/) |
 | [PLAN](PLAN.md) | Full-stack platform and migration phases FS-01..FS-41, coverage map, risks (ADR-0001, ADR-0002) |
+| [RESTORE-PROCEDURE](RESTORE-PROCEDURE.md) | Manual restore drill for the operator: `npm run restore:drill`, what it prints, what a pass looks like |
 | [FS-40-CHECKLIST](FS-40-CHECKLIST.md) | Pre-live checklist for FS-40: repo checks, Leo's steps, personal-data follow-ups, scoped security review (prepared, not run) |
 | [UAT-PLATFORM](UAT-PLATFORM.md) | UAT script for the platform parts FS-01 to FS-39, synthetic data only (prepared, not run) |
 | [DECISION-GATE](DECISION-GATE.md) | Open gates G-01..G-05 and the answers recorded |
