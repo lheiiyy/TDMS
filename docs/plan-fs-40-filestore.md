@@ -130,4 +130,12 @@ Owner checklist:
 2. After the merge, when you choose: do the new steps in `docs/STAGING.md` (account, private bucket, limited key, Render settings, one backup as a trial). Check first whether Cloudflare asks for a payment method for R2. Never paste a value in an issue or chat.
 3. Synthetic data only, as before.
 
-AWAITING APPROVAL
+APPROVED by lheiiyy on 2026-12-28
+
+## Status
+
+- T1 to T5 are built on `claude/fs-40-filestore` (PR #244); in review, not merged.
+- Option A is used: no new dependency.
+- The four signatures in `sigv4.spec.ts` were recomputed and equal the known published values. The AWS page is cited but could not be opened from the build session (its host is blocked there), so a reviewer compares the values with the page.
+- Stricter than decision 4: a missing bucket (`NoSuchBucket`) is `EXTERNAL` for DELETE too, not only for GET.
+- Behaviour on real R2 is UNVERIFIED until Leo's staging trial.
