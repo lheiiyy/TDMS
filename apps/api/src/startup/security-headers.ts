@@ -1,5 +1,4 @@
 import type { INestApplication } from '@nestjs/common';
-import type { NextFunction, Request, Response } from 'express';
 
 /**
  * Security response headers for the JSON API (FS-40-GAPS, checklist B5 and XS-4). Written by hand,
@@ -8,11 +7,21 @@ import type { NextFunction, Request, Response } from 'express';
  * development or test, so a plain local http address is not pinned to https in a browser.
  * Whether the host adds or removes headers cannot be tested here: verify on the host.
  */
+type Next = () => void;
+interface HeaderRequest {
+  secure?: boolean;
+  headers: Record<string, string | string[] | undefined>;
+}
+interface HeaderResponse {
+  removeHeader(name: string): void;
+  setHeader(name: string, value: string): void;
+}
+
 const HSTS_VALUE = 'max-age=31536000; includeSubDomains';
 
 export function securityHeaders(appEnv: string) {
   const hstsAllowed = appEnv !== 'development' && appEnv !== 'test';
-  return (req: Request, res: Response, next: NextFunction): void => {
+  return (req: HeaderRequest, res: HeaderResponse, next: Next): void => {
     res.removeHeader('X-Powered-By');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');

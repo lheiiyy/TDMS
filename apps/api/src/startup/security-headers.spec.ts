@@ -1,13 +1,17 @@
 import 'reflect-metadata';
 import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from '../app.module.js';
 import { enableSecurityHeaders } from './security-headers.js';
+import { configureBodyParsers } from './upload-body-limit.js';
 
 async function start(appEnv: string): Promise<{ app: INestApplication; base: string }> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-  const app = moduleRef.createNestApplication();
+  // Same order as main.ts: no Nest body parser, headers first, then the body parsers.
+  const app = moduleRef.createNestApplication<NestExpressApplication>({ bodyParser: false });
   enableSecurityHeaders(app, appEnv);
+  configureBodyParsers(app);
   await app.listen(0);
   return { app, base: await app.getUrl() };
 }
@@ -45,6 +49,20 @@ describe('security response headers (FS-40-GAPS, B5)', () => {
       expect(secure.headers.get('strict-transport-security')).toBe(
         'max-age=31536000; includeSubDomains',
       );
+    });
+
+    it('keeps the headers on a 400 from a malformed JSON body', async () => {
+      const res = await fetch(`${base}/api/v1/auth/sign-in`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{"broken":',
+      });
+      expect(res.status).toBe(400);
+      expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+      expect(res.headers.get('content-security-policy')).toBe(
+        "default-src 'none'; frame-ancestors 'none'",
+      );
+      expect(res.headers.get('x-powered-by')).toBeNull();
     });
 
     it('does not change the /health body', async () => {

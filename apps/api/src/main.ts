@@ -17,11 +17,11 @@ async function bootstrap(): Promise<void> {
     bufferLogs: true,
     bodyParser: false,
   });
+  // FS-40-GAPS (B5): security headers first, so even a body parser error (400) carries them.
+  enableSecurityHeaders(app, config.appEnv);
   configureBodyParsers(app);
   // FS-04: stop cleanly on SIGTERM (a Render redeploy) instead of being killed after the grace period.
   app.enableShutdownHooks();
-  // FS-40-GAPS (B5): security response headers on every response, before any route.
-  enableSecurityHeaders(app, config.appEnv);
   configureApp(app);
   enableWebCors(app, config.webOrigin);
   await app.listen(config.port);

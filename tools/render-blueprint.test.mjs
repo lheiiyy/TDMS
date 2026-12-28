@@ -107,6 +107,8 @@ test('web entry sets the security headers and no envVars entry holds a value (FS
     'Referrer-Policy': /^no-referrer$/,
     'Content-Security-Policy': /default-src 'self'.*connect-src 'self'.*frame-ancestors 'none'/,
   };
+  const names = [...headers.matchAll(/^\s*name: (.+)$/gm)].map((m) => m[1].trim());
+  assert.deepEqual(names.sort(), Object.keys(want).sort(), 'only the four planned header names');
   for (const [name, re] of Object.entries(want)) {
     const m = headers.match(new RegExp(`name: ${name}\\n\\s*value: "?(.*?)"?\\s*$`, 'm'));
     assert.ok(m, `header ${name}`);
