@@ -33,7 +33,7 @@ export function storeUnavailable(): errors.AppError {
  * The FileStore port (FS-25; ARCHITECTURE adapters). Callers depend on this class, not on a store. Objects are
  * private: nothing here returns a URL or a path. `put` never overwrites. The provider is chosen once at startup
  * by FILE_STORE_PROVIDER (FilesModule): `off` (default; every call is refused), `fake` (memory), `local`
- * (a folder on disk, for development), and later an object store (see ObjectFileStore).
+ * (a folder on disk, for development) or `r2` (Cloudflare R2, a private object store; see ObjectFileStore).
  */
 export abstract class FileStore {
   abstract readonly provider: 'off' | 'fake' | 'local' | 'object';

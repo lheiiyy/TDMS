@@ -20,6 +20,12 @@ export const KEY_MAX_MB = 'CFG-062.max_file_size_mb';
  */
 export const UPLOAD_CEILING_MB = 11;
 
+/**
+ * The time limit of the upload transaction, which calls the store twice (exists, write). It is longer than two
+ * store time limits (FILE_TIMEOUT_MS in r2.object-client.ts), so a slow store fails first, with its safe error.
+ */
+export const UPLOAD_TRANSACTION_MS = 30_000;
+
 export interface UploadResult {
   file_id: string;
   name: string;
@@ -114,51 +120,54 @@ export class FilesService {
     // fails after the object was written, the id is not reused (a gap is fine), so a stray object can never
     // collide with the next upload, and the FIL counter row is not locked while the object is written.
     const id = await this.uow.run((tx) => this.ids.allocate('FIL', undefined, tx));
-    return this.uow.run(async (tx) => {
-      await this.repo.lockOwner(tx, req.ownerType, req.ownerId);
-      if (!(await rule.exists(tx, req.ownerId))) throw errors.notFound();
-      if (!(await rule.canAttach(tx, actor, req.ownerId)))
-        throw errors.forbidden('You do not have permission to do this.');
-      const existing = await this.repo.countActive(tx, req.ownerType, req.ownerId, req.kind);
-      const count = fileRules.checkPhotoCount(req.kind, existing, photos);
-      if (count.length > 0) throw errors.validation(count);
+    return this.uow.run(
+      async (tx) => {
+        await this.repo.lockOwner(tx, req.ownerType, req.ownerId);
+        if (!(await rule.exists(tx, req.ownerId))) throw errors.notFound();
+        if (!(await rule.canAttach(tx, actor, req.ownerId)))
+          throw errors.forbidden('You do not have permission to do this.');
+        const existing = await this.repo.countActive(tx, req.ownerType, req.ownerId, req.kind);
+        const count = fileRules.checkPhotoCount(req.kind, existing, photos);
+        if (count.length > 0) throw errors.validation(count);
 
-      const key = storageKeyOf(id);
-      await this.repo.insert(tx, {
-        id,
-        storageKey: key,
-        ownerType: req.ownerType,
-        ownerId: req.ownerId,
-        kind: req.kind,
-        mime: req.mime,
-        size: bytes.length,
-        sha256,
-        userId: actor.userId,
-      });
-      // The object is written before the audit id is taken, so the AUD counter lock is held only briefly. If a
-      // later step or the commit fails, the object has no row (its id is never reused) and the orphan report
-      // lists it; it is never deleted from here.
-      await this.store.put(key, bytes);
-      await this.audit.write(tx, {
-        id: await this.ids.allocate('AUD', undefined, tx),
-        action: 'FILE.UPLOADED',
-        entity: 'files',
-        recordId: id,
-        newValue: {
-          owner_type: req.ownerType,
-          owner_id: req.ownerId,
+        const key = storageKeyOf(id);
+        await this.repo.insert(tx, {
+          id,
+          storageKey: key,
+          ownerType: req.ownerType,
+          ownerId: req.ownerId,
           kind: req.kind,
           mime: req.mime,
           size: bytes.length,
           sha256,
-          name: req.name,
-          client_ref: req.clientRef,
-        },
-        userId: actor.userId,
-        hrEmployeeNo: actor.hrEmployeeNo,
-      });
-      return { file_id: id, name: req.name, size: bytes.length, sha256 };
-    });
+          userId: actor.userId,
+        });
+        // The object is written before the audit id is taken, so the AUD counter lock is held only briefly. If a
+        // later step or the commit fails, the object has no row (its id is never reused) and the orphan report
+        // lists it; it is never deleted from here.
+        await this.store.put(key, bytes);
+        await this.audit.write(tx, {
+          id: await this.ids.allocate('AUD', undefined, tx),
+          action: 'FILE.UPLOADED',
+          entity: 'files',
+          recordId: id,
+          newValue: {
+            owner_type: req.ownerType,
+            owner_id: req.ownerId,
+            kind: req.kind,
+            mime: req.mime,
+            size: bytes.length,
+            sha256,
+            name: req.name,
+            client_ref: req.clientRef,
+          },
+          userId: actor.userId,
+          hrEmployeeNo: actor.hrEmployeeNo,
+        });
+        return { file_id: id, name: req.name, size: bytes.length, sha256 };
+      },
+      { timeoutMs: UPLOAD_TRANSACTION_MS },
+    );
   }
 
   /** `files.info`: metadata only, after the owner rule. */

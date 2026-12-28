@@ -1,20 +1,27 @@
-import { assertStorageKey, FileStore, type KeyPrefix } from './file-store.port.js';
+import {
+  assertStorageKey,
+  BACKUP_KEY_PATTERN,
+  FileStore,
+  STORAGE_KEY_PATTERN,
+  type KeyPrefix,
+} from './file-store.port.js';
 
 /**
- * The smallest client an object store needs to offer (FS-25). A production client is written against this
- * interface in the slice that chooses the provider; this build has none, no account, no bucket and no key.
+ * The smallest client an object store needs to offer (FS-25). R2ObjectClient (FS-40-FILESTORE) implements it.
  * Objects are private: the client must not create public or signed-public URLs.
  */
 export interface ObjectClient {
   putIfAbsent(key: string, bytes: Uint8Array): Promise<boolean>;
   get(key: string): Promise<Uint8Array | null>;
+  /** Says whether the key holds an object, without reading it. */
+  exists(key: string): Promise<boolean>;
   delete(key: string): Promise<void>;
   listKeys(prefix: string): Promise<string[]>;
 }
 
 /**
- * The planned production adapter (shape only, never selected by FILE_STORE_PROVIDER in this build): the same
- * FileStore port over a private object store, with the same key format `files/FIL-nnnnnn`.
+ * FILE_STORE_PROVIDER=r2: the FileStore port over a private object store, with the same key forms as the other
+ * adapters. A key is checked here, before the client builds an address from it.
  */
 export class ObjectFileStore extends FileStore {
   readonly provider = 'object' as const;
@@ -36,7 +43,7 @@ export class ObjectFileStore extends FileStore {
   }
   async exists(key: string): Promise<boolean> {
     assertStorageKey(key);
-    return (await this.client.get(key)) !== null;
+    return this.client.exists(key);
   }
   remove(key: string): Promise<void> {
     return Promise.resolve().then(() => {
@@ -45,6 +52,7 @@ export class ObjectFileStore extends FileStore {
     });
   }
   async list(prefix: KeyPrefix = 'files/'): Promise<string[]> {
-    return (await this.client.listKeys(prefix)).sort();
+    const pattern = prefix === 'backups/' ? BACKUP_KEY_PATTERN : STORAGE_KEY_PATTERN;
+    return (await this.client.listKeys(prefix)).filter((k) => pattern.test(k)).sort();
   }
 }

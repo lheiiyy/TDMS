@@ -20,6 +20,7 @@ function memoryClient(): ObjectClient {
       return Promise.resolve(true);
     },
     get: (k) => Promise.resolve(m.get(k) ?? null),
+    exists: (k) => Promise.resolve(m.has(k)),
     delete: (k) => {
       m.delete(k);
       return Promise.resolve();
