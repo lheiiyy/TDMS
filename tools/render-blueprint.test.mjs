@@ -27,7 +27,9 @@ test('both staging services exist', () => {
 });
 
 test('no value line anywhere and every envVars entry has sync: false', () => {
-  assert.equal(/^\s*(-\s*)?value:/m.test(text), false, 'a value: line exists');
+  // A value: line is allowed only in the public headers block of the static site (FS-40-GAPS), never in envVars.
+  const outsideHeaders = text.replace(/^ {4}headers:\n(?: {6,}.*\n)+/m, '');
+  assert.equal(/^\s*(-\s*)?value:/m.test(outsideHeaders), false, 'a value: line exists');
   const keys = (text.match(/^\s*- key:/gm) || []).length;
   const syncs = (text.match(/^\s*sync: false\s*$/gm) || []).length;
   assert.ok(keys >= 5, 'expected at least 5 envVars entries');
@@ -93,4 +95,32 @@ test('api entry still has region: singapore and plan: free', () => {
   assert.match(api, /^\s*runtime: docker$/m);
   assert.match(api, /^\s*region: singapore$/m);
   assert.match(api, /^\s*plan: free$/m);
+});
+
+test('web entry sets the security headers and no envVars entry holds a value (FS-40-GAPS, B5)', () => {
+  const web = serviceBlock('tdms-web-staging');
+  const headers = web.slice(web.indexOf('    headers:'), web.indexOf('    envVars:'));
+  assert.ok(headers.includes('headers:'), 'headers block');
+  const want = {
+    'X-Content-Type-Options': /^nosniff$/,
+    'X-Frame-Options': /^DENY$/,
+    'Referrer-Policy': /^no-referrer$/,
+    'Content-Security-Policy': /default-src 'self'.*connect-src 'self'.*frame-ancestors 'none'/,
+  };
+  const names = [...headers.matchAll(/^\s*name: (.+)$/gm)].map((m) => m[1].trim());
+  assert.deepEqual(names.sort(), Object.keys(want).sort(), 'only the four planned header names');
+  for (const [name, re] of Object.entries(want)) {
+    const m = headers.match(new RegExp(`name: ${name}\\n\\s*value: "?(.*?)"?\\s*$`, 'm'));
+    assert.ok(m, `header ${name}`);
+    assert.match(m[1], re);
+  }
+  const csp = headers.match(/Content-Security-Policy\n\s*value: "(.*)"/)[1];
+  assert.equal(
+    /unsafe-inline|unsafe-eval|\*/.test(csp.replace(/\/\*/g, '')),
+    false,
+    'no unsafe CSP',
+  );
+  assert.doesNotMatch(csp, /script-src[^;]*'unsafe/);
+  const envPart = web.slice(web.indexOf('    envVars:'));
+  assert.equal(/^\s*value:/m.test(envPart), false, 'no value under envVars');
 });
