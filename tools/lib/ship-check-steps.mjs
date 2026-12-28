@@ -36,16 +36,36 @@ export const STEPS = Object.freeze([
 ]);
 
 const SECRET_NAME = /(SECRET|TOKEN|PASSWORD|PASSWD|KEY|URL|DSN|CREDENTIAL|AUTH)/i;
+const URL_CREDENTIALS = /([a-z][a-z0-9+.-]*:\/\/[^\s/:@]*:)([^\s@/]+)(@)/gi;
 
-// Replaces the value of every environment variable whose name looks secret, wherever it appears.
-export function redact(text, env) {
-  let out = String(text ?? '');
+function decoded(value) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+// Every string that must never be printed: the full value of each variable whose name looks
+// secret, and the password of any URL found in any variable value (raw and percent-decoded).
+export function secretsOf(env) {
+  const found = new Set();
   for (const [name, value] of Object.entries(env ?? {})) {
-    if (SECRET_NAME.test(name) && typeof value === 'string' && value.length >= 4) {
-      out = out.split(value).join('[redacted]');
+    if (typeof value !== 'string') continue;
+    if (SECRET_NAME.test(name) && value.length >= 4) found.add(value);
+    for (const m of value.matchAll(URL_CREDENTIALS)) {
+      for (const pw of [m[2], decoded(m[2])]) if (pw.length >= 4) found.add(pw);
     }
   }
-  return out;
+  return [...found].sort((x, y) => y.length - x.length);
+}
+
+// Replaces every known secret wherever it appears, and the password of any scheme://user:pass@
+// URL in the text, even one that is in no variable.
+export function redact(text, env) {
+  let out = String(text ?? '');
+  for (const secret of secretsOf(env)) out = out.split(secret).join('[redacted]');
+  return out.replace(URL_CREDENTIALS, '$1[redacted]$3');
 }
 
 export function tail(text, lines = 15) {

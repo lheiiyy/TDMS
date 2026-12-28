@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { STEPS, redact, runSteps, formatLine } from './lib/ship-check-steps.mjs';
+import { main } from './ship-check.mjs';
 
 const ENV = { TEST_DATABASE_URL: 'postgres://u:hunter2pass@h/db', PATH: '/bin' };
 const okRun = () => ({ status: 0, output: '' });
@@ -88,4 +89,66 @@ test('no secret value reaches the output of a failed step', () => {
   const printed = JSON.stringify(r.results);
   assert.ok(!printed.includes('hunter2pass'));
   assert.equal(redact(leak, ENV), 'connect failed [redacted]');
+});
+
+test('a password inside a URL is redacted raw and decoded, even when the variable name is not secret', () => {
+  const env = {
+    DATABASE_URL: 'postgresql://tdms:p%40ss%2Fword99@h/db',
+    OTHER: 'redis://u:plainpw123@h',
+    SESSION_SECRET: 'only-in-dot-env-value',
+  };
+  const text = 'a p%40ss%2Fword99 b p@ss/word99 c plainpw123 d only-in-dot-env-value e';
+  const out = redact(text, env);
+  for (const v of ['p%40ss%2Fword99', 'p@ss/word99', 'plainpw123', 'only-in-dot-env-value']) {
+    assert.ok(!out.includes(v), v);
+  }
+});
+
+test('a scheme://user:pass@ URL in the output is redacted even when no variable holds it', () => {
+  const out = redact('failed mysql://root:topsecret1@db:3306/x', {});
+  assert.ok(!out.includes('topsecret1'));
+  assert.match(out, /mysql:\/\/root:\[redacted\]@db/);
+});
+
+test('the npm calls use a shell on Windows only, and the script reads .env', () => {
+  const src = readFileSync(new URL('./ship-check.mjs', import.meta.url), 'utf8');
+  assert.match(src, /shell: process\.platform === 'win32'/);
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.match(pkg.scripts['ship-check'], /--env-file-if-exists=\.env/);
+});
+
+const clean = (args) => ({ ok: true, text: args[0] === 'rev-parse' ? 'abc123' : '' });
+
+test('main: all steps pass on a clean tree prints the commit line and returns 0', () => {
+  const lines = [];
+  const code = main({ run: okRun, env: ENV, out: (l) => lines.push(l), git: clean });
+  assert.equal(code, 0);
+  assert.equal(lines.at(-1), 'ship-check PASS on commit abc123');
+});
+
+test('main: a failing step returns 1 and prints no PASS line', () => {
+  const lines = [];
+  const code = main({
+    run: (s) => (s.id === 'A-2' ? { status: 1, output: 'x' } : okRun()),
+    env: ENV,
+    out: (l) => lines.push(l),
+    git: clean,
+  });
+  assert.equal(code, 1);
+  assert.equal(lines.at(-1), 'ship-check FAIL on commit abc123 at A-2');
+  assert.ok(!lines.some((l) => l.startsWith('ship-check PASS')));
+});
+
+test('main: a dirty working tree fails and runs no step', () => {
+  const lines = [];
+  const seen = [];
+  const code = main({
+    run: (s) => (seen.push(s.id), okRun()),
+    env: ENV,
+    out: (l) => lines.push(l),
+    git: (a) => ({ ok: true, text: a[0] === 'rev-parse' ? 'abc123' : ' M file' }),
+  });
+  assert.equal(code, 1);
+  assert.equal(seen.length, 0);
+  assert.ok(!lines.some((l) => l.includes('PASS')));
 });

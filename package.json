@@ -30,7 +30,7 @@
     "db:down": "node --env-file-if-exists=.env tools/migrate.mjs down",
     "db:status": "node --env-file-if-exists=.env tools/migrate.mjs status",
     "lint:layers": "depcruise apps/api/src apps/web/src packages/shared/src --config .dependency-cruiser.cjs",
-    "ship-check": "node tools/ship-check.mjs",
+    "ship-check": "node --env-file-if-exists=.env tools/ship-check.mjs",
     "typecheck": "npm run build -w packages/shared && npm run typecheck --workspaces --if-present"
   },
   "devDependencies": {

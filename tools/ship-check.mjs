@@ -10,18 +10,34 @@ export function spawnStep(step) {
   const r = spawnSync(step.cmd, step.args, {
     encoding: 'utf8',
     env: process.env,
+    // npm is npm.cmd on Windows; the arguments are constants from the step list.
+    shell: process.platform === 'win32',
     maxBuffer: 64 * 1024 * 1024,
   });
   return { status: r.status, output: `${r.stdout ?? ''}${r.stderr ?? ''}` };
 }
 
-export function main({ run = spawnStep, env = process.env, out = (s) => console.log(s) } = {}) {
-  const head = spawnSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' });
-  const commit = head.status === 0 ? head.stdout.trim() : 'unknown';
-  const dirty = spawnSync('git', ['status', '--porcelain'], { encoding: 'utf8' });
-  out(
-    `ship-check on commit ${commit}${dirty.stdout?.trim() ? ' (working tree has uncommitted changes)' : ''}`,
-  );
+function gitOut(args) {
+  const r = spawnSync('git', args, { encoding: 'utf8' });
+  return { ok: r.status === 0, text: (r.stdout ?? '').trim() };
+}
+
+export function main({
+  run = spawnStep,
+  env = process.env,
+  out = (s) => console.log(s),
+  git = gitOut,
+} = {}) {
+  const head = git(['rev-parse', 'HEAD']);
+  const commit = head.ok ? head.text : 'unknown';
+  const dirty = git(['status', '--porcelain']);
+  if (!dirty.ok || dirty.text) {
+    out(
+      `ship-check FAIL on commit ${commit}: the working tree is not clean (or git status failed)`,
+    );
+    return 1;
+  }
+  out(`ship-check on commit ${commit}`);
   const { ok, results } = runSteps({
     run,
     env,
