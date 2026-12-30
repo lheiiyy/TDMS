@@ -49,7 +49,9 @@ describe('take button', () => {
     const out = html(<TakePanel take={{ status: 'running' }} onTake={noop} />);
     expect(out).toContain('disabled=""');
     expect(out).toContain('Taking backup');
-    expect(html(<TakePanel take={{ status: 'idle' }} onTake={noop} />)).not.toContain('disabled=""');
+    expect(html(<TakePanel take={{ status: 'idle' }} onTake={noop} />)).not.toContain(
+      'disabled=""',
+    );
   });
   it('blocks a second tap while one call runs', async () => {
     const running = { current: false };
