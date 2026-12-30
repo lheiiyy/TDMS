@@ -86,6 +86,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       item('holidays', 'Holidays', 'MOD-001', PERM.masterData),
       item('settings', 'Settings', 'MOD-015', PERM.settings, true),
       item('audit', 'Audit log', 'MOD-015', PERM.audit, true),
+      item('backups', 'Backups', 'MOD-015', PERM.backups, true),
       item('permission-matrix', 'Permission matrix', 'MOD-015', PERM.matrix, true),
       item('admin', 'Admin', 'MOD-015'),
     ],

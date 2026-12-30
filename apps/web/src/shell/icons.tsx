@@ -73,6 +73,7 @@ PATHS.imports = PATHS.library;
 PATHS.holidays = PATHS.calendar;
 PATHS.settings = PATHS.admin;
 PATHS.audit = PATHS.reports;
+PATHS.backups = PATHS.admin;
 PATHS['permission-matrix'] = PATHS.approvals;
 
 export const ICON_NAMES = Object.keys(PATHS);

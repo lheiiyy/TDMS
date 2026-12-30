@@ -100,6 +100,24 @@ export interface MatrixCell {
   readonly effective_from: string | null;
 }
 
+/** FS-40-BACKUPUI: the manifest summary the backup routes return (PERM-114). No store detail is in it. */
+export interface BackupSummary {
+  readonly backup_id: string;
+  readonly created_at: string;
+  readonly trigger: string;
+  readonly schema_version: number | string;
+  readonly tables: number;
+  readonly rows: number;
+  readonly data_bytes: number;
+  readonly data_sha256: string;
+}
+
+export interface BackupEntry {
+  readonly backup_id: string;
+  readonly valid: boolean;
+  readonly summary: BackupSummary | null;
+}
+
 /** A query string from the filled filters only; empty values are left out. Pure. */
 export function queryString(params: Readonly<Record<string, string | undefined>>): string {
   const parts = Object.entries(params)
@@ -130,6 +148,9 @@ export const adminApi = {
   lookupGroup: (category: string): Promise<ApiResult<LookupRow[]>> =>
     request('GET', `/lookups/${encodeURIComponent(category)}`),
   holidays: (): Promise<ApiResult<HolidayRow[]>> => request('GET', '/holidays'),
+  backups: (): Promise<ApiResult<{ backups: BackupEntry[] }>> => request('GET', '/admin/backups'),
+  takeBackup: (): Promise<ApiResult<BackupSummary>> =>
+    request('POST', '/admin/backups', { timeoutMs: 120_000 }),
   matrix: (): Promise<ApiResult<{ cells: MatrixCell[] }>> =>
     request('GET', '/admin/permission-matrix'),
 };
