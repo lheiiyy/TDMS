@@ -23,14 +23,18 @@ export function hasInjectedMarkup(out: string): boolean {
   // Attribute values are blanked first: React escapes them (`&quot;`, `&lt;`), so "onerror=" inside a
   // value is text, and only an attribute of its own would be a handler.
   const bare = out.replace(/="[^"]*"/g, '=""');
-  return /<(script|img|svg|iframe|b|i)[\s>/]/i.test(bare) || /<[a-z][^>]*\son(error|load|click)\s*=/i.test(bare);
+  return (
+    /<(script|img|svg|iframe|b|i)[\s>/]/i.test(bare) ||
+    /<[a-z][^>]*\son(error|load|click)\s*=/i.test(bare)
+  );
 }
 
 /** Throws when `out` (an HTML string) shows `hostile` as markup or does not show it as escaped text. */
 export function expectPlainText(out: string, hostile: string, where: string): void {
   const flat = out.replaceAll('<!-- -->', '');
-  if (hasInjectedMarkup(flat)) throw new Error(`${where}: injected markup for ${hostile.slice(0, 30)}`);
-  if (!flat.includes(escapeHtml(hostile)) )
+  if (hasInjectedMarkup(flat))
+    throw new Error(`${where}: injected markup for ${hostile.slice(0, 30)}`);
+  if (!flat.includes(escapeHtml(hostile)))
     throw new Error(`${where}: ${hostile.slice(0, 30)} is not shown as escaped text`);
 }
 
