@@ -21,7 +21,8 @@ const sql = (text) => `'${String(text).replaceAll("'", "''")}'`;
 
 export function render(definitions) {
   const rows = definitions.map((d) => {
-    if (d.defaultValue === undefined) throw new Error(`Setting ${d.key} has no documented default.`);
+    if (d.defaultValue === undefined)
+      throw new Error(`Setting ${d.key} has no documented default.`);
     return `    (${sql(d.key)}, ${sql(d.defaultValue)}, ${sql(d.valueType)}, ${sql(d.group)})`;
   });
   return `-- FS-40-SETTINGSEED T1: loads the documented default of every registered setting that has no row yet. Plan:
