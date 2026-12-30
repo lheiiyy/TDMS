@@ -26,6 +26,13 @@ FS-03 shipped the tool; the tables arrive from FS-08 on, each slice with Leo's s
 - Schema OK: Leo, issue #206 (plan S1 option A of `docs/plan-fs-32.md`). Only the CHECK `import_batches_kind_values` is replaced: it adds `brand`, `region`, `store`, `position` and `station` to `trainee`, `hr_employee`, `history` and `other`. No new table or column; the five master tables get no `legacy_ref` column (S2 A).
 - `down` restores the four FS-31 kinds. It fails, and changes nothing, while a batch of a master kind exists, because import batches are never deleted (ENT-047). Local development and tests only.
 
+## Notes on `0026_permission_matrix_seed` (FS-40-PERMSEED)
+
+- Schema OK: Leo, issue #249 (`docs/plan-fs-40-permseed.md`). Data only: no new table, column or index. It loads the permission matrix (PERMISSIONS Appendix A, D094) into `role_permissions`: one row per PERM id for each of the roles O, S, M, Sr and A, effective from 2026-12-12T00:00:00Z. Store Head and Area Manager get no rows (denied).
+- The `up` file is generated from the shared `permissionMatrix` data by `tools/gen-permission-seed.mjs`: do not edit it by hand. `node tools/gen-permission-seed.mjs --check` fails if the file differs from the data.
+- Idempotent: a role and PERM id that already has a row at the seed instant is skipped, and a later Admin edit (a later `effective_from`) is never touched. The ids come from the `RPM` counter in `id_counters`. When at least one row is inserted, one `audit_log` row `PERMISSION_MATRIX.SEEDED` is written in the same transaction.
+- `down` removes only the rows of the seed instant that no later row supersedes: a superseded seed row and the Admin edit that replaced it stay. `role_permissions` is insert-only, so the `down` turns the trigger `role_permissions_no_update_delete` off for its delete and on again in the same transaction. The `RPM` and `AUD` counter rows and the audit row stay. Local development and tests only: do not run it on a database that holds a live matrix.
+
 ## Notes on `0009_brands`
 
 - DATA-MODEL ENT-010. Schema OK: Leo, issue #158 (plan L1 of `docs/plan-fs-28.md`, recommended option). The `id_counters` CHECK already lists `BRD` (0005, no year part), so it is not changed.

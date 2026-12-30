@@ -24,7 +24,7 @@ describe('audit_log (integration, real PostgreSQL)', () => {
     );
     await db.prisma.$transaction(async (tx) => {
       await writer.write(tx, {
-        id: 'AUD-000001',
+        id: 'AUD-900001',
         action: 'VISIT.PLANNED',
         entity: 'visit_plans',
         recordId: 'VIS-2026-000001',
@@ -42,9 +42,9 @@ describe('audit_log (integration, real PostgreSQL)', () => {
   it('stores the row as written', async () => {
     const rows = await db.prisma.$queryRaw<Record<string, unknown>[]>`
       select id, action, entity, record_id, old_value, new_value, user_id, hr_employee_no, reason
-      from audit_log where id = 'AUD-000001'`;
+      from audit_log where id = 'AUD-900001'`;
     expect(rows[0]).toEqual({
-      id: 'AUD-000001',
+      id: 'AUD-900001',
       action: 'VISIT.PLANNED',
       entity: 'visit_plans',
       record_id: 'VIS-2026-000001',
@@ -58,7 +58,7 @@ describe('audit_log (integration, real PostgreSQL)', () => {
 
   it('rejects UPDATE', async () => {
     await expect(
-      db.prisma.$executeRaw`update audit_log set action = 'X.Y' where id = 'AUD-000001'`,
+      db.prisma.$executeRaw`update audit_log set action = 'X.Y' where id = 'AUD-900001'`,
     ).rejects.toThrow(/append-only/);
   });
 
@@ -81,7 +81,7 @@ describe('audit_log (integration, real PostgreSQL)', () => {
     await db.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`insert into probe_business (id, name) values ('BRD-0001', 'Figaro')`;
       await writer.write(tx, {
-        id: 'AUD-000002',
+        id: 'AUD-900002',
         action: 'BRAND.CREATED',
         entity: 'probe_business',
         recordId: 'BRD-0001',
@@ -100,7 +100,7 @@ describe('audit_log (integration, real PostgreSQL)', () => {
       db.prisma.$transaction(async (tx) => {
         await tx.$executeRaw`insert into probe_business (id, name) values ('BRD-0002', 'Rolled')`;
         await writer.write(tx, {
-          id: 'AUD-000003',
+          id: 'AUD-900003',
           action: 'BRAND.CREATED',
           entity: 'probe_business',
           recordId: 'BRD-0002',
@@ -128,7 +128,7 @@ describe('audit_log (integration, real PostgreSQL)', () => {
     await expect(
       db.prisma.$transaction(async (tx) => {
         await tx.$executeRaw`insert into probe_business (id, name) values ('BRD-0004', 'Rolled')`;
-        await writer.write(tx, { id: 'AUD-000004', action: 'MONTH.REOPENED', reason: ' ' });
+        await writer.write(tx, { id: 'AUD-900004', action: 'MONTH.REOPENED', reason: ' ' });
       }),
     ).rejects.toBeInstanceOf(errors.AppError);
     expect(await count('audit_log')).toBe(before.audit);
@@ -136,19 +136,19 @@ describe('audit_log (integration, real PostgreSQL)', () => {
 
     await db.prisma.$transaction(async (tx) => {
       await writer.write(tx, {
-        id: 'AUD-000005',
+        id: 'AUD-900005',
         action: 'MONTH.REOPENED',
         reason: 'Late attendance import.',
       });
     });
     const rows = await db.prisma.$queryRaw<{ reason: string }[]>`
-      select reason from audit_log where id = 'AUD-000005'`;
+      select reason from audit_log where id = 'AUD-900005'`;
     expect(rows[0]!.reason).toBe('Late attendance import.');
   });
 
   it('refuses the root client, so an audit row cannot commit on its own', async () => {
     await expect(
-      writer.write(db.prisma, { id: 'AUD-000006', action: 'VISIT.PLANNED' }),
+      writer.write(db.prisma, { id: 'AUD-900006', action: 'VISIT.PLANNED' }),
     ).rejects.toThrow(/transaction client/);
   });
 
@@ -156,7 +156,7 @@ describe('audit_log (integration, real PostgreSQL)', () => {
     await expect(
       db.prisma.$transaction(async (tx) => {
         await writer.write(tx, {
-          id: 'AUD-000007',
+          id: 'AUD-900007',
           action: 'VISIT.EDITED',
           newValue: { note: 'x'.repeat(50001) },
         });

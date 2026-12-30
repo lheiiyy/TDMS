@@ -47,7 +47,7 @@ describe('UnitOfWork and BaseRepository.updateVersioned (integration, real Postg
     await expect(
       uow.run(async (tx) => {
         await repo.edit(tx, 'D1', 1, { name: 'changed' });
-        await audit.write(tx, { id: 'AUD-000001', action: 'PROBE.EDITED', entity: 'probe_doc' });
+        await audit.write(tx, { id: 'AUD-900001', action: 'PROBE.EDITED', entity: 'probe_doc' });
         throw new Error('forced failure');
       }),
     ).rejects.toThrow('forced failure');

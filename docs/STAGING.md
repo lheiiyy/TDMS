@@ -100,6 +100,10 @@ Cloudflare Pages was tried first and failed on every attempt with "Failed: an in
 1. Post the two public addresses on the issue (they are not secrets). Done on #86.
 2. Worked when: both addresses are on the issue and each opens over HTTPS. Stop.
 
+## Permission matrix on staging (FS-40-PERMSEED)
+
+Migration 0026 loads the permission matrix of PERMISSIONS Appendix A when the API starts (the container runs the migrations before it starts). Nothing needs a computer. After the deploy, sign in as the staging Admin on your tablet or phone and open Users or Backups: the Admin screens now show. Later changes are made in the Permission matrix screen and are never overwritten by the migration.
+
 ## First Admin on staging (run by Leo only)
 
 FS-14 adds a script that creates the first Admin account. Only Leo runs it. Claude and CI never run it. Staging holds a synthetic Admin only: no real employee data before FS-33.

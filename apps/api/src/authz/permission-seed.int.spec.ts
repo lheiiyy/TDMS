@@ -22,6 +22,17 @@ describe('role_permissions and the permission seed (integration, real PostgreSQL
   beforeAll(async () => {
     db = await setUpTestDatabase();
     uow = new UnitOfWork(db.prisma);
+    // FS-40-PERMSEED: migration 0026 already loads the matrix. Empty the table first, or the seed under test
+    // would skip every cell and these tests would pass without it. The guard is lifted for this delete only.
+    await db.prisma.$transaction([
+      db.prisma.$executeRawUnsafe(
+        `alter table role_permissions disable trigger role_permissions_no_update_delete`,
+      ),
+      db.prisma.$executeRawUnsafe(`delete from role_permissions`),
+      db.prisma.$executeRawUnsafe(
+        `alter table role_permissions enable trigger role_permissions_no_update_delete`,
+      ),
+    ]);
   });
   afterAll(async () => {
     await db.drop();
