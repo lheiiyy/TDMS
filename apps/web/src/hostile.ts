@@ -20,7 +20,10 @@ export function escapeHtml(text: string): string {
 
 /** True when `out` holds a tag or an event handler that a hostile string could have created. */
 export function hasInjectedMarkup(out: string): boolean {
-  return /<(script|img|svg|iframe|b|i)[\s>/]/i.test(out) || /<[a-z][^>]*\son(error|load|click)\s*=/i.test(out);
+  // Attribute values are blanked first: React escapes them (`&quot;`, `&lt;`), so "onerror=" inside a
+  // value is text, and only an attribute of its own would be a handler.
+  const bare = out.replace(/="[^"]*"/g, '=""');
+  return /<(script|img|svg|iframe|b|i)[\s>/]/i.test(bare) || /<[a-z][^>]*\son(error|load|click)\s*=/i.test(bare);
 }
 
 /** Throws when `out` (an HTML string) shows `hostile` as markup or does not show it as escaped text. */

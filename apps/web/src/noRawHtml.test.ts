@@ -45,3 +45,10 @@ describe('hostile helpers', () => {
     expect(() => expectAbsent(`<p>${escapeHtml(HOSTILE[0] ?? '')}</p>`, HOSTILE[0] ?? '', 'x')).toThrow();
   });
 });
+
+describe('hostile helper on attributes', () => {
+  it('treats an escaped handler inside an attribute value as text and a real handler as markup', () => {
+    expect(hasInjectedMarkup('<button aria-label="Open &lt;img onerror=alert(1)&gt;">x</button>')).toBe(false);
+    expect(hasInjectedMarkup('<button onclick=alert(1)>x</button>')).toBe(true);
+  });
+});
