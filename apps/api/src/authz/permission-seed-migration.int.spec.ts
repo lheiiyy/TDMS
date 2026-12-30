@@ -10,6 +10,10 @@ const MIGRATION = new URL(
   '../../../../db/migrations/0026_permission_matrix_seed.up.sql',
   import.meta.url,
 );
+const DOWN = new URL(
+  '../../../../db/migrations/0026_permission_matrix_seed.down.sql',
+  import.meta.url,
+);
 
 // FS-40-PERMSEED T2 and T3: migration 0026 loads the matrix, equals the shared data, is idempotent and never
 // overwrites a later Admin edit (a row with a later effective_from).
@@ -100,5 +104,40 @@ describe('migration 0026 permission matrix seed (integration, real PostgreSQL)',
         `select count(*) n from role_permissions where effective_from = '${MATRIX_SEED_EFFECTIVE_FROM}'::timestamptz`,
       ),
     ).toBe(matrix.PERM_IDS.length * matrix.MATRIX_ROLES.length);
+  });
+});
+
+// FS-40-PERMSEED: the down runs on its own database, because it removes the seeded rows.
+describe('migration 0026 down (integration, real PostgreSQL)', () => {
+  let db: TestDatabase;
+
+  beforeAll(async () => {
+    db = await setUpTestDatabase();
+  });
+  afterAll(async () => {
+    await db.drop();
+  });
+
+  it('keeps a superseded seed row and the Admin edit, removes the other seed rows and turns the guard back on', async () => {
+    const [seeded] = await db.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `select id from role_permissions where role_code = 'officer' and permission_code = 'PERM-110'`,
+    );
+    await db.prisma.$executeRawUnsafe(
+      `insert into role_permissions (id, role_code, permission_code, scope_kind, decision, effective_from, supersedes_id)
+       values ('RPM-900001', 'officer', 'PERM-110', 'all', 'deny', '2027-01-01T00:00:00Z', '${seeded!.id}')`,
+    );
+
+    await db.prisma.$executeRawUnsafe(readFileSync(DOWN, 'utf8'));
+
+    const left = await db.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `select id from role_permissions order by id`,
+    );
+    expect(left.map((r) => r.id)).toEqual([seeded!.id, 'RPM-900001']);
+    await expect(db.prisma.$executeRawUnsafe(`delete from role_permissions`)).rejects.toThrow(
+      /insert-only/,
+    );
+    await expect(
+      db.prisma.$executeRawUnsafe(`update role_permissions set decision = 'allow'`),
+    ).rejects.toThrow(/insert-only/);
   });
 });

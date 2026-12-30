@@ -11,7 +11,6 @@ import { permissionMatrixSeed } from './permission-matrix.seed.js';
 describe('role_permissions and the permission seed (integration, real PostgreSQL)', () => {
   let db: TestDatabase;
   let uow: UnitOfWork;
-  let baseline: number;
   const seed = () => permissionMatrixSeed(new IdService(new IdCounterRepository()));
   const count = async () =>
     Number(
@@ -23,8 +22,17 @@ describe('role_permissions and the permission seed (integration, real PostgreSQL
   beforeAll(async () => {
     db = await setUpTestDatabase();
     uow = new UnitOfWork(db.prisma);
-    // FS-40-PERMSEED: migration 0026 already loads the matrix, so the count is read relative to this baseline.
-    baseline = await count();
+    // FS-40-PERMSEED: migration 0026 already loads the matrix. Empty the table first, or the seed under test
+    // would skip every cell and these tests would pass without it. The guard is lifted for this delete only.
+    await db.prisma.$transaction([
+      db.prisma.$executeRawUnsafe(
+        `alter table role_permissions disable trigger role_permissions_no_update_delete`,
+      ),
+      db.prisma.$executeRawUnsafe(`delete from role_permissions`),
+      db.prisma.$executeRawUnsafe(
+        `alter table role_permissions enable trigger role_permissions_no_update_delete`,
+      ),
+    ]);
   });
   afterAll(async () => {
     await db.drop();
@@ -33,7 +41,7 @@ describe('role_permissions and the permission seed (integration, real PostgreSQL
   it('refuses production before any row is written', async () => {
     const runner = new SeedRunner('production', (fn) => uow.run(fn));
     await expect(runner.run([seed()])).rejects.toBeInstanceOf(SeedRefusedError);
-    expect(await count()).toBe(baseline);
+    expect(await count()).toBe(0);
   });
 
   it('seeds one row per PERM id and role for O, S, M, Sr, A and nothing for SH or AM', async () => {
