@@ -52,4 +52,8 @@ Files in scope: docs/plan-fs-40-r2trial-doc.md, docs/PROJECT-STATE.md, docs/CHAN
 
 Owner checklist: reply `APPROVED` to build. Nothing else to do by hand.
 
-AWAITING APPROVAL
+APPROVED by lheiiyy on 2026-12-30
+
+## Status
+
+Built in T1 to T4. Tests: npm ci, npm run lint and npm test exit 0 (488 web tests passed).
