@@ -144,6 +144,9 @@ export const adminApi = {
   settings: (): Promise<ApiResult<SettingView[]>> => request('GET', '/settings'),
   setting: (key: string): Promise<ApiResult<SettingDetail>> =>
     request('GET', `/settings/${encodeURIComponent(key)}`),
+  /** `settings.set` (FS-40-SETTINGSEED, PERM-112): one new version of a registered setting. */
+  setSetting: (key: string, body: unknown): Promise<ApiResult<SettingRow>> =>
+    request('PUT', `/settings/${encodeURIComponent(key)}`, { body }),
   lookupCategories: (): Promise<ApiResult<LookupCategory[]>> => request('GET', '/lookups'),
   lookupGroup: (category: string): Promise<ApiResult<LookupRow[]>> =>
     request('GET', `/lookups/${encodeURIComponent(category)}`),
