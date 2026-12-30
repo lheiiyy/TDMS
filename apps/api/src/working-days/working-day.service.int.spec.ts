@@ -27,6 +27,12 @@ describe('WorkingDayService (integration, real PostgreSQL; FS-11 PR 3)', () => {
 
   beforeAll(async () => {
     db = await setUpTestDatabase();
+    // FS-40-SETTINGSEED: migration 0027 loads the documented defaults; this spec starts from an empty settings table (guard lifted for this delete only).
+    await db.prisma.$transaction([
+      db.prisma.$executeRawUnsafe(`alter table settings disable trigger settings_no_update_delete`),
+      db.prisma.$executeRawUnsafe(`delete from settings`),
+      db.prisma.$executeRawUnsafe(`alter table settings enable trigger settings_no_update_delete`),
+    ]);
     const uow = new UnitOfWork(db.prisma);
     const ids = new IdService(new IdCounterRepository());
     // The real registry of this build: CFG-108 only.

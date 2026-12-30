@@ -26,6 +26,13 @@ FS-03 shipped the tool; the tables arrive from FS-08 on, each slice with Leo's s
 - Schema OK: Leo, issue #206 (plan S1 option A of `docs/plan-fs-32.md`). Only the CHECK `import_batches_kind_values` is replaced: it adds `brand`, `region`, `store`, `position` and `station` to `trainee`, `hr_employee`, `history` and `other`. No new table or column; the five master tables get no `legacy_ref` column (S2 A).
 - `down` restores the four FS-31 kinds. It fails, and changes nothing, while a batch of a master kind exists, because import batches are never deleted (ENT-047). Local development and tests only.
 
+## Notes on `0027_settings_default_seed` (FS-40-SETTINGSEED)
+
+- Schema OK: Leo, issue #251 (`docs/plan-fs-40-settingseed.md`). Data only: no new table, column or index. It loads the documented default of every registered setting key (CFG-108, CFG-001 to CFG-003, CFG-062.photos_per_finding, CFG-062.max_file_size_mb, CFG-105, CFG-093) that has no row at all, dated 2026-12-12.
+- The `up` file is generated from `SETTING_DEFINITIONS` by `tools/gen-settings-seed.mjs`: do not edit it by hand. `node tools/gen-settings-seed.mjs --check` fails if the file differs from the registry.
+- Idempotent: a key with any row (bootstrap or an Admin value of any date) is skipped, so an existing or later value is never overwritten. Ids come from the `SET` counter in `id_counters`. When at least one row is inserted, one `audit_log` row `SETTINGS.SEEDED` is written in the same transaction.
+- `down` removes only the seed rows (by their reason text) that no later row supersedes. `settings` is insert-only, so the `down` turns the trigger `settings_no_update_delete` off for its delete and on again in the same transaction. The counter rows and the audit row stay. Local development and tests only.
+
 ## Notes on `0026_permission_matrix_seed` (FS-40-PERMSEED)
 
 - Schema OK: Leo, issue #249 (`docs/plan-fs-40-permseed.md`). Data only: no new table, column or index. It loads the permission matrix (PERMISSIONS Appendix A, D094) into `role_permissions`: one row per PERM id for each of the roles O, S, M, Sr and A, effective from 2026-12-12T00:00:00Z. Store Head and Area Manager get no rows (denied).

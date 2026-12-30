@@ -172,7 +172,7 @@ describe('Audit', () => {
 });
 
 describe('Settings, Lookups, Holidays, Matrix', () => {
-  it('Settings is view only: no edit control, history on request', () => {
+  it('Settings without an edit handler has no edit control, history on request', () => {
     const view = html(
       <SettingsView
         state={ready([

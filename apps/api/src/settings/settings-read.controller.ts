@@ -9,7 +9,7 @@ import { SettingsReadService } from './settings-read.service.js';
 /** PERMISSIONS Appendix A PERM-112 "Settings, lookups, rules" (Admin only here); FS-27a plan L1, option A. */
 const SETTINGS = 'PERM-112';
 
-/** `settings.list` and `settings.get` (FS-27a). Read only; there is no settings write route yet (API-CONTRACT). */
+/** `settings.list` and `settings.get` (FS-27a). Read only; `settings.set` is the separate SettingsWriteController (FS-40-SETTINGSEED). */
 @Controller('api/v1/settings')
 export class SettingsReadController {
   constructor(

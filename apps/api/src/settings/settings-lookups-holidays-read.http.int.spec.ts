@@ -50,6 +50,12 @@ describe('settings, lookups and holidays reads (integration, real PostgreSQL)', 
     process.env.APP_ENV = 'test';
     process.env.WEB_ORIGIN = WEB;
     db = await setUpTestDatabase();
+    // FS-40-SETTINGSEED: migration 0027 loads the documented defaults; this spec starts from an empty settings table (guard lifted for this delete only).
+    await db.prisma.$transaction([
+      db.prisma.$executeRawUnsafe(`alter table settings disable trigger settings_no_update_delete`),
+      db.prisma.$executeRawUnsafe(`delete from settings`),
+      db.prisma.$executeRawUnsafe(`alter table settings enable trigger settings_no_update_delete`),
+    ]);
     for (const [n, key, val] of [
       [1, 'CFG-001', '30'],
       [2, 'CFG-002', '3'],

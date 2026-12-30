@@ -85,6 +85,7 @@ test('the real db/migrations: up from empty, a second up is a no-op, down return
       '0024_employees',
       '0025_import_tdd_team',
       '0026_permission_matrix_seed',
+      '0027_settings_default_seed',
     ]);
     assert.deepEqual(await userTables(url), [
       '_meta',
@@ -156,6 +157,7 @@ test('the real db/migrations: up from empty, a second up is a no-op, down return
         '0024',
         '0025',
         '0026',
+        '0027',
       ],
     );
 
@@ -183,7 +185,7 @@ test('0025 down is refused while a tdd_team batch exists, and changes nothing', 
       "insert into import_batches (id, kind, uploaded_by) values ('IMP-000001', 'tdd_team', 'USR-0001')",
     );
     await assert.rejects(
-      runMigrations({ url, dir: REAL_DIR, command: 'down', steps: 2 }),
+      runMigrations({ url, dir: REAL_DIR, command: 'down', steps: 3 }),
       /import_batches_kind_values/,
     );
     const batches = await query(url, 'select id, kind from import_batches');
@@ -203,20 +205,21 @@ test('0022 down is refused while a master kind batch exists, and changes nothing
       "insert into import_batches (id, kind, uploaded_by) values ('IMP-000001', 'brand', 'USR-0001')",
     );
     await assert.rejects(
-      runMigrations({ url, dir: REAL_DIR, command: 'down', steps: 5 }),
+      runMigrations({ url, dir: REAL_DIR, command: 'down', steps: 6 }),
       /import_batches_kind_values/,
     );
     const batches = await query(url, 'select id, kind from import_batches');
     assert.deepEqual(batches.rows, [{ id: 'IMP-000001', kind: 'brand' }]);
     const latest = await runMigrations({ url, dir: REAL_DIR, command: 'up' });
-    // FS-34, FS-35, FS-37: 0023 to 0026 sit above 0022, so the five-step down first rolled them back (each has its own transaction); up re-applies them.
+    // FS-34, FS-35, FS-37: 0023 to 0027 sit above 0022, so the six-step down first rolled them back (each has its own transaction); up re-applies them.
     assert.deepEqual(latest.ran, [
       '0023_persons',
       '0024_employees',
       '0025_import_tdd_team',
       '0026_permission_matrix_seed',
+      '0027_settings_default_seed',
     ]);
-    assert.equal(latest.applied.at(-1).version, '0026');
+    assert.equal(latest.applied.at(-1).version, '0027');
     await query(
       url,
       "insert into import_batches (id, kind, uploaded_by) values ('IMP-000002', 'station', 'USR-0001')",

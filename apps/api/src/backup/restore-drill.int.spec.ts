@@ -10,6 +10,16 @@ let source: TestDatabase;
 let target: TestDatabase;
 beforeAll(async () => {
   source = await setUpTestDatabase();
+  // FS-40-SETTINGSEED: migration 0027 loads the documented defaults; this spec starts from an empty settings table (guard lifted for this delete only).
+  await source.prisma.$transaction([
+    source.prisma.$executeRawUnsafe(
+      `alter table settings disable trigger settings_no_update_delete`,
+    ),
+    source.prisma.$executeRawUnsafe(`delete from settings`),
+    source.prisma.$executeRawUnsafe(
+      `alter table settings enable trigger settings_no_update_delete`,
+    ),
+  ]);
   target = await setUpTestDatabase(); // the throwaway database: created and migrated, then restored into
   await seedRows(source);
 });
