@@ -104,6 +104,10 @@ Cloudflare Pages was tried first and failed on every attempt with "Failed: an in
 
 Migration 0026 loads the permission matrix of PERMISSIONS Appendix A when the API starts (the container runs the migrations before it starts). Nothing needs a computer. After the deploy, sign in as the staging Admin on your tablet or phone and open Users or Backups: the Admin screens now show. Later changes are made in the Permission matrix screen and are never overwritten by the migration.
 
+## Default settings on staging (FS-40-SETTINGSEED)
+
+Migration 0027 loads the documented default of every setting that has no value yet when the API starts: working weekdays (CFG-108), files per finding (CFG-062.photos_per_finding, 5), the file size in MB (CFG-062.max_file_size_mb, 10), the longest delegation (CFG-105, 30 days) and the backups kept (CFG-093, 14). A value that is already set (for example the sign-in settings from the first Admin script) is not changed. Nothing needs a computer. After the deploy, on your tablet or phone: open Admin, Settings, and check that no row says "Not set"; then open Backups and tap Take backup, which should now succeed. To change a value later, tap Edit on its row, enter the new value and the effective date (today or later) and tap Save value; the earlier value stays in the history.
+
 ## First Admin on staging (run by Leo only)
 
 FS-14 adds a script that creates the first Admin account. Only Leo runs it. Claude and CI never run it. Staging holds a synthetic Admin only: no real employee data before FS-33.

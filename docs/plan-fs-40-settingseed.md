@@ -82,4 +82,9 @@ Questions for Leo (recommended answer first):
 
 Owner checklist: reply `APPROVED` to build (Risk: high, so you merge it yourself). After the staging deploy, open Settings and Backups on your tablet; no computer is needed.
 
-AWAITING APPROVAL
+## Status
+
+APPROVED by Leo on 2026-12-30 (issue #251, option c, one PR, same seed file for the first production database). Scope widened by Leo's CONTINUE on issue #251 to nine existing test files (test-only: `tools/migrate.int.test.mjs`, `apps/api/src/backup/backup.int.spec.ts`, `restore-drill.int.spec.ts`, `database/settings-lookups-holidays.int.spec.ts`, `delegations/delegations.int.spec.ts`, `files/files.http.int.spec.ts`, `scripts/bootstrap-admin.int.spec.ts`, `working-days/working-day.service.int.spec.ts`, `authz/perm-registry.spec.ts`); the read route spec `settings/settings-lookups-holidays-read.http.int.spec.ts` needed the same change and lies inside `apps/api/src/settings/`. Also added: `apps/web/e2e/settings-edit.e2e.ts` (inside `apps/web`, under the Settings screen work, for the screenshots).
+
+- T1 done: migration 0027 and generator. T2 done: `PUT /api/v1/settings/:key`. T3 done: Edit and Set value form, screenshots in `docs/screenshots/fs-40-settingseed-{375,768,1280}.png`. T4 done: seed migration spec, write route spec, form tests. T5 done: status documents.
+- Tests run in the cloud session (local Postgres 16): `npm run test:db` (tools and API), API unit tests, web `vitest`, the new Playwright spec in Chromium. Results are in the PR result. Not run here: the staging database and Leo's Take backup (UNVERIFIED).

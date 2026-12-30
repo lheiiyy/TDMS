@@ -6,6 +6,8 @@ Companion docs: DATA-MODEL (ENT-001, 003, 004, 015–019, 026, 100, 101), PERMIS
 
 Setting IDs `CFG-nnn` are stable and keep their v0.1 numbers (other documents cite them). New IDs added by this audit: CFG-010.1–.5 (split of CFG-010), CFG-038, CFG-105, CFG-106, CFG-107. Added on 2026-10-19 (slice 1-001, Leo): CFG-108.
 
+Implementation note (FS-40-SETTINGSEED, 2026-12-30): the documented defaults of the registered keys (CFG-001 to CFG-003, CFG-062 photos and file size, CFG-093, CFG-105, CFG-108) are loaded as data by migration `0027_settings_default_seed` on any database that has no row for the key, and an Admin changes a value on the Settings screen (`PUT /api/v1/settings/:key`). A missing row still fails closed (R7); no code falls back to a default.
+
 ---
 
 ## Part 1 — Classes, legend and governing rules
