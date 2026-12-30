@@ -200,6 +200,46 @@ describe('settings write route (integration, real PostgreSQL)', () => {
     expect((await head('CFG-093')).value).toBe('10');
   });
 
+  it.each(['reason', 'value'])(
+    'a NUL character in %s is refused with VALIDATION',
+    async (field) => {
+      const c = await as('admin');
+      const h = await head('CFG-093');
+      const before = await auditCount();
+      const r = await put(
+        'CFG-093',
+        {
+          value: '9',
+          effective_from: '2026-12-25',
+          supersedes_id: h.id,
+          [field]: '9\u0000',
+        },
+        c,
+      );
+      expect(r.status).toBe(400);
+      expect(r.body.error.code).toBe('VALIDATION');
+      expect(r.body.error.fields).toEqual([
+        expect.objectContaining({ path: field, code: 'FORMAT' }),
+      ]);
+      expect(await auditCount()).toBe(before);
+    },
+  );
+
+  it('a pending future version is history[0], and superseding it (not the value in force) is accepted', async () => {
+    const c = await as('admin');
+    const one = await call('GET', '/api/v1/settings/CFG-093', { cookie: c });
+    const { in_force, history } = one.body.data;
+    expect(history[0].id).not.toBe(in_force.id);
+    const next = { value: '11', effective_from: '2026-12-26' };
+    const stale = await put('CFG-093', { ...next, supersedes_id: in_force.id }, c);
+    expect(stale.status).toBe(409);
+    const ok = await put('CFG-093', { ...next, supersedes_id: history[0].id }, c);
+    expect(ok.status).toBe(200);
+    const again = await call('GET', '/api/v1/settings/CFG-093', { cookie: c });
+    expect(again.body.data.history[0].id).toBe(ok.body.data.id);
+    expect(again.body.data.in_force.id).toBe(in_force.id);
+  });
+
   it.each(['officer', 'supervisor', 'manager', 'senior', 'storehead'])(
     '%s is refused and nothing is written',
     async (role) => {

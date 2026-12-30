@@ -2,8 +2,8 @@
 import type { FormEvent } from 'react';
 import type { ApiError } from '../auth/client';
 import { TextField } from '../auth/fields';
-import type { SettingView } from './client';
-import { settingFailureText, type SettingFormValues } from './settingForms';
+import type { SettingDetail } from './client';
+import { pendingVersion, settingFailureText, type SettingFormValues } from './settingForms';
 import type { FormProblems } from './userForms';
 
 const BUTTON = 'min-h-touch w-fit rounded-lg border border-input-line px-4 text-sm font-semibold';
@@ -20,7 +20,7 @@ export function SettingForm({
   onCancel,
   onReload,
 }: {
-  setting: SettingView;
+  setting: SettingDetail;
   values: SettingFormValues;
   problems: FormProblems;
   failure?: ApiError;
@@ -31,6 +31,7 @@ export function SettingForm({
   onReload: () => void;
 }) {
   const unset = setting.in_force === null;
+  const pending = pendingVersion(setting);
   const title = unset ? `Set a value for ${setting.key}` : `Change ${setting.key}`;
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -63,7 +64,8 @@ export function SettingForm({
         Group {setting.group}, type {setting.value_type}.
         {unset
           ? ' This setting has no value yet.'
-          : ` Current value: ${setting.in_force?.value ?? ''}, from ${setting.in_force?.effective_from ?? ''}.`}{' '}
+          : ` Current value: ${setting.in_force?.value ?? ''}, from ${setting.in_force?.effective_from ?? ''}.`}
+        {pending !== null && ` Pending value: ${pending.value}, from ${pending.effective_from}.`}{' '}
         The new value starts on the effective date and the earlier values stay in the history.
       </p>
       {failure !== undefined && (

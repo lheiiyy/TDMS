@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useAuth } from '../auth/useAuth';
 import type { ApiError } from '../auth/client';
 import { adminApi, type SettingDetail, type SettingView } from './client';
@@ -7,8 +7,10 @@ import { DataTable, ScreenFrame } from './ScreenFrame';
 import { SettingForm } from './SettingForm';
 import {
   checkSettingForm,
-  defaultEffectiveFrom,
+  initialSettingValues,
   settingBody,
+  settingFailureText,
+  settingHead,
   settingServerProblems,
   type SettingFormValues,
 } from './settingForms';
@@ -136,33 +138,42 @@ export function SettingsScreen() {
   const { reportError, refreshAccess } = useAuth();
   // `opening` counts the presses, so pressing the button again loads again and shows the panel.
   const [open, setOpen] = useState<{ key: string; opening: number } | undefined>(undefined);
-  const [editKey, setEditKey] = useState<string | undefined>(undefined);
+  // The setting with its history: the list has only the value in force, but a new version must
+  // supersede the newest one, which may start in the future.
+  const [editing, setEditing] = useState<SettingDetail | undefined>(undefined);
+  const [loadingKey, setLoadingKey] = useState<string | undefined>(undefined);
+  const [loadFailure, setLoadFailure] = useState<ApiError | undefined>(undefined);
+  // Counts the presses of Edit, so only the answer to the last press opens the form.
+  const opening = useRef(0);
   const [values, setValues] = useState<SettingFormValues>(EMPTY);
   const [problems, setProblems] = useState<FormProblems>({});
   const [failure, setFailure] = useState<ApiError | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | undefined>(undefined);
 
-  const rows = state.status === 'ready' ? state.data : [];
-  const editing = editKey === undefined ? undefined : rows.find((r) => r.key === editKey);
-
   const close = () => {
-    setEditKey(undefined);
+    setEditing(undefined);
     setProblems({});
     setFailure(undefined);
   };
-  const startEdit = (key: string) => {
-    const row = rows.find((r) => r.key === key);
-    if (row === undefined) return;
+  const startEdit = async (key: string) => {
+    opening.current += 1;
+    const press = opening.current;
+    close();
     setNotice(undefined);
-    setProblems({});
-    setFailure(undefined);
-    setValues({
-      value: row.in_force?.value ?? '',
-      effective_from: defaultEffectiveFrom(localToday(), row.in_force?.effective_from ?? null),
-      reason: '',
-    });
-    setEditKey(key);
+    setLoadFailure(undefined);
+    setLoadingKey(key);
+    const result = await adminApi.setting(key);
+    if (press !== opening.current) return;
+    setLoadingKey(undefined);
+    if (!result.ok) {
+      reportError(result.error);
+      if (result.error.status === 403) void refreshAccess();
+      setLoadFailure(result.error);
+      return;
+    }
+    setValues(initialSettingValues(result.data, localToday()));
+    setEditing(result.data);
   };
   const submit = async () => {
     if (editing === undefined) return;
@@ -176,7 +187,7 @@ export function SettingsScreen() {
     setFailure(undefined);
     const result = await adminApi.setSetting(
       editing.key,
-      settingBody(values, editing.in_force?.id ?? null),
+      settingBody(values, settingHead(editing)?.id ?? null),
     );
     setBusy(false);
     if (result.ok) {
@@ -202,9 +213,21 @@ export function SettingsScreen() {
         onOpen={(key) => {
           setOpen((last) => ({ key, opening: (last?.opening ?? 0) + 1 }));
         }}
-        onEdit={startEdit}
+        onEdit={(key) => {
+          void startEdit(key);
+        }}
         onRetry={reload}
       />
+      {loadingKey !== undefined && (
+        <p role="status" className="text-sm text-ink-secondary">
+          Loading {loadingKey}.
+        </p>
+      )}
+      {loadFailure !== undefined && (
+        <p role="alert" className="text-sm font-semibold text-danger">
+          {settingFailureText(loadFailure)}
+        </p>
+      )}
       {editing !== undefined && (
         <SettingForm
           setting={editing}

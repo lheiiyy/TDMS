@@ -211,7 +211,7 @@ test('0022 down is refused while a master kind batch exists, and changes nothing
     const batches = await query(url, 'select id, kind from import_batches');
     assert.deepEqual(batches.rows, [{ id: 'IMP-000001', kind: 'brand' }]);
     const latest = await runMigrations({ url, dir: REAL_DIR, command: 'up' });
-    // FS-34, FS-35, FS-37: 0023 to 0027 sit above 0022, so the five-step down first rolled them back (each has its own transaction); up re-applies them.
+    // FS-34, FS-35, FS-37: 0023 to 0027 sit above 0022, so the six-step down first rolled them back (each has its own transaction); up re-applies them.
     assert.deepEqual(latest.ran, [
       '0023_persons',
       '0024_employees',

@@ -35,9 +35,13 @@ const ROWS = [
   { key: 'CFG-105', value_type: 'integer', group: 'delegations', in_force: null },
 ];
 
+type Version = NonNullable<(typeof ROWS)[number]['in_force']>;
+
 async function mockSettings(
   context: BrowserContext,
   put: (body: string) => { status: number; code?: string },
+  /** Versions saved with a future date, newest first: in the history of the key, not in the list. */
+  pending: () => Version[] = () => [],
 ) {
   const bodies: string[] = [];
   await context.route(`${SHELL_API_ORIGIN}/api/v1/settings**`, async (route) => {
@@ -70,11 +74,20 @@ async function mockSettings(
         ),
       });
     }
+    const key = new URL(request.url()).pathname.split('/settings/')[1];
+    const row = ROWS.find((r) => r.key === key);
+    const detail = row && {
+      ...row,
+      history: [
+        ...pending().filter((v) => v.setting_key === key),
+        ...(row.in_force === null ? [] : [row.in_force]),
+      ],
+    };
     return route.fulfill({
       status: 200,
       contentType: 'application/json',
       headers: HEADERS(origin),
-      body: JSON.stringify({ ok: true, data: ROWS, meta: { page: {} } }),
+      body: JSON.stringify({ ok: true, data: detail ?? ROWS, meta: { page: {} } }),
     });
   });
   return bodies;
@@ -126,6 +139,56 @@ for (const { width, height } of WIDTHS) {
       await expect(page.getByText('Saved CFG-093.')).toBeVisible();
       expect((JSON.parse(bodies[1]!) as Record<string, unknown>).supersedes_id).toBe('SET-000007');
     });
+
+    for (const { key, open, form: title } of [
+      { key: 'CFG-093', open: 'Change value of CFG-093', form: 'Change CFG-093' },
+      { key: 'CFG-105', open: 'Set value of CFG-105', form: 'Set a value for CFG-105' },
+    ])
+      test(`${key} with a pending future version can be edited again and again`, async ({
+        page,
+        context,
+      }) => {
+        const saved: Version[] = [];
+        const headId = () => saved[0]?.id ?? ROWS.find((r) => r.key === key)?.in_force?.id ?? null;
+        // Like the API: a body that does not supersede the newest version is a CONFLICT.
+        const bodies = await mockSettings(
+          context,
+          (text) => {
+            const body = JSON.parse(text) as Record<string, string | null>;
+            if (body.supersedes_id !== headId()) return { status: 409, code: 'CONFLICT' };
+            saved.unshift({
+              ...ROWS[0]!.in_force!,
+              id: `SET-00010${String(saved.length)}`,
+              setting_key: key,
+              value: body.value!,
+              effective_from: body.effective_from!,
+            });
+            return { status: 200 };
+          },
+          () => saved,
+        );
+        await page.goto('/#/settings');
+        const form = page.getByRole('form', { name: title });
+        const dates = ['2099-01-05', '2099-01-06', '2099-01-07'];
+        for (const [i, date] of dates.entries()) {
+          await page.getByRole('button', { name: open }).click();
+          if (i === 0) await form.getByLabel('Effective from').fill(date);
+          else {
+            await expect(form).toContainText(
+              `Pending value: ${String(19 + i)}, from ${dates[i - 1]!}.`,
+            );
+            await expect(form.getByLabel('Value')).toHaveValue(String(19 + i));
+            await expect(form.getByLabel('Effective from')).toHaveValue(date);
+          }
+          await form.getByLabel('Value').fill(String(20 + i));
+          await form.getByRole('button', { name: 'Save value' }).click();
+          await expect(form).toBeHidden();
+          await expect(page.getByText(`Saved ${key}.`)).toBeVisible();
+        }
+        expect(bodies).toHaveLength(3);
+        expect(saved.map((v) => v.value)).toEqual(['22', '21', '20']);
+        await noHorizontalScroll(page);
+      });
 
     test('a CONFLICT is shown in plain English with a Reload button, not the server text', async ({
       page,

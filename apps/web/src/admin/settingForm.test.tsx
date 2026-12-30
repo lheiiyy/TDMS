@@ -2,37 +2,49 @@
 import { describe, expect, it, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import type { ApiError } from '../auth/client';
-import { adminApi, type SettingView } from './client';
+import { adminApi, type SettingDetail, type SettingRow } from './client';
 import { SettingForm } from './SettingForm';
 import { SettingsView } from './SettingsScreen';
 import {
   checkSettingForm,
   defaultEffectiveFrom,
+  initialSettingValues,
+  pendingVersion,
   settingBody,
   settingFailureText,
+  settingHead,
   settingServerProblems,
 } from './settingForms';
 
 const noop = () => undefined;
-const SET: SettingView = {
+const IN_FORCE: SettingRow = {
+  id: 'SET-000007',
+  setting_key: 'CFG-093',
+  value: '14',
+  value_type: 'integer',
+  group: 'backup',
+  effective_from: '2026-12-12',
+  reason: null,
+};
+const PENDING: SettingRow = {
+  ...IN_FORCE,
+  id: 'SET-000008',
+  value: '10',
+  effective_from: '2027-01-05',
+};
+const SET: SettingDetail = {
   key: 'CFG-093',
   value_type: 'integer',
   group: 'backup',
-  in_force: {
-    id: 'SET-000007',
-    setting_key: 'CFG-093',
-    value: '14',
-    value_type: 'integer',
-    group: 'backup',
-    effective_from: '2026-12-12',
-    reason: null,
-  },
+  in_force: IN_FORCE,
+  history: [IN_FORCE],
 };
-const UNSET: SettingView = {
+const UNSET: SettingDetail = {
   key: 'CFG-105',
   value_type: 'integer',
   group: 'delegations',
   in_force: null,
+  history: [],
 };
 const VALUES = { value: '10', effective_from: '2026-12-31', reason: '' };
 
@@ -86,6 +98,42 @@ describe('Settings edit path', () => {
     expect(out).toContain('Set a value for CFG-105');
     expect(out).toContain('has no value yet');
     expect(out).toContain('Saving');
+  });
+
+  it('a pending future version is the head: its id, value and next day are used, and it is shown', () => {
+    const changed: SettingDetail = { ...SET, history: [PENDING, IN_FORCE] };
+    const first: SettingDetail = { ...SET, in_force: null, history: [PENDING] };
+    for (const detail of [changed, first]) {
+      expect(settingHead(detail)?.id).toBe('SET-000008');
+      expect(pendingVersion(detail)).toBe(PENDING);
+      expect(initialSettingValues(detail, '2026-12-30')).toEqual({
+        value: '10',
+        effective_from: '2027-01-06',
+        reason: '',
+      });
+      const out = renderToString(
+        <SettingForm
+          setting={detail}
+          values={VALUES}
+          problems={{}}
+          busy={false}
+          onChange={noop}
+          onSubmit={noop}
+          onCancel={noop}
+          onReload={noop}
+        />,
+      );
+      expect(out).toContain('Pending value: 10, from 2027-01-05.');
+    }
+    expect(pendingVersion(SET)).toBeNull();
+    expect(settingHead(SET)?.id).toBe('SET-000007');
+    expect(settingHead(UNSET)).toBeNull();
+    expect(pendingVersion(UNSET)).toBeNull();
+    expect(initialSettingValues(UNSET, '2026-12-30')).toEqual({
+      value: '',
+      effective_from: '2026-12-30',
+      reason: '',
+    });
   });
 
   it('the effective date defaults to today, or the day after a current value that starts today or later', () => {

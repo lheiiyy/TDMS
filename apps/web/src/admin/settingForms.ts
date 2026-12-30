@@ -1,5 +1,6 @@
 // FS-40-SETTINGSEED: the edit and set-value form of the Settings screen. Pure helpers; no I/O.
 import type { ApiError } from '../auth/client';
+import type { SettingDetail, SettingRow } from './client';
 import { REASON_MAX, type FormProblems } from './userForms';
 
 export interface SettingFormValues {
@@ -17,7 +18,28 @@ function nextDay(date: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Today, or the day after the current version when that version starts today or later (a new version must be later). */
+/** The newest version, which may start in the future: the one a new version must supersede. History is newest first. */
+export function settingHead(detail: SettingDetail): SettingRow | null {
+  return detail.history[0] ?? null;
+}
+
+/** The newest version when it is saved but not in force yet, or null. */
+export function pendingVersion(detail: SettingDetail): SettingRow | null {
+  const head = settingHead(detail);
+  return head === null || head.id === detail.in_force?.id ? null : head;
+}
+
+/** The entries the form opens with: the newest value and the first date the server accepts after it. */
+export function initialSettingValues(detail: SettingDetail, today: string): SettingFormValues {
+  const head = settingHead(detail);
+  return {
+    value: head?.value ?? '',
+    effective_from: defaultEffectiveFrom(today, head?.effective_from ?? null),
+    reason: '',
+  };
+}
+
+/** Today, or the day after the newest version when that version starts today or later (a new version must be later). */
 export function defaultEffectiveFrom(today: string, headDate: string | null): string {
   return headDate !== null && headDate >= today ? nextDay(headDate) : today;
 }
@@ -55,7 +77,7 @@ export function settingServerProblems(error: ApiError): FormProblems {
     if (!(FIELDS as readonly string[]).includes(f.path)) continue;
     out[f.path] =
       f.path === 'effective_from'
-        ? 'The date must be today or later, and later than the date of the current value.'
+        ? 'The date must be today or later, and later than the date of the latest saved value.'
         : f.path === 'value'
           ? 'This value is not valid for this setting.'
           : 'Check this entry.';
