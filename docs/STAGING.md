@@ -110,6 +110,8 @@ Migration 0027 loads the documented default of every setting that has no value y
 
 ## First Admin on staging (run by Leo only)
 
+Note (2026-12-30): the permission matrix and the default settings are now loaded by migrations 0026 and 0027 (FS-40-PERMSEED, FS-40-SETTINGSEED), so a staging Admin gets the Admin screens and Settings shows the documented defaults without manual steps. Leo's staging trial of 2026-12-30 confirmed it: Admin sees the Admin screens and Settings shows all defaults.
+
 FS-14 adds a script that creates the first Admin account. Only Leo runs it. Claude and CI never run it. Staging holds a synthetic Admin only: no real employee data before FS-33.
 
 What it does: creates one user with the role Admin and "must change password" on, writes one audit row (`AUTH.BOOTSTRAP`) and adds the sign-in settings CFG-001 (30), CFG-002 (5) and CFG-003 (15) if they are not set. It prints only the new user ID. It refuses when the database already holds any user, when `CI` is set and when `APP_ENV` is `production`.
@@ -191,7 +193,7 @@ Do this after the FS-16 PR is merged and the staging web has redeployed.
 
 ## File store on Cloudflare R2: Leo's steps (FS-40-FILESTORE)
 
-Status: **not done**. The adapter is built and tested only against a local test server. It has never called a real bucket, and staging has no file store until these steps are done. Do them when you choose, after the PR is merged and staging has redeployed. Only Leo does them. Synthetic data only. Never paste an endpoint, bucket name or key in an issue, a chat or git. The names of the Cloudflare screens may differ.
+Status: **staging trial passed on 2026-12-30, steps 1 to 7 done** (Leo's statement in chat: the bucket and a bucket-scoped token were created, the five `FILE_STORE_*` variables were set on the Render staging API, `/health` returned ok, Admin Take backup succeeded and two backup objects appear in the bucket under `backups/`). Verified on STAGING only, with synthetic data only: the R2 adapter and a real backup write on a real R2 bucket. Still UNVERIFIED: read-back and restore from R2 (the restore drill on real R2), file uploads to R2 from the app, the production bucket, production credentials, a scheduled nightly job, and B1 (`PRODUCTION_REFUSED` and `R2_ENVS` stay refused; D102). The steps below stay as the record and for a repeat. Only Leo does them. Synthetic data only. Never paste an endpoint, bucket name or key in an issue, a chat or git. The names of the Cloudflare screens may differ.
 
 1. Cloudflare: open R2 Object Storage. Check first whether Cloudflare asks for a payment method; if it does, that is your decision, so stop there if you do not want it.
 2. Create a bucket for staging only. The name has 3 to 63 lower-case letters, digits and hyphens.
