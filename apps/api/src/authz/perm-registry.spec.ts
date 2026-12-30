@@ -258,6 +258,7 @@ describe('PERM registry (FS-18 request item 3)', () => {
         'POST /api/v1/admin/users perm PERM-110', // FS-21 create
         'GET /api/v1/settings perm PERM-112',
         'GET /api/v1/settings/:key perm PERM-112',
+        'PUT /api/v1/settings/:key perm PERM-112', // FS-40-SETTINGSEED: settings.set
         'GET /api/v1/lookups perm PERM-061',
         'GET /api/v1/lookups/:group perm PERM-061',
         'GET /api/v1/holidays perm PERM-061',
