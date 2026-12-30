@@ -80,4 +80,8 @@ Files in scope: docs/plan-fs-40-backupui.md, apps/web/src/admin/, apps/web/src/s
 
 Owner checklist: reply `APPROVED` to build. The R2 steps stay yours, after the merge (`docs/STAGING.md`). Synthetic data only.
 
-AWAITING APPROVAL
+APPROVED by lheiiyy on 2026-12-30
+
+## Status
+
+Built T1 to T4; scope widened by Leo (CONTINUE) to icons.tsx, BottomBar.test.tsx, Rail.test.tsx. lint, typecheck and npm test pass. 360 px and the real R2 run are UNVERIFIED.
