@@ -15,6 +15,12 @@ let db: TestDatabase;
 let dir: string;
 beforeAll(async () => {
   db = await setUpTestDatabase();
+  // FS-40-SETTINGSEED: migration 0027 loads the documented defaults; this spec starts from an empty settings table (guard lifted for this delete only).
+  await db.prisma.$transaction([
+    db.prisma.$executeRawUnsafe(`alter table settings disable trigger settings_no_update_delete`),
+    db.prisma.$executeRawUnsafe(`delete from settings`),
+    db.prisma.$executeRawUnsafe(`alter table settings enable trigger settings_no_update_delete`),
+  ]);
   dir = await mkdtemp(join(tmpdir(), 'tdms-backup-'));
   await seedRows(db);
 });
@@ -196,6 +202,16 @@ describe.each<[string, () => FileStore]>([
 describe('BackupService refusals', () => {
   it('CFG-093 not set: CONFIG_MISSING and nothing is written', async () => {
     const empty = await setUpTestDatabase();
+    // FS-40-SETTINGSEED: migration 0027 loads the documented defaults; this spec starts from an empty settings table (guard lifted for this delete only).
+    await empty.prisma.$transaction([
+      empty.prisma.$executeRawUnsafe(
+        `alter table settings disable trigger settings_no_update_delete`,
+      ),
+      empty.prisma.$executeRawUnsafe(`delete from settings`),
+      empty.prisma.$executeRawUnsafe(
+        `alter table settings enable trigger settings_no_update_delete`,
+      ),
+    ]);
     try {
       const store = new FakeFileStore();
       const kit = backupKit(empty, store);

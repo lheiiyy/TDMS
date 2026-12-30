@@ -112,6 +112,12 @@ describe('file service over HTTP (FS-25; PERM-130, PERM-114)', () => {
     process.env.WEB_ORIGIN = 'https://web.example.test';
     process.env.FILE_STORE_PROVIDER = 'fake';
     db = await setUpTestDatabase();
+    // FS-40-SETTINGSEED: migration 0027 loads the documented defaults; this spec starts from an empty settings table (guard lifted for this delete only).
+    await db.prisma.$transaction([
+      db.prisma.$executeRawUnsafe(`alter table settings disable trigger settings_no_update_delete`),
+      db.prisma.$executeRawUnsafe(`delete from settings`),
+      db.prisma.$executeRawUnsafe(`alter table settings enable trigger settings_no_update_delete`),
+    ]);
     let n = 0;
     for (const [key, value, type, group] of [
       ['CFG-001', '30', 'integer', 'security'],
