@@ -12,6 +12,7 @@ export const PERM = {
   users: 'PERM-110',
   settings: 'PERM-112',
   audit: 'PERM-113',
+  backups: 'PERM-114',
   matrix: 'PERM-118',
   masterData: 'PERM-061',
   imports: 'PERM-044',

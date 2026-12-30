@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { entityFor } from '../masterdata/entities';
 import { MasterDataScreen } from '../masterdata/MasterDataScreen';
 import { AuditScreen } from './AuditScreen';
+import { BackupsScreen } from './BackupsScreen';
 import { HolidaysScreen } from './HolidaysScreen';
 import { LookupsScreen } from './LookupsScreen';
 import { MatrixScreen } from './MatrixScreen';
@@ -21,6 +22,8 @@ export function adminScreen(id: string): ReactElement | undefined {
       return <LookupsScreen />;
     case 'holidays':
       return <HolidaysScreen />;
+    case 'backups':
+      return <BackupsScreen />;
     case 'permission-matrix':
       return <MatrixScreen />;
     default: {

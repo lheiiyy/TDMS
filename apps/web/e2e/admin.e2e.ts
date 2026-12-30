@@ -82,6 +82,24 @@ async function mockAll(context: BrowserContext) {
   await mock(context, '/holidays', [
     { id: 'h1', date: '2026-12-25', name: 'Christmas Day', scope: null, is_active: true },
   ]);
+  await mock(context, '/admin/backups', {
+    backups: [
+      {
+        backup_id: 'BKP-SYNTH-1',
+        valid: true,
+        summary: {
+          backup_id: 'BKP-SYNTH-1',
+          created_at: '2026-12-29T01:00:00.000000Z',
+          trigger: 'on_demand',
+          schema_version: 1,
+          tables: 5,
+          rows: 42,
+          data_bytes: 2048,
+          data_sha256: 'x',
+        },
+      },
+    ],
+  });
   await mock(context, '/admin/permission-matrix', {
     cells: [
       {
@@ -108,6 +126,7 @@ const SCREENS: { path: string; title: string; text: string }[] = [
   { path: '#/settings', title: 'Settings', text: 'x.y' },
   { path: '#/lookups', title: 'Lookups', text: 'store_type' },
   { path: '#/holidays', title: 'Holidays', text: 'Christmas Day' },
+  { path: '#/backups', title: 'Backups', text: 'BKP-SYNTH-1' },
   { path: '#/permission-matrix', title: 'Permission matrix', text: 'PERM-110' },
 ];
 
