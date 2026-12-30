@@ -92,4 +92,7 @@ Questions for Leo (one recommended answer each):
 
 Owner checklist: reply `APPROVED` to build (this is Risk: high, so you merge it yourself). After the staging deploy, sign in as Admin and open Users or Backups; no computer is needed.
 
-AWAITING APPROVAL
+## Status
+
+APPROVED by Leo on 2026-12-30 (answers 1 yes, 2 yes; scope widened to test files in `apps/api/src/database/` and `tools/migrate.int.test.mjs` by Leo's CONTINUE). Built: T1 migration 0026 and generator, T2 and T3 tests, T4 docs. `npm run test:db`: see PR result. Staging `auth/me` check: UNVERIFIED (Leo, after deploy).
+
