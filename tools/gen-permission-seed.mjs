@@ -8,7 +8,13 @@ import { fileURLToPath } from 'node:url';
 import { permissionMatrix as matrix } from '../packages/shared/dist/index.js';
 
 export const SEED_INSTANT = '2026-12-12T00:00:00Z'; // equals MATRIX_SEED_EFFECTIVE_FROM in permission-matrix.seed.ts
-const TARGET = join(dirname(fileURLToPath(import.meta.url)), '..', 'db', 'migrations', '0026_permission_matrix_seed.up.sql');
+const TARGET = join(
+  dirname(fileURLToPath(import.meta.url)),
+  '..',
+  'db',
+  'migrations',
+  '0026_permission_matrix_seed.up.sql',
+);
 
 export function render() {
   const rows = [];
@@ -71,7 +77,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const text = render();
   if (process.argv.includes('--check')) {
     if (readFileSync(TARGET, 'utf8') !== text) {
-      console.error('0026_permission_matrix_seed.up.sql differs from the matrix data; run node tools/gen-permission-seed.mjs');
+      console.error(
+        '0026_permission_matrix_seed.up.sql differs from the matrix data; run node tools/gen-permission-seed.mjs',
+      );
       process.exit(1);
     }
   } else {

@@ -17,8 +17,16 @@ describe('migration 0026 permission matrix seed (integration, real PostgreSQL)',
   let db: TestDatabase;
   const rows = () =>
     db.prisma.$queryRawUnsafe<
-      { id: string; role_code: string; permission_code: string; scope_kind: string; decision: string }[]
-    >(`select id, role_code, permission_code, scope_kind, decision from role_permissions order by id`);
+      {
+        id: string;
+        role_code: string;
+        permission_code: string;
+        scope_kind: string;
+        decision: string;
+      }[]
+    >(
+      `select id, role_code, permission_code, scope_kind, decision from role_permissions order by id`,
+    );
   const num = async (sql: string) =>
     Number((await db.prisma.$queryRawUnsafe<{ n: bigint }[]>(sql))[0]!.n);
   const sql = readFileSync(MIGRATION, 'utf8');
@@ -50,9 +58,13 @@ describe('migration 0026 permission matrix seed (integration, real PostgreSQL)',
   });
 
   it('writes one audit row and moves the RPM counter past the seeded ids', async () => {
-    expect(await num(`select count(*) n from audit_log where action = 'PERMISSION_MATRIX.SEEDED'`)).toBe(1);
+    expect(
+      await num(`select count(*) n from audit_log where action = 'PERMISSION_MATRIX.SEEDED'`),
+    ).toBe(1);
     const total = matrix.PERM_IDS.length * matrix.MATRIX_ROLES.length;
-    expect(await num(`select last_value n from id_counters where prefix = 'RPM' and year = 0`)).toBe(total);
+    expect(
+      await num(`select last_value n from id_counters where prefix = 'RPM' and year = 0`),
+    ).toBe(total);
     expect((await rows()).at(-1)!.id).toBe(`RPM-${String(total).padStart(6, '0')}`);
   });
 
@@ -60,12 +72,18 @@ describe('migration 0026 permission matrix seed (integration, real PostgreSQL)',
     const before = await rows();
     await db.prisma.$executeRawUnsafe(sql);
     expect(await rows()).toEqual(before);
-    expect(await num(`select count(*) n from audit_log where action = 'PERMISSION_MATRIX.SEEDED'`)).toBe(1);
-    expect(await num(`select last_value n from id_counters where prefix = 'RPM' and year = 0`)).toBe(before.length);
+    expect(
+      await num(`select count(*) n from audit_log where action = 'PERMISSION_MATRIX.SEEDED'`),
+    ).toBe(1);
+    expect(
+      await num(`select last_value n from id_counters where prefix = 'RPM' and year = 0`),
+    ).toBe(before.length);
   });
 
   it('a later Admin edit stays in force after a re-run', async () => {
-    const seeded = (await rows()).find((r) => r.role_code === 'officer' && r.permission_code === 'PERM-110')!;
+    const seeded = (await rows()).find(
+      (r) => r.role_code === 'officer' && r.permission_code === 'PERM-110',
+    )!;
     const flipped = seeded.decision === 'allow' ? 'deny' : 'allow';
     await db.prisma.$executeRawUnsafe(
       `insert into role_permissions (id, role_code, permission_code, scope_kind, decision, effective_from, supersedes_id)

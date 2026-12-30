@@ -144,15 +144,15 @@ describe('roles, users and sessions (integration, real PostgreSQL; FS-14)', () =
 
   it('audit_log.user_id now points at a real user, and audit_log is still append-only', async () => {
     await exec(
-      `insert into audit_log (id, action, user_id) values ('AUD-000001', 'AUTH.SIGNIN', 'USR-0001')`,
+      `insert into audit_log (id, action, user_id) values ('AUD-900001', 'AUTH.SIGNIN', 'USR-0001')`,
     );
-    await exec(`insert into audit_log (id, action) values ('AUD-000002', 'SYSTEM.START')`);
+    await exec(`insert into audit_log (id, action) values ('AUD-900002', 'SYSTEM.START')`);
     await rejects(
-      `insert into audit_log (id, action, user_id) values ('AUD-000003', 'AUTH.SIGNIN', 'USR-9999')`,
+      `insert into audit_log (id, action, user_id) values ('AUD-900003', 'AUTH.SIGNIN', 'USR-9999')`,
       '23503',
       'audit_log_user_fk',
     );
-    await rejects("update audit_log set action = 'X' where id = 'AUD-000001'", 'append-only');
+    await rejects("update audit_log set action = 'X' where id = 'AUD-900001'", 'append-only');
     await rejects('delete from audit_log', 'append-only');
   });
 });
