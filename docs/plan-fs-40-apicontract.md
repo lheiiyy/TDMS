@@ -36,4 +36,8 @@ Readiness: repository, labels, CI and merge commits READY; rulesets UNVERIFIED (
 
 Checklist for Leo by hand: (1) reply `APPROVED`; (2) after Code's READY and the Lead's verdict, tap Merge on GitHub yourself (Risk: high).
 
-AWAITING APPROVAL
+APPROVED by lheiiyy on 2026-12-31
+
+## Status
+
+Built 2026-12-31. Built names confirmed (`apps/web/src/auth/client.ts`: `hr_employee_no`, `password`). Edited: API-CONTRACT line 128, PLAN 25(g), UAT-PLATFORM line 22, PROJECT-STATE, CHANGELOG. Remaining `employee_id` hits are DATA-MODEL foreign keys and old plans (not sign-in), untouched. `npm test`: see the PR.

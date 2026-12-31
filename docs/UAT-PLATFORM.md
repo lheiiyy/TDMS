@@ -19,7 +19,7 @@ curl -s -b uat.cookies <web>/api/v1/auth/me
 curl -s -b uat.cookies -H "Content-Type: application/json" -H "X-TDMS-CSRF: 1" -d '{ ... }' <web>/api/v1/<route>
 ```
 
-The web client sends the sign-in body `hr_employee_no` and `password` (`apps/web/src/auth/client.ts`); API-CONTRACT `auth.signIn` still names the first field `employee_id` (see the gap in PLAN §15 item 25). A write also sends the CSRF header. Do not store the password in the shell history if it can be avoided.
+The web client sends the sign-in body `hr_employee_no` and `password` (`apps/web/src/auth/client.ts`); API-CONTRACT `auth.signIn` names the same field (the earlier gap, PLAN §15 item 25(g), was closed by FS-40-APICONTRACT). A write also sends the CSRF header. Do not store the password in the shell history if it can be avoided.
 
 ## Setup (once)
 
