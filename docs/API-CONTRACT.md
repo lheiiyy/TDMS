@@ -125,7 +125,7 @@ These are the only methods callable without a token (except `auth.me`/`auth.sign
 | Method | K | Input | Output | Notes |
 | --- | --- | --- | --- | --- |
 | `system.ping` | R | — | `{ok, server_date, build, min_build}` | No data; used by the shell to detect outdated builds before sign-in |
-| `auth.signIn` | W | `employee_id` (digits), `password` | `{token, must_change_password, user{id, name, role}, capabilities[], scope, flags, settings_public{idle_minutes, page_size}}` | Throttle CFG-002/003; generic failure; audit `AUTH.SIGNIN` / `.FAILED` / `.LOCKED` |
+| `auth.signIn` | W | `hr_employee_no` (text as entered; digits for a sign-in account), `password` | `{user{user_id, hr_employee_no, short_name, role_code}, must_change_password, capabilities, scope, flags, acting_as?}`; the session is a cookie, not a token in the body (as built, see section 12) | Throttle CFG-002/003; generic failure; audit `AUTH.SIGNIN` / `.FAILED` / `.LOCKED` |
 | `auth.signOut` | W | — | `{}` | Ends the session; `AUTH.SIGNOUT` |
 | `auth.me` | R | — | Same user/scope/capabilities block, plus `acting_as{delegation_id, role, delegator, until}` when delegated | Also the keep-alive; updates last activity at most once a minute |
 | `auth.changePassword` | W | `current`, `new` | `{}` | Rule FX-002; allowed while `must_change_password` is set; ends other sessions; `AUTH.PASSWORD_CHANGED` |
